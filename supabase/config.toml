@@ -16,6 +16,19 @@ max_frequency = "60s"
 [auth.rate_limit]
 email_sent = 30
 
+# Phone sign-in: OTP sent over WhatsApp (Twilio WhatsApp sender), SMS as fallback.
+[auth.sms]
+enable_signup = true
+enable_confirmations = true
+template = "رمز الدخول: {{ .Code }}"
+max_frequency = "60s"
+
+[auth.sms.twilio]
+enabled = true
+account_sid = "env(TWILIO_ACCOUNT_SID)"
+message_service_sid = "env(TWILIO_MESSAGE_SERVICE_SID)"
+auth_token = "env(TWILIO_AUTH_TOKEN)"
+
 [functions.stripe-webhook]
 verify_jwt = false
 
@@ -26,4 +39,7 @@ verify_jwt = false
 verify_jwt = false
 
 [functions.maintenance]
+verify_jwt = false
+
+[functions.whatsapp]
 verify_jwt = false

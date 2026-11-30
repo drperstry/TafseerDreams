@@ -64,7 +64,7 @@ supabase secrets set STRIPE_SECRET_KEY=sk_... STRIPE_WEBHOOK_SECRET=whsec_... \
   PASSKEY_ORIGINS="https://tafseer.app,android:apk-key-hash:<hash>" \
   APP_LINK_BASE=tafseer:// EXPO_ACCESS_TOKEN=...
 supabase functions deploy payments push passkey calls account maintenance
-supabase functions deploy stripe-webhook --no-verify-jwt
+supabase functions deploy stripe-webhook whatsapp --no-verify-jwt
 ```
 In Auth → Email Templates, make the "Magic Link" template show `{{ .Token }}` so users get a 6-digit code.
 
@@ -72,7 +72,22 @@ In Auth → Email Templates, make the "Magic Link" template show `{{ .Token }}` 
 `update profiles set role='admin' where id=(select id from auth.users where email='you@example.com');`
 After that, admins assign every other role inside the app.
 
-### 2. Stripe (Apple Pay / Google Pay)
+### Phone sign-in over WhatsApp
+- Supabase → Auth → Providers → Phone: enable it and pick **Twilio**. Use a Twilio account that has an approved **WhatsApp sender**. The app sends the code with `channel: "whatsapp"` and offers SMS as a fallback.
+- Any country works. Numbers are normalised to E.164 (a Saudi `05…` becomes `+9665…`).
+
+### WhatsApp complaints (Meta WhatsApp Cloud API)
+- `supabase secrets set WHATSAPP_TOKEN=... WHATSAPP_PHONE_NUMBER_ID=... WHATSAPP_VERIFY_TOKEN=<any random string> WHATSAPP_APP_SECRET=...`
+- In Meta → WhatsApp → Configuration, set the webhook URL to `https://<ref>.supabase.co/functions/v1/whatsapp` with the same verify token, and subscribe to `messages`.
+- Create and get approval for a template named `complaint_update` (Arabic) whose body has two variables: `{{1}}` the complaint number and `{{2}}` the message. It is used when the customer has not written in the last 24h.
+- Customers can open a complaint by messaging the business number. Their messages are added to their open complaint. Admin replies and status changes (in the app → Manage → Complaints) are sent back on WhatsApp.
+
+### Bank transfer
+- In the app → Manage → Settings, fill in the bank name, account name and IBAN. Dreamers see them at checkout, send the transfer, then enter the sender name and reference.
+- Admins confirm or reject in Manage → All orders → Bank transfers. Confirming starts the order. Unconfirmed transfers are cancelled after 72h.
+- Interpreter payouts and refunds for bank-transfer orders are done manually (no Stripe).
+
+### 2. Stripe (Apple Pay / Google Pay / card)
 - Create an Apple Merchant ID and upload the Stripe CSR in the Stripe Dashboard (Apple Pay settings).
 - Turn on Connect (Express) so mofasers get paid out automatically.
 - Add a webhook to `https://<ref>.supabase.co/functions/v1/stripe-webhook` for these events: `payment_intent.succeeded`, `payment_intent.payment_failed`, `charge.dispute.created`.

@@ -31,12 +31,12 @@ export function Screen({ children, scroll = true, onRefresh, refreshing = false,
   );
 }
 
-export function Txt({ children, muted, size = 15, bold, style, numberOfLines }: {
-  children: ReactNode; muted?: boolean; size?: number; bold?: boolean; style?: TextStyle; numberOfLines?: number;
+export function Txt({ children, muted, size = 15, bold, style, numberOfLines, selectable }: {
+  children: ReactNode; muted?: boolean; size?: number; bold?: boolean; style?: TextStyle; numberOfLines?: number; selectable?: boolean;
 }) {
   const c = useTheme();
   return (
-    <Text numberOfLines={numberOfLines} style={[{ color: muted ? c.muted : c.text, fontSize: size, fontFamily: bold ? FONT.bold : FONT.regular, textAlign: "auto", writingDirection: isRTL() ? "rtl" : "ltr" }, style]}>
+    <Text numberOfLines={numberOfLines} selectable={selectable} style={[{ color: muted ? c.muted : c.text, fontSize: size, fontFamily: bold ? FONT.bold : FONT.regular, textAlign: "auto", writingDirection: isRTL() ? "rtl" : "ltr" }, style]}>
       {children}
     </Text>
   );

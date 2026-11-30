@@ -23,6 +23,7 @@ export default function Manage() {
         <Button title={t("applications")} icon="📝" variant="secondary" onPress={() => router.push("/admin/applications")} />
         <Button title={t("users")} icon="👥" variant="secondary" onPress={() => router.push("/admin/users")} />
         <Button title={t("allOrders")} icon="📜" variant="secondary" onPress={() => router.push("/admin/orders")} />
+        <Button title={t("complaints")} icon="📮" variant="secondary" onPress={() => router.push("/complaints")} />
         <Button title={t("broadcast")} icon="📣" variant="secondary" onPress={() => router.push("/admin/broadcast")} />
         <Button title={t("settings")} icon="⚙️" variant="secondary" onPress={() => router.push("/admin/settings")} />
       </Screen>

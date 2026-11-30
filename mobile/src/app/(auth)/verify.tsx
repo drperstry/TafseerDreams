@@ -6,27 +6,32 @@ import { t } from "@/lib/i18n";
 import { supabase } from "@/lib/supabase";
 
 export default function Verify() {
-  const { email } = useLocalSearchParams<{ email: string }>();
+  const { email, phone, channel } = useLocalSearchParams<{ email?: string; phone?: string; channel?: "whatsapp" | "sms" }>();
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
 
   async function verify(value = code) {
     if (value.length < 6) return;
     setBusy(true);
-    const { error } = await supabase.auth.verifyOtp({ email, token: value, type: "email" });
+    const { error } = phone
+      ? await supabase.auth.verifyOtp({ phone, token: value, type: "sms" })
+      : await supabase.auth.verifyOtp({ email: email!, token: value, type: "email" });
     setBusy(false);
     if (error) Alert.alert(t("error"), error.message);
   }
 
   async function resend() {
-    const { error } = await supabase.auth.signInWithOtp({ email });
-    Alert.alert(error ? t("error") : t("ok"), error?.message ?? email);
+    const { error } = phone
+      ? await supabase.auth.signInWithOtp({ phone, options: { channel: channel ?? "whatsapp" } })
+      : await supabase.auth.signInWithOtp({ email: email! });
+    Alert.alert(error ? t("error") : t("ok"), error?.message ?? phone ?? email);
   }
 
   return (
     <Screen>
       <Txt size={22} bold style={{ marginTop: 80 }}>{t("code")}</Txt>
-      <Txt muted>{email}</Txt>
+      {phone ? <Txt muted>{channel === "sms" ? t("codeSentSms") : t("codeSentWhatsapp")}</Txt> : null}
+      <Txt muted style={{ writingDirection: "ltr" }}>{phone ?? email}</Txt>
       <Input
         value={code}
         onChangeText={(v) => { const d = v.replace(/\D/g, "").slice(0, 8); setCode(d); if (d.length === 6) verify(d); }}

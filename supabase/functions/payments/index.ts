@@ -1,5 +1,6 @@
-// Payments: create order + PaymentIntent (Apple Pay / Google Pay via Stripe
-// Platform Pay), Stripe Connect onboarding for mofasers, admin refunds.
+// Payments: create order + PaymentIntent (Apple Pay / Google Pay / card via
+// Stripe) or a bank-transfer order (admin confirms), Stripe Connect onboarding
+// for mofasers, admin refunds.
 //
 // App Store note: consultations are real-time person-to-person services
 // (guideline 3.1.3(d)) so Apple Pay is allowed instead of In-App Purchase.
@@ -16,6 +17,8 @@ serve(async (req, body) => {
   switch (body.action) {
     case "create_order": {
       const { service_id, dream_text, dreamer_context, offer_id, is_anonymous } = body;
+      const method: string = ["apple_pay", "google_pay", "card", "bank_transfer"].includes(body.method) ? body.method : "apple_pay";
+      if (method === "bank_transfer") await requireFeature(db, "bank_transfer");
       if (typeof dream_text !== "string" || dream_text.trim().length < 10) throw new HttpError(400, "dream_text too short");
 
       const { data: service } = await db.from("services")
@@ -60,12 +63,24 @@ serve(async (req, body) => {
         commission_cents: free ? 0 : c.commissionCents,
         mofaser_earnings_cents: free ? 0 : c.mofaserEarningsCents,
         call_minutes: service.call_minutes,
+        payment_method: free ? "free" : method,
       }).select("id").single();
       if (error) throw error;
 
       if (free) {
         await activateOrder(db, order.id);
         return json({ order_id: order.id, free: true });
+      }
+
+      if (method === "bank_transfer") {
+        // No card processor: the dreamer transfers, then submit_bank_transfer(); an admin confirms.
+        return json({
+          order_id: order.id,
+          free: false,
+          amount_cents: c.priceCents,
+          currency: settings.currency,
+          bank: { name: settings.bank_name, account_name: settings.bank_account_name, iban: settings.bank_iban },
+        });
       }
 
       // Destination charge when the mofaser finished Connect onboarding: Stripe
@@ -112,6 +127,30 @@ serve(async (req, body) => {
         return_url: `${base}earnings?done=1`,
       });
       return json({ url: link.url });
+    }
+
+    case "confirm_bank_transfer": {
+      if (caller.profile.role !== "admin") throw new HttpError(403, "admin only");
+      const { data: o } = await db.from("orders").select("id, user_id, status, payment_method").eq("id", body.order_id).single();
+      if (!o || o.payment_method !== "bank_transfer" || o.status !== "pending_payment") throw new HttpError(409, "not a pending bank transfer");
+      await activateOrder(db, o.id);
+      await db.from("notifications").insert({
+        user_id: o.user_id, title: "تم تأكيد الحوالة", body: "وصلت حوالتك وأُرسلت رؤياك للمفسر", data: { type: "order", order_id: o.id },
+      });
+      return json({ ok: true });
+    }
+
+    case "reject_bank_transfer": {
+      if (caller.profile.role !== "admin") throw new HttpError(403, "admin only");
+      const { data: rows } = await db.from("orders").update({ status: "cancelled" })
+        .eq("id", body.order_id).eq("payment_method", "bank_transfer").eq("status", "pending_payment").select("user_id");
+      if (rows?.length) {
+        await db.from("notifications").insert({
+          user_id: rows[0].user_id, title: "لم نستلم الحوالة", body: String(body.reason ?? "تواصل مع الدعم إن كنت حوّلت المبلغ"),
+          data: { type: "order", order_id: body.order_id },
+        });
+      }
+      return json({ ok: true });
     }
 
     case "refund": {

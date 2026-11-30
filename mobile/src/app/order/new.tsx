@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
-import { Alert, Switch, View } from "react-native";
+import { Alert, Platform, Switch, View } from "react-native";
 import { Button, Card, Chip, Input, Row, Screen, Txt } from "@/components/ui";
 import { APP_NAME } from "@/lib/config";
 import { useFeatures } from "@/lib/features";
@@ -24,6 +24,7 @@ export default function NewOrder() {
   const [payReady, setPayReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [discount, setDiscount] = useState(0);
+  const [method, setMethod] = useState<"wallet" | "card" | "bank_transfer" | null>(null);
 
   useEffect(() => {
     supabase.from("services").select("*, profiles!services_mofaser_id_fkey(display_name)").eq("id", serviceId).single()
@@ -33,21 +34,34 @@ export default function NewOrder() {
     pay.isSupported().then(setPayReady);
   }, [serviceId, offerId, pay.isSupported]);
 
+  const methods = [
+    ...(payReady ? [{ key: "wallet" as const, label: Platform.OS === "ios" ? " Apple Pay" : "Google Pay" }] : []),
+    ...(pay.cardSupported ? [{ key: "card" as const, label: `💳 ${t("payCard")}` }] : []),
+    ...(features.bank_transfer ? [{ key: "bank_transfer" as const, label: `🏦 ${t("payBank")}` }] : []),
+  ];
+  const chosen = methods.find((m) => m.key === method) ? method : methods[0]?.key ?? null;
+
   async function submit() {
     if (dream.trim().length < 10) return Alert.alert(t("writeDream"));
     setBusy(true);
     try {
-      const res = await callFn<{ order_id: string; client_secret?: string; amount_cents?: number; currency?: string; free: boolean }>("payments", {
+      const res = await callFn<{ order_id: string; client_secret?: string; amount_cents?: number; currency?: string; free: boolean; bank?: Record<string, string | null> }>("payments", {
         action: "create_order",
+        method: chosen === "wallet" ? (Platform.OS === "ios" ? "apple_pay" : "google_pay") : chosen ?? "card",
         service_id: serviceId,
         offer_id: offerId || null,
         dream_text: dream,
         is_anonymous: anonymous,
         dreamer_context: { [t("dreamerGender")]: gender, [t("maritalStatus")]: marital, [t("dreamTime")]: when },
       });
+      if (!res.free && chosen === "bank_transfer") {
+        router.replace({ pathname: "/order/bank", params: { orderId: res.order_id, amount: String(res.amount_cents ?? 0), currency: res.currency ?? "SAR", bank: JSON.stringify(res.bank ?? {}) } });
+        return;
+      }
       if (!res.free) {
         const label = `${service?.title ?? APP_NAME} — ${service?.profiles.display_name ?? ""}`;
-        const { error } = await pay.confirm({ clientSecret: res.client_secret!, label, amountCents: res.amount_cents ?? 0, currency: res.currency ?? "SAR" });
+        const req = { clientSecret: res.client_secret!, label, amountCents: res.amount_cents ?? 0, currency: res.currency ?? "SAR" };
+        const { error } = chosen === "card" ? await pay.confirmCard(req) : await pay.confirm(req);
         if (error) {
           await callFn("payments", { action: "cancel_pending", order_id: res.order_id }).catch(() => {});
           if (error.code !== "Canceled") Alert.alert(t("error"), error.message);
@@ -94,8 +108,17 @@ export default function NewOrder() {
           <Txt muted>{t("newOrdersPaused")}</Txt>
         ) : free ? (
           <Button title={t("submitFree")} onPress={submit} loading={busy} />
+        ) : methods.length === 0 ? (
+          <Txt muted>{t("payInApp")}</Txt>
         ) : (
-          <Button title={pay.buttonTitle} onPress={submit} loading={busy} disabled={!payReady} />
+          <>
+            <Txt muted size={13}>{t("paymentMethod")}</Txt>
+            <Row style={{ flexWrap: "wrap" }}>
+              {methods.map((m) => <Chip key={m.key} text={m.label} selected={chosen === m.key} onPress={() => setMethod(m.key)} />)}
+            </Row>
+            <Button title={chosen === "wallet" ? pay.buttonTitle : chosen === "card" ? t("payCardButton") : t("payBankButton")}
+              onPress={submit} loading={busy} disabled={!chosen} />
+          </>
         )}
       </View>
     </Screen>

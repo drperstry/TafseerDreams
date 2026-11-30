@@ -14,6 +14,9 @@ const fields = [
   ["audio_retention_days", "audioRetention"],
   ["support_email", "supportEmail"],
   ["app_name", "appName"],
+  ["bank_name", "bankName"],
+  ["bank_account_name", "bankAccountName"],
+  ["bank_iban", "IBAN"],
 ] as const;
 
 export default function Settings() {
@@ -39,6 +42,9 @@ export default function Settings() {
       audio_retention_days: parseInt(s.audio_retention_days, 10),
       support_email: s.support_email || null,
       app_name: s.app_name,
+      bank_name: s.bank_name || null,
+      bank_account_name: s.bank_account_name || null,
+      bank_iban: s.bank_iban ? s.bank_iban.replace(/\s/g, "").toUpperCase() : null,
       ...Object.fromEntries(FEATURE_KEYS.map((k) => [`feature_${k}`, features[k]])),
       updated_at: new Date().toISOString(),
     }).eq("id", 1);
@@ -62,8 +68,8 @@ export default function Settings() {
       <Txt bold size={18}>{t("settings")}</Txt>
       <Txt muted size={13}>{t("commissionHint")}</Txt>
       {fields.map(([key, label]) => (
-        <Input key={key} label={t(label)} value={s[key] ?? ""} onChangeText={(v) => setS({ ...s, [key]: v })}
-          keyboardType={["currency", "support_email", "app_name"].includes(key) ? "default" : "decimal-pad"} />
+        <Input key={key} label={label === "IBAN" ? "IBAN" : t(label)} value={s[key] ?? ""} onChangeText={(v) => setS({ ...s, [key]: v })}
+          keyboardType={["currency", "support_email", "app_name", "bank_name", "bank_account_name", "bank_iban"].includes(key) ? "default" : "decimal-pad"} />
       ))}
       <Button title={t("save")} onPress={save} />
     </Screen>

@@ -21,6 +21,9 @@ The scheduled improvement routine (every 3 hours) picks the **top unchecked item
 ## 🔜 Next (top = highest priority)
 - [x] Interpreter profile: about, years of experience, contact hours, achievements (dreams came true, views, favorites); specialties removed
 - [x] Google sign-in (Supabase OAuth, admin switch `feature_google_signin`)
+- [x] Phone sign-in (Saudi + international) with the code sent over WhatsApp (SMS fallback)
+- [x] Payments: Apple Pay, card (Stripe Payment Sheet), bank transfer (admin confirms)
+- [x] Complaint management connected to WhatsApp (Cloud API webhook + replies)
 - [x] CI: GitHub Action running unit tests + typecheck + deno check + SQL tests
 - [x] Mofaser reply to reviews UI
 - [x] Unread badge on Chats tab + notifications bell count
@@ -35,6 +38,7 @@ The scheduled improvement routine (every 3 hours) picks the **top unchecked item
 - [ ] Question bundles / subscriptions (prepaid N interpretations)
 - [ ] Optional AI pre-summary of the dream for the interpreter (cheap model, opt-in)
 - [ ] Mada / Moyasar payment adapter for KSA
+- [ ] Complaint SLA: auto-escalate complaints with no admin reply in 24h; complaint stats in admin dashboard
 - [ ] Admin web dashboard (read-only analytics) if needed
 - [ ] Accessibility pass (labels, dynamic type)
 - [ ] Send server-side push/notification texts in the user's language (`profiles.locale`; currently Arabic only)
@@ -56,3 +60,4 @@ The scheduled improvement routine (every 3 hours) picks the **top unchecked item
 - 2026-11-30 — Web + Vercel: `vercel.json`, `npm run build:web`, web versions of payments (mobile-only notice), calls (livekit-client), passkeys (WebAuthn), push (no-op), Alert, and RTL; CI builds the web export.
 - 2026-11-30 — Follow-up limit: `orders.followups_used` + SQL trigger caps dreamer messages after "answered" at `services.max_followups`; chat shows follow-ups left; SQL flow test 9a.
 - 2026-11-30 — Interpreter profile details: years of experience, contact hours, achievements card (dreams came true via "تحققت رؤياي", profile views deduped per viewer/day, favorites, interpretations); specialties removed from the UI; Google sign-in with an admin switch; SQL flow test 12.
+- 2026-11-30 — Phone sign-in with a WhatsApp code (Saudi `05…` or any `+code`), payment method picker (Apple Pay / card / bank transfer with admin confirm, 72h expiry), complaints in-app + WhatsApp (`whatsapp` Edge Function, ticket numbers, status updates sent to WhatsApp); fixed sign-up for phone-only accounts; SQL flow tests 13–14, phone unit tests.

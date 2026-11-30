@@ -26,7 +26,7 @@ export default function Orders() {
     const { data } = await supabase.from("orders")
       .select("*, services(title), mofaser:profiles!orders_mofaser_id_fkey(display_name), reviews(rating)")
       .eq(isMofaser ? "mofaser_id" : "user_id", profile!.id)
-      .neq("status", "pending_payment")
+      .or("status.neq.pending_payment,payment_method.eq.bank_transfer")
       .order("created_at", { ascending: false }).limit(100);
     setOrders(data ?? []);
     setRefreshing(false);
@@ -68,6 +68,9 @@ export default function Orders() {
           <Txt muted size={13}>{o.services?.title ?? serviceKindLabel(o.service_kind)} · {money(isMofaser ? o.mofaser_earnings_cents : o.price_cents, o.currency)} · {timeAgo(o.created_at)}</Txt>
           <Txt numberOfLines={2}>{o.dream_text}</Txt>
           <Row style={{ flexWrap: "wrap" }}>
+            {!isMofaser && o.status === "pending_payment" ? (o.bank_submitted_at
+              ? <Badge text={`⏳ ${t("bankAwaiting")}`} tone="accent" />
+              : <Button title={`🏦 ${t("bankComplete")}`} onPress={() => router.push({ pathname: "/order/bank", params: { orderId: o.id } })} />) : null}
             {o.conversation_id ? <Button title={t("openChat")} variant="secondary" onPress={() => router.push(`/chat/${o.conversation_id}`)} /> : null}
             {isMofaser && ["paid", "in_progress"].includes(o.status) ? <Button title={t("markAnswered")} onPress={() => rpc("mark_order_answered", o.id)} /> : null}
             {!isMofaser && o.status === "answered" && !o.reviews && features.reviews ? <Button title={t("rate")} onPress={() => setReviewing(o.id)} /> : null}
@@ -76,6 +79,8 @@ export default function Orders() {
             {!isMofaser && ["answered", "completed"].includes(o.status) ? (o.dream_fulfilled_at
               ? <Badge text={`🌟 ${t("dreamFulfilled")}`} tone="success" />
               : <Button title={`🌟 ${t("markDreamFulfilled")}`} variant="secondary" onPress={() => rpc("mark_dream_fulfilled", o.id)} />) : null}
+            {!isMofaser && o.status !== "pending_payment" && features.complaints ? (
+              <Button title={t("fileComplaint")} variant="ghost" onPress={() => router.push({ pathname: "/complaints/new", params: { orderId: o.id } })} />) : null}
           </Row>
           {reviewing === o.id ? (
             <View style={{ gap: space(2) }}>

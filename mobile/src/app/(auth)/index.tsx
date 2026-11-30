@@ -1,18 +1,21 @@
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import { Alert, KeyboardAvoidingView, Platform, Pressable, View } from "react-native";
-import { Button, Input, Screen, Txt } from "@/components/ui";
+import { Button, Chip, Input, Row, Screen, Txt } from "@/components/ui";
 import { APP_NAME } from "@/lib/config";
 import { useFeatures } from "@/lib/features";
 import { getLocale, setLocale, t } from "@/lib/i18n";
 import { signInWithGoogle } from "@/lib/google";
 import { passkeySupported, signInWithPasskey } from "@/lib/passkey";
+import { normalizePhone } from "@/lib/phone";
 import { supabase } from "@/lib/supabase";
 import { space, useTheme } from "@/lib/theme";
 
 export default function SignIn() {
   const c = useTheme();
   const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
+  const [mode, setMode] = useState<"phone" | "email">("phone");
   const [busy, setBusy] = useState(false);
   const [canPasskey, setCanPasskey] = useState(false);
   const { features } = useFeatures();
@@ -29,6 +32,16 @@ export default function SignIn() {
     setBusy(false);
     if (error) return Alert.alert(t("error"), error.message);
     router.push({ pathname: "/verify", params: { email: e } });
+  }
+
+  async function sendPhoneCode(channel: "whatsapp" | "sms") {
+    const p = normalizePhone(phone);
+    if (!p) return Alert.alert(t("error"), t("phoneInvalid"));
+    setBusy(true);
+    const { error } = await supabase.auth.signInWithOtp({ phone: p, options: { channel, shouldCreateUser: true } });
+    setBusy(false);
+    if (error) return Alert.alert(t("error"), error.message);
+    router.push({ pathname: "/verify", params: { phone: p, channel } });
   }
 
   async function passkey() {
@@ -51,9 +64,27 @@ export default function SignIn() {
           <Txt size={30} bold>{APP_NAME}</Txt>
           <Txt muted>{t("appTagline")}</Txt>
         </View>
-        <Input label={t("email")} value={email} onChangeText={setEmail} keyboardType="email-address"
-          autoCapitalize="none" autoComplete="email" textContentType="emailAddress" style={{ textAlign: "left", writingDirection: "ltr" }} />
-        <Button title={t("sendCode")} onPress={sendCode} loading={busy} />
+        {features.phone_signin ? (
+          <Row style={{ justifyContent: "center" }}>
+            <Chip text={`📱 ${t("phoneNumber")}`} selected={mode === "phone"} onPress={() => setMode("phone")} />
+            <Chip text={`✉️ ${t("email")}`} selected={mode === "email"} onPress={() => setMode("email")} />
+          </Row>
+        ) : null}
+        {features.phone_signin && mode === "phone" ? (
+          <>
+            <Input label={t("phoneNumber")} value={phone} onChangeText={setPhone} keyboardType="phone-pad" placeholder="05XXXXXXXX / +44…"
+              autoComplete="tel" textContentType="telephoneNumber" style={{ textAlign: "left", writingDirection: "ltr" }} />
+            <Txt muted size={12}>{t("phoneHint")}</Txt>
+            <Button title={t("sendCodeWhatsapp")} onPress={() => sendPhoneCode("whatsapp")} loading={busy} />
+            <Button title={t("sendCodeSms")} variant="ghost" onPress={() => sendPhoneCode("sms")} disabled={busy} />
+          </>
+        ) : (
+          <>
+            <Input label={t("email")} value={email} onChangeText={setEmail} keyboardType="email-address"
+              autoCapitalize="none" autoComplete="email" textContentType="emailAddress" style={{ textAlign: "left", writingDirection: "ltr" }} />
+            <Button title={t("sendCode")} onPress={sendCode} loading={busy} />
+          </>
+        )}
         {features.google_signin || (canPasskey && features.passkeys) ? <Txt muted style={{ textAlign: "center" }}>{t("or")}</Txt> : null}
         {features.google_signin ? <Button title={t("signInGoogle")} variant="secondary" onPress={google} disabled={busy} /> : null}
         {canPasskey && features.passkeys ? <Button title={t("signInPasskey")} icon="🔑" variant="secondary" onPress={passkey} disabled={busy} /> : null}

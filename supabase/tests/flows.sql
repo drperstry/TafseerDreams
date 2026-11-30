@@ -261,6 +261,86 @@ do $$ begin
   begin perform mark_dream_fulfilled('00000000-0000-0000-0000-0000000000f1'); raise exception 'FAIL outsider marked fulfilled';
   exception when others then if sqlerrm like 'FAIL%' then raise; end if; end;
 end $$;
+
+-- 13. phone-only sign-up gets a display name; bank transfer flow
+reset role;
+insert into auth.users (id, phone) values ('00000000-0000-0000-0000-0000000000e1', '966501234567');
+do $$ begin
+  if (select display_name from profiles where id = '00000000-0000-0000-0000-0000000000e1') <> 'مستخدم 4567' then raise exception 'FAIL phone display name'; end if;
+  if normalize_phone('00966 50-123 4567') <> '+966501234567' or normalize_phone('+44 7700 900123') <> '+447700900123' or normalize_phone('abc') is not null then
+    raise exception 'FAIL normalize_phone';
+  end if;
+end $$;
+select set_config('request.jwt.claim.role', 'service_role', false);
+insert into orders (id, user_id, mofaser_id, service_id, service_kind, dream_text, price_cents, currency, commission_percent, commission_cents, mofaser_earnings_cents, payment_method)
+select '00000000-0000-0000-0000-0000000000f2', '00000000-0000-0000-0000-00000000000c', mofaser_id, id, kind, 'رأيت أني أمشي في حديقة', 3000, 'SAR', 20, 600, 2400, 'bank_transfer'
+  from services where kind = 'text';
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000d');
+do $$ begin
+  begin perform submit_bank_transfer('00000000-0000-0000-0000-0000000000f2', 'محمد', '123'); raise exception 'FAIL outsider submitted transfer';
+  exception when others then if sqlerrm like 'FAIL%' then raise; end if; end;
+end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+select submit_bank_transfer('00000000-0000-0000-0000-0000000000f2', 'سارة محمد', 'TRX-998');
+do $$ begin
+  if (select bank_submitted_at from orders where id = '00000000-0000-0000-0000-0000000000f2') is null then raise exception 'FAIL bank submitted'; end if;
+  raise notice 'ok 13: phone sign-up + bank transfer';
+end $$;
+reset role;
+update orders set created_at = now() - interval '3 hours' where id = '00000000-0000-0000-0000-0000000000f2';
+select housekeeping();
+do $$ begin
+  if (select status from orders where id = '00000000-0000-0000-0000-0000000000f2') <> 'pending_payment' then raise exception 'FAIL bank order cancelled too early'; end if;
+end $$;
+
+-- 14. complaints: open in app, admin reply + status, WhatsApp inbound, isolation
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+do $$ declare cid uuid; begin
+  begin perform open_complaint('payment', 'x', 'details here', null, '12'); raise exception 'FAIL bad whatsapp accepted';
+  exception when others then if sqlerrm like 'FAIL%' then raise; end if; end;
+  cid := open_complaint('payment', 'تأخر الرد', 'دفعت ولم يرد المفسر', '00000000-0000-0000-0000-0000000000f1', '+966 55 000 1111');
+  if (select count(*) from complaint_messages where complaint_id = cid) <> 2 then raise exception 'FAIL complaint messages'; end if;
+  if (select whatsapp_phone from complaints where id = cid) <> '+966550001111' then raise exception 'FAIL complaint phone'; end if;
+  perform set_config('test.cid', cid::text, false);
+  begin perform set_complaint_status(cid, 'resolved'); raise exception 'FAIL user resolved own complaint';
+  exception when others then if sqlerrm like 'FAIL%' then raise; end if; end;
+end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000d');
+do $$ begin
+  if exists (select 1 from complaints) then raise exception 'FAIL outsider sees complaints'; end if;
+  begin perform add_complaint_message(current_setting('test.cid')::uuid, 'hi'); raise exception 'FAIL outsider wrote on complaint';
+  exception when others then if sqlerrm like 'FAIL%' then raise; end if; end;
+end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+select add_complaint_message(current_setting('test.cid')::uuid, 'نعتذر، سنراجع الطلب');
+select set_complaint_status(current_setting('test.cid')::uuid, 'resolved', 'تم الاسترداد');
+do $$ begin
+  if (select status from complaints where id = current_setting('test.cid')::uuid) <> 'resolved' then raise exception 'FAIL resolve'; end if;
+end $$;
+reset role;
+select set_config('request.jwt.claim.role', 'service_role', false);
+do $$ declare r jsonb; begin
+  if (select count(*) from notifications where user_id = '00000000-0000-0000-0000-00000000000c' and data->>'type' = 'complaint') < 2 then raise exception 'FAIL complaint notifications'; end if;
+  r := whatsapp_inbound('966501234567', 'لدي مشكلة في الدفع', 'wamid.1');
+  if not (r->>'new')::boolean then raise exception 'FAIL wa new %', r; end if;
+  if (select user_id from complaints where number = (r->>'number')::bigint) <> '00000000-0000-0000-0000-0000000000e1' then raise exception 'FAIL wa user match'; end if;
+  r := whatsapp_inbound('966501234567', 'تفاصيل إضافية', 'wamid.2');
+  if (r->>'new')::boolean then raise exception 'FAIL wa should append %', r; end if;
+  r := whatsapp_inbound('966501234567', 'تفاصيل إضافية', 'wamid.2');
+  if not coalesce((r->>'duplicate')::boolean, false) then raise exception 'FAIL wa dedupe %', r; end if;
+  if (select count(*) from complaint_messages m join complaints c on c.id = m.complaint_id where c.whatsapp_phone = '+966501234567') <> 3 then
+    raise exception 'FAIL wa message count';
+  end if;
+end $$;
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+do $$ begin
+  begin perform whatsapp_inbound('966501234567', 'x', 'wamid.3'); raise exception 'FAIL user called whatsapp_inbound';
+  exception when others then if sqlerrm like 'FAIL%' then raise; end if; end;
+  raise notice 'ok 14: complaints + whatsapp';
+end $$;
 reset role;
 select housekeeping();
 \echo ALL FLOW TESTS PASSED

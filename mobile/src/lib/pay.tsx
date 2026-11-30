@@ -1,6 +1,7 @@
-// Native payments: Apple Pay / Google Pay through Stripe Platform Pay.
+// Native payments: Apple Pay / Google Pay through Stripe Platform Pay, and
+// card (incl. mada via Stripe) through the Stripe Payment Sheet.
 // The web build uses pay.web.tsx instead (Metro picks it by platform).
-import { PlatformPay, StripeProvider, usePlatformPay } from "@stripe/stripe-react-native";
+import { PlatformPay, StripeProvider, usePlatformPay, useStripe } from "@stripe/stripe-react-native";
 import { useCallback, type ReactNode } from "react";
 import { Platform } from "react-native";
 import { APP_NAME, APPLE_MERCHANT_ID, STRIPE_PUBLISHABLE_KEY } from "./config";
@@ -19,6 +20,7 @@ export function PayProvider({ children }: { children: ReactNode }) {
 
 export function usePay() {
   const { isPlatformPaySupported, confirmPlatformPayPayment } = usePlatformPay();
+  const { initPaymentSheet, presentPaymentSheet } = useStripe();
   const isSupported = useCallback(
     () => isPlatformPaySupported(Platform.OS === "android" ? { googlePay: { testEnv: __DEV__ } } : undefined).catch(() => false),
     [isPlatformPaySupported],
@@ -30,5 +32,16 @@ export function usePay() {
       : { googlePay: { testEnv: __DEV__, merchantName: APP_NAME, merchantCountryCode: "SA", currencyCode: r.currency } });
     return error ? { error: { code: String(error.code), message: error.message } } : {};
   }, [confirmPlatformPayPayment]);
-  return { isSupported, confirm, buttonTitle: Platform.OS === "ios" ? t("payApple") : t("payGoogle") };
+  const confirmCard = useCallback(async (r: PayRequest): Promise<PayResult> => {
+    const init = await initPaymentSheet({
+      paymentIntentClientSecret: r.clientSecret,
+      merchantDisplayName: APP_NAME,
+      returnURL: "tafseer://stripe-redirect",
+      allowsDelayedPaymentMethods: false,
+    });
+    if (init.error) return { error: { code: String(init.error.code), message: init.error.message } };
+    const { error } = await presentPaymentSheet();
+    return error ? { error: { code: String(error.code), message: error.message } } : {};
+  }, [initPaymentSheet, presentPaymentSheet]);
+  return { isSupported, confirm, confirmCard, cardSupported: true, buttonTitle: Platform.OS === "ios" ? t("payApple") : t("payGoogle") };
 }

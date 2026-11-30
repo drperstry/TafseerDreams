@@ -91,6 +91,7 @@ export default function ProfileTab() {
       ) : null}
       <Button title={t("notifications")} icon="🔔" variant="secondary" onPress={() => router.push("/notifications")} />
       <Button title={t("support")} icon="🛟" variant="secondary" onPress={() => router.push("/support")} />
+      {features.complaints ? <Button title={t("complaints")} icon="📮" variant="secondary" onPress={() => router.push("/complaints")} /> : null}
       {features.passkeys ? <Button title={t("addPasskey")} icon="🔑" variant="secondary" onPress={addPasskey} /> : null}
       <Button title={`🌐 ${t("language")}`} variant="secondary" onPress={toggleLanguage} />
       <Button title={t("signOut")} variant="ghost" onPress={() => supabase.auth.signOut()} />
