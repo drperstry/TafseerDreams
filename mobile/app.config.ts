@@ -37,7 +37,7 @@ const config: ExpoConfig = {
   plugins: [
     "expo-router",
     "expo-secure-store",
-    ["expo-audio", { microphonePermission: "Allow $(PRODUCT_NAME) to record voice notes and calls." }],
+    ["expo-audio", { microphonePermission: "Allow $(PRODUCT_NAME) to use the microphone during voice calls." }],
     ["expo-localization", { supportsRTL: true }],
     "expo-image",
     ["expo-notifications", { color: "#D4AF37" }],

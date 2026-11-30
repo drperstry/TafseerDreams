@@ -3,7 +3,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, FlatList, KeyboardAvoidingView, Platform, Pressable, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Badge, Button, Row, Txt } from "@/components/ui";
-import { VoicePlayer, VoiceRecorderButton } from "@/components/Voice";
 import { useAuth } from "@/lib/auth";
 import { clock } from "@/lib/format";
 import { FONT } from "@/lib/fonts";
@@ -152,7 +151,7 @@ export default function Chat() {
               alignSelf: mine ? "flex-end" : "flex-start", maxWidth: "82%",
               backgroundColor: mine ? c.bubbleMine : c.bubbleOther, borderRadius: radius, padding: space(3), gap: 4,
             }}>
-              {m.kind === "voice" && m.audio_path ? <VoicePlayer path={m.audio_path} seconds={m.audio_seconds} color={fg} /> : <Text style={{ color: fg, fontSize: 16, fontFamily: FONT.regular, writingDirection: "auto" }}>{m.body}</Text>}
+              <Text style={{ color: fg, fontSize: 16, fontFamily: FONT.regular, writingDirection: "auto" }}>{m.kind === "voice" ? `🎤 ${t("voiceNoteUnavailable")}` : m.body}</Text>
               <Text style={{ color: fg, opacity: 0.6, fontSize: 11, alignSelf: "flex-end" }}>{clock(m.created_at)}</Text>
             </Pressable>
           );
@@ -163,7 +162,6 @@ export default function Chat() {
         <View style={{ padding: space(4), paddingBottom: insets.bottom + space(2), alignItems: "center" }}><Txt muted>🔒 {t("conversationClosed")}</Txt></View>
       ) : (
         <Row style={{ padding: space(2), paddingBottom: insets.bottom + space(2), backgroundColor: c.card, borderTopColor: c.border, borderTopWidth: 1 }}>
-          <VoiceRecorderButton conversationId={id} disabled={!conv?.is_open} />
           <TextInput
             value={text}
             onChangeText={setText}

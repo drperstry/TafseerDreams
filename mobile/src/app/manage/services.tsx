@@ -58,7 +58,7 @@ export default function Services() {
       ))}
       <Txt bold size={18}>{editing ? t("save") : t("addService")}</Txt>
       <Row style={{ flexWrap: "wrap" }}>
-        {(["text", "voice_note", "voice_call"] as ServiceKind[]).map((k) => (
+        {(["text", "voice_call"] as ServiceKind[]).map((k) => (
           <Chip key={k} text={serviceKindLabel(k)} selected={form.kind === k} onPress={() => setForm({ ...form, kind: k })} />
         ))}
       </Row>

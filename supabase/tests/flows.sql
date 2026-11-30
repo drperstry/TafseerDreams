@@ -64,6 +64,13 @@ end $$;
 do $$ begin
   if (select call_minutes from services where kind='voice_call') <> 15 then raise exception 'FAIL default call minutes'; end if;
 end $$;
+do $$ begin
+  insert into services (mofaser_id, kind, title, price_cents) values (auth.uid(), 'voice_note', 'صوتي', 5000);
+  raise exception 'FAIL voice_note allowed';
+exception when others then
+  if sqlerrm like 'FAIL%' then raise; end if;
+  raise notice 'ok 4b: voice-note services blocked';
+end $$;
 
 -- 5. user follows + sees services
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');

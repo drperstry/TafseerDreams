@@ -40,3 +40,4 @@ The scheduled improvement routine (every 3 hours) picks the **top unchecked item
 - 2026-11-30 — v0.1 initial platform.
 - 2026-11-30 — Complete Arabic support: Arabic font, RTL on first launch, saved language, all strings translated in both languages, i18n completeness tests.
 - 2026-11-30 — Removed avatar upload by owner's request: no image/file uploads. Avatars bucket write policies dropped; avatars show initials.
+- 2026-11-30 — Removed voice notes (no file uploads): chat is text-only, live voice calls kept. Audio upload policy dropped; voice-note services/messages blocked in SQL.
