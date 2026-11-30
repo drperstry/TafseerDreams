@@ -1,0 +1,38 @@
+import { router } from "expo-router";
+import { Alert } from "react-native";
+import { Button, Screen, Txt } from "@/components/ui";
+import { useAuth } from "@/lib/auth";
+import { t } from "@/lib/i18n";
+import { supabase } from "@/lib/supabase";
+
+export default function Manage() {
+  const { profile } = useAuth();
+
+  async function contactAdmin() {
+    const { data, error } = await supabase.rpc("open_admin_channel");
+    if (error) return Alert.alert(t("error"), error.message);
+    router.push(`/chat/${data}`);
+  }
+
+  if (profile?.role === "admin") {
+    return (
+      <Screen>
+        <Txt bold size={18}>{t("admin")}</Txt>
+        <Button title={t("applications")} icon="📝" variant="secondary" onPress={() => router.push("/admin/applications")} />
+        <Button title={t("users")} icon="👥" variant="secondary" onPress={() => router.push("/admin/users")} />
+        <Button title={t("allOrders")} icon="📜" variant="secondary" onPress={() => router.push("/admin/orders")} />
+        <Button title={t("broadcast")} icon="📣" variant="secondary" onPress={() => router.push("/admin/broadcast")} />
+        <Button title={t("settings")} icon="⚙️" variant="secondary" onPress={() => router.push("/admin/settings")} />
+      </Screen>
+    );
+  }
+  return (
+    <Screen>
+      <Button title={t("myServices")} icon="🏷" variant="secondary" onPress={() => router.push("/manage/services")} />
+      <Button title={t("sendOffer")} icon="📣" variant="secondary" onPress={() => router.push("/manage/offers")} />
+      <Button title={t("earnings")} icon="💰" variant="secondary" onPress={() => router.push("/manage/earnings")} />
+      <Button title={t("contactAdmin")} icon="🛡" variant="secondary" onPress={contactAdmin} />
+      <Button title={t("mofaser") + " · " + t("profile")} icon="👁" variant="ghost" onPress={() => router.push(`/mofaser/${profile?.id}`)} />
+    </Screen>
+  );
+}

@@ -1,0 +1,29 @@
+project_id = "tafseer"
+
+[auth]
+site_url = "tafseer://"
+additional_redirect_urls = ["tafseer://**"]
+jwt_expiry = 3600
+enable_refresh_token_rotation = true
+
+[auth.email]
+enable_signup = true
+# 6-digit OTP codes instead of magic links (works inside the app)
+otp_length = 6
+otp_expiry = 600
+max_frequency = "60s"
+
+[auth.rate_limit]
+email_sent = 30
+
+[functions.stripe-webhook]
+verify_jwt = false
+
+[functions.passkey]
+verify_jwt = false
+
+[functions.push]
+verify_jwt = false
+
+[functions.maintenance]
+verify_jwt = false

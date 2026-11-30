@@ -1,0 +1,182 @@
+import { router, Stack, useLocalSearchParams } from "expo-router";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Alert, FlatList, KeyboardAvoidingView, Platform, Pressable, Text, TextInput, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Badge, Button, Row, Txt } from "@/components/ui";
+import { VoicePlayer, VoiceRecorderButton } from "@/components/Voice";
+import { useAuth } from "@/lib/auth";
+import { clock } from "@/lib/format";
+import { t } from "@/lib/i18n";
+import { supabase } from "@/lib/supabase";
+import { radius, space, useTheme } from "@/lib/theme";
+import type { Message } from "@/lib/types";
+
+const PAGE = 40;
+
+export default function Chat() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const { profile } = useAuth();
+  const c = useTheme();
+  const insets = useSafeAreaInsets();
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [conv, setConv] = useState<{ kind: string; is_open: boolean; subject: string | null } | null>(null);
+  const [order, setOrder] = useState<any>(null);
+  const [title, setTitle] = useState("");
+  const [text, setText] = useState("");
+  const [hasMore, setHasMore] = useState(true);
+  const listRef = useRef<FlatList<Message>>(null);
+
+  const markRead = useCallback(() => {
+    supabase.from("conversation_members").update({ last_read_at: new Date().toISOString() })
+      .eq("conversation_id", id).eq("user_id", profile!.id).then(() => {});
+  }, [id, profile]);
+
+  const loadMeta = useCallback(async () => {
+    const [cv, ord, members] = await Promise.all([
+      supabase.from("conversations").select("kind, is_open, subject").eq("id", id).single(),
+      supabase.from("orders").select("id, status, service_kind, user_id, mofaser_id, is_anonymous").eq("conversation_id", id).maybeSingle(),
+      supabase.from("conversation_members").select("user_id, profiles(display_name, role)").eq("conversation_id", id).neq("user_id", profile!.id),
+    ]);
+    setConv(cv.data);
+    setOrder(ord.data);
+    const other: any = members.data?.[0]?.profiles;
+    const anonymousToMe = ord.data?.is_anonymous && ord.data.mofaser_id === profile!.id;
+    setTitle(cv.data?.kind === "support" ? `${t("support")}: ${cv.data.subject ?? ""}` : anonymousToMe ? t("dreamer") : other?.display_name ?? "");
+  }, [id, profile]);
+
+  const loadOlder = useCallback(async (before?: string) => {
+    let q = supabase.from("messages").select("*").eq("conversation_id", id).order("created_at", { ascending: false }).limit(PAGE);
+    if (before) q = q.lt("created_at", before);
+    const { data } = await q;
+    const rows = (data as Message[]) ?? [];
+    setHasMore(rows.length === PAGE);
+    setMessages((m) => (before ? [...m, ...rows] : rows));
+  }, [id]);
+
+  useEffect(() => {
+    loadMeta();
+    loadOlder();
+    markRead();
+    // Realtime only for the open conversation → minimal realtime messages.
+    const ch = supabase.channel(`conv:${id}`)
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages", filter: `conversation_id=eq.${id}` }, (payload) => {
+        const m = payload.new as Message;
+        setMessages((prev) => (prev.some((x) => x.id === m.id) ? prev : [m, ...prev]));
+        markRead();
+      })
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "messages", filter: `conversation_id=eq.${id}` }, (payload) => {
+        const m = payload.new as Message;
+        setMessages((prev) => prev.map((x) => (x.id === m.id ? m : x)));
+      })
+      .subscribe();
+    return () => { supabase.removeChannel(ch); };
+  }, [id, loadMeta, loadOlder, markRead]);
+
+  async function send() {
+    const body = text.trim();
+    if (!body) return;
+    setText("");
+    const { data, error } = await supabase.from("messages").insert({ conversation_id: id, kind: "text", body }).select("*").single();
+    if (error) { setText(body); return Alert.alert(t("error"), error.message); }
+    setMessages((prev) => (prev.some((x) => x.id === data.id) ? prev : [data as Message, ...prev]));
+  }
+
+  function report(m: Message) {
+    if (m.sender_id === profile!.id || m.kind === "system") return;
+    Alert.alert(t("report"), t("reportReason"), [
+      { text: t("cancel"), style: "cancel" },
+      ...["إساءة", "احتيال", "محتوى غير لائق"].map((reason) => ({
+        text: reason,
+        onPress: async () => {
+          await supabase.from("reports").insert({ reporter_id: profile!.id, target_user_id: m.sender_id, message_id: m.id, reason });
+          Alert.alert(t("ok"));
+        },
+      })),
+    ]);
+  }
+
+  async function orderAction(fn: "mark_order_answered" | "complete_order") {
+    const { error } = await supabase.rpc(fn, { oid: order.id });
+    if (error) Alert.alert(t("error"), error.message);
+    loadMeta();
+  }
+
+  const canCall = conv?.is_open && (conv.kind !== "consultation"
+    || (order?.service_kind === "voice_call" && ["paid", "in_progress", "answered"].includes(order?.status)));
+  const isMofaserHere = order?.mofaser_id === profile?.id;
+  const isAdmin = profile?.role === "admin";
+
+  return (
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: c.bg }} behavior={Platform.OS === "ios" ? "padding" : undefined} keyboardVerticalOffset={90}>
+      <Stack.Screen options={{
+        title,
+        headerRight: () => (
+          <Row>
+            {canCall ? <Pressable onPress={() => router.push(`/call/${id}`)} hitSlop={10}><Text style={{ fontSize: 22 }}>📞</Text></Pressable> : null}
+            {isAdmin && conv?.is_open ? <Pressable onPress={async () => { await supabase.rpc("close_conversation", { conv: id }); loadMeta(); }} hitSlop={10}><Text style={{ fontSize: 18 }}>✖︎</Text></Pressable> : null}
+          </Row>
+        ),
+      }} />
+
+      {order ? (
+        <View style={{ padding: space(3), backgroundColor: c.card, borderBottomColor: c.border, borderBottomWidth: 1, gap: space(2) }}>
+          <Row style={{ justifyContent: "space-between" }}>
+            <Badge text={t(`status_${order.status}` as any)} tone="accent" />
+            {isMofaserHere && ["paid", "in_progress"].includes(order.status) ? <Button title={t("markAnswered")} onPress={() => orderAction("mark_order_answered")} style={{ paddingVertical: 8 }} /> : null}
+            {!isMofaserHere && order.status === "answered" ? <Button title={t("confirmComplete")} onPress={() => orderAction("complete_order")} style={{ paddingVertical: 8 }} /> : null}
+          </Row>
+        </View>
+      ) : null}
+
+      <FlatList
+        ref={listRef}
+        inverted
+        data={messages}
+        keyExtractor={(m) => m.id}
+        contentContainerStyle={{ padding: space(3), gap: space(2) }}
+        onEndReached={() => hasMore && messages.length && loadOlder(messages[messages.length - 1].created_at)}
+        onEndReachedThreshold={0.3}
+        renderItem={({ item: m }) => {
+          if (m.kind === "system") {
+            return (
+              <View style={{ backgroundColor: c.card, borderColor: c.accent, borderWidth: 1, borderRadius: radius, padding: space(3), marginVertical: space(1) }}>
+                <Txt>{m.body}</Txt>
+              </View>
+            );
+          }
+          const mine = m.sender_id === profile?.id;
+          const fg = mine ? c.bubbleMineText : c.bubbleOtherText;
+          return (
+            <Pressable onLongPress={() => report(m)} style={{
+              alignSelf: mine ? "flex-end" : "flex-start", maxWidth: "82%",
+              backgroundColor: mine ? c.bubbleMine : c.bubbleOther, borderRadius: radius, padding: space(3), gap: 4,
+            }}>
+              {m.kind === "voice" && m.audio_path ? <VoicePlayer path={m.audio_path} seconds={m.audio_seconds} color={fg} /> : <Text style={{ color: fg, fontSize: 16 }}>{m.body}</Text>}
+              <Text style={{ color: fg, opacity: 0.6, fontSize: 11, alignSelf: "flex-end" }}>{clock(m.created_at)}</Text>
+            </Pressable>
+          );
+        }}
+      />
+
+      {conv?.is_open === false ? (
+        <View style={{ padding: space(4), paddingBottom: insets.bottom + space(2), alignItems: "center" }}><Txt muted>🔒 {t("conversationClosed")}</Txt></View>
+      ) : (
+        <Row style={{ padding: space(2), paddingBottom: insets.bottom + space(2), backgroundColor: c.card, borderTopColor: c.border, borderTopWidth: 1 }}>
+          <VoiceRecorderButton conversationId={id} disabled={!conv?.is_open} />
+          <TextInput
+            value={text}
+            onChangeText={setText}
+            placeholder={t("typeMessage")}
+            placeholderTextColor={c.muted}
+            multiline
+            maxLength={4000}
+            style={{ flex: 1, color: c.text, backgroundColor: c.bg, borderRadius: 20, paddingHorizontal: space(4), paddingVertical: space(2.5), maxHeight: 120, fontSize: 16, textAlign: "right" }}
+          />
+          <Pressable onPress={send} disabled={!text.trim()} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: c.primary, alignItems: "center", justifyContent: "center", opacity: text.trim() ? 1 : 0.4 }}>
+            <Text style={{ color: c.primaryText, fontSize: 18 }}>➤</Text>
+          </Pressable>
+        </Row>
+      )}
+    </KeyboardAvoidingView>
+  );
+}

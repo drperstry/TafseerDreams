@@ -1,0 +1,85 @@
+import { router, useFocusEffect } from "expo-router";
+import { useCallback, useState } from "react";
+import { Alert, FlatList, View } from "react-native";
+import { Badge, Button, Card, Empty, Input, Row, StarPicker, Txt } from "@/components/ui";
+import { useAuth } from "@/lib/auth";
+import { money, timeAgo } from "@/lib/format";
+import { serviceKindLabel, t } from "@/lib/i18n";
+import { supabase } from "@/lib/supabase";
+import { space } from "@/lib/theme";
+
+const tone = (s: string) => (["completed", "answered"].includes(s) ? "success" : ["cancelled", "expired", "refunded"].includes(s) ? "danger" : "accent") as any;
+
+export default function Orders() {
+  const { profile } = useAuth();
+  const isMofaser = profile?.role === "mofaser";
+  const [orders, setOrders] = useState<any[]>([]);
+  const [refreshing, setRefreshing] = useState(false);
+  const [reviewing, setReviewing] = useState<string | null>(null);
+  const [rating, setRating] = useState(5);
+  const [comment, setComment] = useState("");
+
+  const load = useCallback(async () => {
+    setRefreshing(true);
+    const { data } = await supabase.from("orders")
+      .select("*, services(title), mofaser:profiles!orders_mofaser_id_fkey(display_name), reviews(rating)")
+      .eq(isMofaser ? "mofaser_id" : "user_id", profile!.id)
+      .neq("status", "pending_payment")
+      .order("created_at", { ascending: false }).limit(100);
+    setOrders(data ?? []);
+    setRefreshing(false);
+  }, [isMofaser, profile]);
+  useFocusEffect(useCallback(() => { load(); }, [load]));
+
+  async function rpc(fn: string, id: string) {
+    const { error } = await supabase.rpc(fn, { oid: id });
+    if (error) Alert.alert(t("error"), error.message);
+    load();
+  }
+
+  async function submitReview(o: any) {
+    const { error } = await supabase.from("reviews").insert({ order_id: o.id, user_id: profile!.id, mofaser_id: o.mofaser_id, rating, comment: comment || null });
+    if (error) return Alert.alert(t("error"), error.message);
+    if (o.status === "answered") await supabase.rpc("complete_order", { oid: o.id });
+    setReviewing(null); setComment(""); load();
+  }
+
+  return (
+    <FlatList
+      contentContainerStyle={{ padding: space(4), gap: space(3) }}
+      data={orders}
+      keyExtractor={(o) => o.id}
+      refreshing={refreshing}
+      onRefresh={load}
+      ListEmptyComponent={
+        <View style={{ gap: space(3) }}>
+          <Empty />
+          {!isMofaser ? <Button title={t("topMofasers")} onPress={() => router.push("/")} /> : null}
+        </View>
+      }
+      renderItem={({ item: o }) => (
+        <Card>
+          <Row style={{ justifyContent: "space-between" }}>
+            <Txt bold>{isMofaser ? (o.is_anonymous ? t("dreamer") : "") : o.mofaser?.display_name}</Txt>
+            <Badge text={t(`status_${o.status}` as any)} tone={tone(o.status)} />
+          </Row>
+          <Txt muted size={13}>{o.services?.title ?? serviceKindLabel(o.service_kind)} · {money(isMofaser ? o.mofaser_earnings_cents : o.price_cents, o.currency)} · {timeAgo(o.created_at)}</Txt>
+          <Txt numberOfLines={2}>{o.dream_text}</Txt>
+          <Row style={{ flexWrap: "wrap" }}>
+            {o.conversation_id ? <Button title={t("openChat")} variant="secondary" onPress={() => router.push(`/chat/${o.conversation_id}`)} /> : null}
+            {isMofaser && ["paid", "in_progress"].includes(o.status) ? <Button title={t("markAnswered")} onPress={() => rpc("mark_order_answered", o.id)} /> : null}
+            {!isMofaser && o.status === "answered" && !o.reviews ? <Button title={t("rate")} onPress={() => setReviewing(o.id)} /> : null}
+            {!isMofaser && o.status === "answered" && o.reviews ? <Button title={t("confirmComplete")} onPress={() => rpc("complete_order", o.id)} /> : null}
+          </Row>
+          {reviewing === o.id ? (
+            <View style={{ gap: space(2) }}>
+              <StarPicker value={rating} onChange={setRating} />
+              <Input placeholder={t("writeReview")} value={comment} onChangeText={setComment} multiline style={{ minHeight: 70 }} />
+              <Button title={t("send")} onPress={() => submitReview(o)} />
+            </View>
+          ) : null}
+        </Card>
+      )}
+    />
+  );
+}

@@ -1,0 +1,149 @@
+-- Behavioural test of RLS + triggers. Runs against a plain Postgres with the
+-- Supabase stubs in supabase/tests/stubs.sql (see README "Testing").
+\set ON_ERROR_STOP 1
+grant usage on schema public, storage to authenticated, service_role;
+grant all on all tables in schema public to authenticated, service_role;
+grant all on all sequences in schema public to authenticated, service_role;
+grant all on storage.objects to authenticated;
+
+insert into auth.users (id, email) values
+ ('00000000-0000-0000-0000-00000000000a', 'admin@x.com'),
+ ('00000000-0000-0000-0000-00000000000b', 'mofaser@x.com'),
+ ('00000000-0000-0000-0000-00000000000c', 'user@x.com');
+update profiles set role = 'admin' where id = '00000000-0000-0000-0000-00000000000a';
+
+create or replace function pg_temp.as_user(u text) returns void language plpgsql as $$
+begin
+  perform set_config('request.jwt.claim.sub', u, false);
+  perform set_config('request.jwt.claim.role', 'authenticated', false);
+end $$;
+
+-- 1. normal user cannot self-promote
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+set role authenticated;
+do $$ begin
+  update profiles set role = 'admin' where id = auth.uid();
+  raise exception 'FAIL: self promotion allowed';
+exception when others then
+  if sqlerrm like 'FAIL%' then raise; end if;
+  raise notice 'ok 1: self-promotion blocked (%)', sqlerrm;
+end $$;
+-- user may edit own display name
+update profiles set display_name = 'Sara' where id = auth.uid();
+
+-- 2. applicant applies, cannot create services yet
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+insert into mofaser_applications (user_id, bio, specialties) values (auth.uid(), 'خبرة 10 سنوات', '{رؤى,أحلام}');
+do $$ begin
+  insert into services (mofaser_id, kind, title, price_cents) values (auth.uid(), 'text', 'x', 1000);
+  raise exception 'FAIL: non-mofaser created service';
+exception when others then
+  if sqlerrm like 'FAIL%' then raise; end if;
+  raise notice 'ok 2: service blocked before approval';
+end $$;
+
+-- 3. admin approves
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+select review_application((select id from mofaser_applications limit 1), true, 'أهلا');
+do $$ begin
+  if (select role from profiles where id = '00000000-0000-0000-0000-00000000000b') <> 'mofaser' then raise exception 'FAIL approve'; end if;
+  raise notice 'ok 3: approved -> mofaser';
+end $$;
+
+-- 4. mofaser creates services; below min price rejected
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+insert into services (mofaser_id, kind, title, price_cents, sla_hours) values (auth.uid(), 'text', 'تفسير كتابي', 3000, 24);
+insert into services (mofaser_id, kind, title, price_cents) values (auth.uid(), 'voice_call', 'مكالمة', 9000);
+do $$ begin
+  insert into services (mofaser_id, kind, title, price_cents) values (auth.uid(), 'text', 'cheap', 100);
+  raise exception 'FAIL min price';
+exception when others then
+  if sqlerrm like 'FAIL%' then raise; end if;
+  raise notice 'ok 4: min price enforced';
+end $$;
+do $$ begin
+  if (select call_minutes from services where kind='voice_call') <> 15 then raise exception 'FAIL default call minutes'; end if;
+end $$;
+
+-- 5. user follows + sees services
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+insert into follows (follower_id, mofaser_id) values (auth.uid(), '00000000-0000-0000-0000-00000000000b');
+do $$ begin
+  if (select count(*) from services) <> 2 then raise exception 'FAIL services visibility'; end if;
+  if (select followers_count from profiles where id = '00000000-0000-0000-0000-00000000000b') <> 1 then raise exception 'FAIL followers'; end if;
+  raise notice 'ok 5: follow counter + service visibility';
+end $$;
+
+-- 6. service role activates an order (what the payments function does)
+reset role;
+select set_config('request.jwt.claim.role', 'service_role', false);
+insert into orders (id, user_id, mofaser_id, service_id, service_kind, dream_text, price_cents, currency, commission_percent, commission_cents, mofaser_earnings_cents, status)
+select '00000000-0000-0000-0000-0000000000f1', '00000000-0000-0000-0000-00000000000c', mofaser_id, id, kind, 'رأيت أني أطير فوق البحر', 3000, 'SAR', 20, 600, 2400, 'paid'
+  from services where kind = 'text';
+insert into conversations (id, kind) values ('00000000-0000-0000-0000-0000000000c1', 'consultation');
+insert into conversation_members values ('00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-00000000000b'),
+                                        ('00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-00000000000c');
+update orders set conversation_id = '00000000-0000-0000-0000-0000000000c1', due_at = now() + interval '1 day';
+
+-- 7. chat: contact info masked, mofaser reply moves order to in_progress
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+insert into messages (conversation_id, body) values ('00000000-0000-0000-0000-0000000000c1', 'كلمني على 0551234567 أو a@b.com');
+do $$ begin
+  if (select body from messages order by created_at desc limit 1) like '%0551234567%' then raise exception 'FAIL mask'; end if;
+  raise notice 'ok 7a: masked -> %', (select body from messages order by created_at desc limit 1);
+end $$;
+do $$ begin
+  insert into messages (conversation_id, kind, body) values ('00000000-0000-0000-0000-0000000000c1', 'system', 'x');
+  raise exception 'FAIL system msg';
+exception when others then
+  if sqlerrm like 'FAIL%' then raise; end if;
+  raise notice 'ok 7b: users cannot send system messages';
+end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+insert into messages (conversation_id, body) values ('00000000-0000-0000-0000-0000000000c1', 'الطيران فوق البحر يدل على ...');
+do $$ begin
+  if (select status from orders) <> 'in_progress' then raise exception 'FAIL in_progress'; end if;
+  raise notice 'ok 7c: order in_progress, notifications=%', (select count(*) from notifications);
+end $$;
+
+-- 8. outsider (admin is excluded? no—admin may read) ; third user cannot read chat
+reset role;
+insert into auth.users (id, email) values ('00000000-0000-0000-0000-00000000000d', 'other@x.com');
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000d');
+do $$ begin
+  if (select count(*) from messages) <> 0 then raise exception 'FAIL outsider reads messages'; end if;
+  if (select count(*) from orders) <> 0 then raise exception 'FAIL outsider reads orders'; end if;
+  if exists (select 1 from profiles where id = '00000000-0000-0000-0000-00000000000c') then raise exception 'FAIL outsider sees user profile'; end if;
+  raise notice 'ok 8: outsider isolation';
+end $$;
+
+-- 9. answered -> review -> rating; complete closes conversation
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+select mark_order_answered('00000000-0000-0000-0000-0000000000f1');
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+insert into reviews (order_id, user_id, mofaser_id, rating, comment) values ('00000000-0000-0000-0000-0000000000f1', auth.uid(), '00000000-0000-0000-0000-00000000000b', 5, 'ممتاز');
+select complete_order('00000000-0000-0000-0000-0000000000f1');
+do $$ begin
+  if (select rating_avg from profiles where id = '00000000-0000-0000-0000-00000000000b') <> 5 then raise exception 'FAIL rating'; end if;
+  if (select completed_orders from profiles where id = '00000000-0000-0000-0000-00000000000b') <> 1 then raise exception 'FAIL completed count'; end if;
+  raise notice 'ok 9: rating + completion';
+end $$;
+
+-- 10. support ticket + admin channel
+select open_support_ticket('مشكلة دفع', 'لم يصلني التفسير');
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+select open_admin_channel();
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+do $$ begin
+  begin perform open_admin_channel(); raise exception 'FAIL user opened admin channel';
+  exception when others then if sqlerrm like 'FAIL%' then raise; end if; end;
+  if (select count(*) from my_conversations()) <> 2 then raise exception 'FAIL my_conversations %', (select count(*) from my_conversations()); end if;
+  raise notice 'ok 10: support + admin channel';
+end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+select admin_stats();
+reset role;
+select housekeeping();
+\echo ALL FLOW TESTS PASSED

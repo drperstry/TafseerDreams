@@ -1,0 +1,56 @@
+import { router, useFocusEffect } from "expo-router";
+import { useCallback, useState } from "react";
+import { Alert } from "react-native";
+import { Badge, Button, Card, Input, Row, Screen, Txt } from "@/components/ui";
+import { timeAgo } from "@/lib/format";
+import { t } from "@/lib/i18n";
+import { supabase } from "@/lib/supabase";
+import type { ConversationRow } from "@/lib/types";
+
+const FAQ = [
+  ["كيف أسترد المبلغ؟", "إذا لم يرد المفسر خلال المدة المحددة يتم استرداد المبلغ تلقائياً بالكامل."],
+  ["هل رؤياي سرية؟", "نعم، المحادثات خاصة بينك وبين المفسر فقط، ويمكنك إخفاء اسمك. لا تتم مشاركة بريدك أو رقمك."],
+  ["كيف أصبح مفسراً؟", "من صفحة حسابي اختر «انضم كمفسر» وسيراجع المشرف طلبك."],
+];
+
+export default function Support() {
+  const [subject, setSubject] = useState("");
+  const [message, setMessage] = useState("");
+  const [tickets, setTickets] = useState<ConversationRow[]>([]);
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async () => {
+    const { data } = await supabase.rpc("my_conversations");
+    setTickets(((data as ConversationRow[]) ?? []).filter((c) => c.kind === "support"));
+  }, []);
+  useFocusEffect(useCallback(() => { load(); }, [load]));
+
+  async function open() {
+    if (!subject.trim() || !message.trim()) return;
+    setBusy(true);
+    const { data, error } = await supabase.rpc("open_support_ticket", { subject: subject.trim(), first_message: message.trim() });
+    setBusy(false);
+    if (error) return Alert.alert(t("error"), error.message);
+    setSubject(""); setMessage("");
+    router.push(`/chat/${data}`);
+  }
+
+  return (
+    <Screen onRefresh={load}>
+      {FAQ.map(([q, a]) => <Card key={q}><Txt bold>{q}</Txt><Txt muted>{a}</Txt></Card>)}
+      <Txt bold size={18}>{t("newTicket")}</Txt>
+      <Input label={t("subject")} value={subject} onChangeText={setSubject} />
+      <Input label={t("message")} value={message} onChangeText={setMessage} multiline />
+      <Button title={t("send")} onPress={open} loading={busy} />
+      {tickets.map((tk) => (
+        <Card key={tk.id} onPress={() => router.push(`/chat/${tk.id}`)}>
+          <Row style={{ justifyContent: "space-between" }}>
+            <Txt bold>{tk.subject}</Txt>
+            <Badge text={tk.is_open ? "open" : "closed"} tone={tk.is_open ? "accent" : "muted"} />
+          </Row>
+          <Txt muted size={12}>{timeAgo(tk.last_message_at)}</Txt>
+        </Card>
+      ))}
+    </Screen>
+  );
+}

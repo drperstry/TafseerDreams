@@ -1,0 +1,58 @@
+import type { ExpoConfig } from "expo/config";
+
+// Rename the app in ONE place: APP_NAME (or EXPO_PUBLIC_APP_NAME env var).
+const APP_NAME = process.env.EXPO_PUBLIC_APP_NAME ?? "Tafseer";
+const BUNDLE_ID = process.env.APP_BUNDLE_ID ?? "app.tafseer.mobile";
+const PASSKEY_DOMAIN = process.env.EXPO_PUBLIC_PASSKEY_RP_ID ?? "tafseer.app";
+
+const config: ExpoConfig = {
+  name: APP_NAME,
+  slug: "tafseer-dreams",
+  scheme: "tafseer",
+  version: "1.0.0",
+  orientation: "portrait",
+  icon: "./assets/icon.png",
+  userInterfaceStyle: "automatic",
+  ios: {
+    supportsTablet: false,
+    bundleIdentifier: BUNDLE_ID,
+    // Passkeys require an apple-app-site-association file on this domain.
+    associatedDomains: [`webcredentials:${PASSKEY_DOMAIN}`],
+    infoPlist: {
+      NSMicrophoneUsageDescription: "Used to record your dream as a voice note and for voice consultations.",
+      UIBackgroundModes: ["audio", "voip", "remote-notification"],
+      ITSAppUsesNonExemptEncryption: false,
+    },
+  },
+  android: {
+    package: BUNDLE_ID,
+    adaptiveIcon: {
+      backgroundColor: "#0B1026",
+      foregroundImage: "./assets/android-icon-foreground.png",
+      backgroundImage: "./assets/android-icon-background.png",
+      monochromeImage: "./assets/android-icon-monochrome.png",
+    },
+    permissions: ["RECORD_AUDIO", "MODIFY_AUDIO_SETTINGS", "POST_NOTIFICATIONS"],
+  },
+  plugins: [
+    "expo-router",
+    "expo-secure-store",
+    ["expo-audio", { microphonePermission: "Allow $(PRODUCT_NAME) to record voice notes and calls." }],
+    ["expo-localization", { supportsRTL: true }],
+    "expo-image",
+    ["expo-notifications", { color: "#D4AF37" }],
+    [
+      "@stripe/stripe-react-native",
+      { merchantIdentifier: process.env.EXPO_PUBLIC_APPLE_MERCHANT_ID ?? "merchant.app.tafseer", enableGooglePay: true },
+    ],
+    "@livekit/react-native-expo-plugin",
+    "@config-plugins/react-native-webrtc",
+  ],
+  extra: {
+    supportsRTL: true,
+    eas: { projectId: process.env.EAS_PROJECT_ID },
+  },
+  experiments: { typedRoutes: false },
+};
+
+export default config;

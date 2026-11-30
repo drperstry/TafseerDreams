@@ -1,1 +1,102 @@
-# TafseerDreams
+# Tafseer — Dream Interpretation Platform (iOS & Android)
+
+> Working name: **Tafseer**. You can change it later in one place: `EXPO_PUBLIC_APP_NAME` (or `APP_NAME` in `mobile/app.config.ts`). Admins can also set `app_name` in Settings.
+
+This is a marketplace that connects **dreamers (normal users)** with **interpreters (مفسرين)**, with an **admin** running it.
+
+| Role | Can do |
+|---|---|
+| **User** | Sign up with email OTP or passkey. Browse/search/sort interpreters (rating, price, availability), follow them, buy a service with Apple Pay / Google Pay, chat (text + voice notes), take part in voice calls, rate & review, get refunded automatically if the deadline is missed, open support tickets, apply to become an interpreter |
+| **Mofaser** | Set own services & prices (written / voice-note / live call, SLA hours, express flag), toggle availability, receive requests, chat & call securely, mark as answered, **push offers to followers** (rate-limited), see earnings & ledger, connect a payout account (Stripe Connect), contact the admin privately |
+| **Admin** | Only admins grant roles (approve applications or set roles directly), **configure the platform commission %** (global + per-interpreter override), min price, offers/day, retention. Dashboard stats, all orders, refunds, suspend users, handle reports, **push broadcasts to mofasers / users / all / one person**, private channel with every mofaser, support inbox |
+
+## Architecture (chosen for low running cost)
+
+```
+Expo (React Native, one codebase) ──► Supabase (Postgres + RLS, Auth OTP, Realtime, Storage)
+        │                                   │  pg_cron → housekeeping in SQL (no compute cost)
+        │                                   └► Edge Functions: payments · stripe-webhook · push · passkey · calls · account · maintenance
+        ├─► Stripe Platform Pay (Apple Pay / Google Pay) + Connect (automatic payout split)
+        ├─► Expo Push Service (free; APNs + FCM)
+        └─► LiveKit (audio-only WebRTC, only for paid voice-call services)
+```
+
+See [`docs/COST.md`](docs/COST.md) for the cost breakdown and the cost-saving decisions.
+
+### Security
+- **Row Level Security on every table**. People outside a conversation cannot read its messages, voice notes, orders, or the user's profile (this is tested in `supabase/tests/flows.sql`).
+- Roles, verification, suspension, commission and payout fields can **only** be changed by admins. A database trigger enforces this, not just the UI.
+- Voice notes are kept in a **private bucket**. They are played only through 10-minute signed URLs, and only conversation members can get one.
+- Calls use WebRTC (DTLS-SRTP). A call token is limited to one room and expires after the purchased minutes.
+- Phone numbers, emails and messenger links are **masked automatically** in consultations. This keeps deals on the platform and protects users from scams.
+- Session tokens are stored in the Keychain / Keystore (`expo-secure-store`). Users can create passkeys (WebAuthn).
+- Users can report messages. Admins see reports and can suspend accounts.
+- Account deletion is available in the app (an App Store requirement).
+
+## Repository layout
+```
+mobile/                 Expo app (expo-router, TypeScript)
+  src/app/(auth)        email OTP + passkey sign-in
+  src/app/(tabs)        role-aware tabs (home / orders / chats / manage / profile)
+  src/app/chat, call    secure chat (text + voice notes) and LiveKit voice calls
+  src/app/manage        mofaser: services & prices, offers to followers, earnings
+  src/app/admin         applications, users/roles/commission, orders/refunds, broadcast, settings
+supabase/migrations     schema, RLS, triggers, RPCs, cron
+supabase/functions      Edge Functions (Deno)
+supabase/tests          SQL behaviour tests (RLS + flows)
+tests/                  unit tests (pricing, masking)
+ROADMAP.md              living feature tracker (updated by the 3-hourly improvement routine)
+```
+
+## Setup
+
+### 1. Supabase
+```bash
+npm i -g supabase
+supabase link --project-ref <ref>
+supabase db push                      # applies migrations
+# Vault secrets used by pg_cron / triggers to call functions:
+#   select vault.create_secret('https://<ref>.supabase.co', 'project_url');
+#   select vault.create_secret('<service-role-key>', 'service_role_key');
+supabase secrets set STRIPE_SECRET_KEY=sk_... STRIPE_WEBHOOK_SECRET=whsec_... \
+  LIVEKIT_URL=wss://<x>.livekit.cloud LIVEKIT_API_KEY=... LIVEKIT_API_SECRET=... \
+  PASSKEY_RP_ID=tafseer.app PASSKEY_RP_NAME=Tafseer \
+  PASSKEY_ORIGINS="https://tafseer.app,android:apk-key-hash:<hash>" \
+  APP_LINK_BASE=tafseer:// EXPO_ACCESS_TOKEN=...
+supabase functions deploy payments push passkey calls account maintenance
+supabase functions deploy stripe-webhook --no-verify-jwt
+```
+In Auth → Email Templates, make the "Magic Link" template show `{{ .Token }}` so users get a 6-digit code.
+
+**Create the first admin:** sign up in the app, then run this once in the SQL editor:
+`update profiles set role='admin' where id=(select id from auth.users where email='you@example.com');`
+After that, admins assign every other role inside the app.
+
+### 2. Stripe (Apple Pay / Google Pay)
+- Create an Apple Merchant ID and upload the Stripe CSR in the Stripe Dashboard (Apple Pay settings).
+- Turn on Connect (Express) so mofasers get paid out automatically.
+- Add a webhook to `https://<ref>.supabase.co/functions/v1/stripe-webhook` for these events: `payment_intent.succeeded`, `payment_intent.payment_failed`, `charge.dispute.created`.
+- App Store: consultations are *real-time person-to-person services* (guideline 3.1.3(d)), so Apple Pay can be used instead of In-App Purchase.
+- Saudi alternative: Moyasar or HyperPay also support Apple Pay and mada. Only `payments/index.ts` and `stripe-webhook` would need swapping.
+
+### 3. Passkeys
+Host `https://<PASSKEY_RP_ID>/.well-known/apple-app-site-association` (with `webcredentials.apps: ["<TEAMID>.app.tafseer.mobile"]`) and `/.well-known/assetlinks.json` for Android.
+
+### 4. App
+```bash
+cd mobile && cp .env.example .env   # fill in keys
+npx eas-cli build --profile development --platform all   # native modules require a dev build (not Expo Go)
+npx expo start --dev-client
+```
+
+## Testing
+```bash
+npm test                         # unit tests (pricing, commission rounding, contact masking)
+npm run typecheck                # mobile TypeScript
+cd supabase/functions && deno check */index.ts
+PGHOST=... PGUSER=postgres supabase/tests/run.sh   # RLS + business-flow tests on plain Postgres
+```
+
+## Researched competitors
+These apps were reviewed for feature parity: بشرى (separate interpreter app), تفسير رؤياي (best-interpreter matching, text + voice), Tafseer AI, تفسير الأحلام المباشر (express 6h vs 24h pricing), Dream (bookable call packages), Ahlami, AL MOABAR (question bundles).
+Differences in this app: one app for all roles; per-interpreter pricing with an **express SLA and automatic refunds**; **offers pushed to followers**; anonymous mode; contact-info masking; built-in support and admin channels; passkeys.

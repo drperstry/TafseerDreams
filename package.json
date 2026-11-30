@@ -1,0 +1,13 @@
+{
+  "name": "tafseer-dreams",
+  "private": true,
+  "scripts": {
+    "test": "vitest run",
+    "test:db": "supabase/tests/run.sh",
+    "typecheck": "cd mobile && npx tsc --noEmit",
+    "check:functions": "deno check supabase/functions/*/index.ts"
+  },
+  "devDependencies": {
+    "vitest": "^3.2.4"
+  }
+}

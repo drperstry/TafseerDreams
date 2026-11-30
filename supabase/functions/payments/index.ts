@@ -1,0 +1,129 @@
+// Payments: create order + PaymentIntent (Apple Pay / Google Pay via Stripe
+// Platform Pay), Stripe Connect onboarding for mofasers, admin refunds.
+//
+// App Store note: consultations are real-time person-to-person services
+// (guideline 3.1.3(d)) so Apple Pay is allowed instead of In-App Purchase.
+import { admin, HttpError, json, requireUser, serve } from "../_shared/http.ts";
+import { computeCommission, isChargeable } from "../_shared/pricing.ts";
+import { stripe } from "../_shared/stripe.ts";
+import { activateOrder } from "../_shared/orders.ts";
+import { refundOrder } from "../_shared/refunds.ts";
+
+serve(async (req, body) => {
+  const db = admin();
+  const caller = await requireUser(req, db);
+
+  switch (body.action) {
+    case "create_order": {
+      const { service_id, dream_text, dreamer_context, offer_id, is_anonymous } = body;
+      if (typeof dream_text !== "string" || dream_text.trim().length < 10) throw new HttpError(400, "dream_text too short");
+
+      const { data: service } = await db.from("services")
+        .select("*, profiles!services_mofaser_id_fkey(id, role, is_suspended, is_available, commission_override, stripe_account_id)")
+        .eq("id", service_id).eq("active", true).single();
+      const mofaser = service?.profiles;
+      if (!service || !mofaser || mofaser.role !== "mofaser" || mofaser.is_suspended) throw new HttpError(404, "service unavailable");
+      if (!mofaser.is_available) throw new HttpError(409, "mofaser is not accepting requests now");
+      if (mofaser.id === caller.user.id) throw new HttpError(400, "cannot order your own service");
+
+      const { data: settings } = await db.from("app_settings").select("*").eq("id", 1).single();
+
+      let discount: number | null = null;
+      if (offer_id) {
+        const { data: offer } = await db.from("offers").select("*").eq("id", offer_id).eq("mofaser_id", mofaser.id).single();
+        if (offer && (!offer.expires_at || new Date(offer.expires_at) > new Date()) &&
+            (!offer.service_id || offer.service_id === service.id)) discount = offer.discount_percent;
+      }
+
+      const c = computeCommission({
+        priceCents: service.price_cents,
+        platformPercent: Number(settings.commission_percent),
+        overridePercent: mofaser.commission_override == null ? null : Number(mofaser.commission_override),
+        discountPercent: discount,
+      });
+      const free = !isChargeable(c.priceCents, settings.currency);
+
+      const { data: order, error } = await db.from("orders").insert({
+        user_id: caller.user.id,
+        mofaser_id: mofaser.id,
+        service_id: service.id,
+        service_kind: service.kind,
+        dream_text: dream_text.trim().slice(0, 6000),
+        dreamer_context: dreamer_context ?? {},
+        is_anonymous: is_anonymous ?? true,
+        price_cents: free ? 0 : c.priceCents,
+        currency: settings.currency,
+        commission_percent: c.commissionPercent,
+        commission_cents: free ? 0 : c.commissionCents,
+        mofaser_earnings_cents: free ? 0 : c.mofaserEarningsCents,
+        call_minutes: service.call_minutes,
+      }).select("id").single();
+      if (error) throw error;
+
+      if (free) {
+        await activateOrder(db, order.id);
+        return json({ order_id: order.id, free: true });
+      }
+
+      // Destination charge when the mofaser finished Connect onboarding: Stripe
+      // splits funds automatically (no manual payout work = lower ops cost).
+      const intent = await stripe.paymentIntents.create({
+        amount: c.priceCents,
+        currency: settings.currency.toLowerCase(),
+        automatic_payment_methods: { enabled: true },
+        metadata: { order_id: order.id },
+        ...(mofaser.stripe_account_id
+          ? { application_fee_amount: c.commissionCents, transfer_data: { destination: mofaser.stripe_account_id } }
+          : {}),
+      }, { idempotencyKey: `order-${order.id}` });
+
+      await db.from("orders").update({ payment_intent_id: intent.id }).eq("id", order.id);
+      return json({
+        order_id: order.id,
+        client_secret: intent.client_secret,
+        amount_cents: c.priceCents,
+        currency: settings.currency,
+        free: false,
+      });
+    }
+
+    case "connect_onboarding": {
+      if (caller.profile.role !== "mofaser") throw new HttpError(403, "mofasers only");
+      const { data: p } = await db.from("profiles").select("stripe_account_id").eq("id", caller.user.id).single();
+      let accountId = p?.stripe_account_id;
+      if (!accountId) {
+        const acct = await stripe.accounts.create({
+          type: "express",
+          email: caller.user.email,
+          capabilities: { transfers: { requested: true } },
+          metadata: { user_id: caller.user.id },
+        });
+        accountId = acct.id;
+        await db.from("profiles").update({ stripe_account_id: accountId }).eq("id", caller.user.id);
+      }
+      const base = Deno.env.get("APP_LINK_BASE") ?? "tafseer://";
+      const link = await stripe.accountLinks.create({
+        account: accountId,
+        type: "account_onboarding",
+        refresh_url: `${base}earnings?refresh=1`,
+        return_url: `${base}earnings?done=1`,
+      });
+      return json({ url: link.url });
+    }
+
+    case "refund": {
+      if (caller.profile.role !== "admin") throw new HttpError(403, "admin only");
+      await refundOrder(db, body.order_id, body.reason ?? "admin");
+      return json({ ok: true });
+    }
+
+    case "cancel_pending": {
+      await db.from("orders").update({ status: "cancelled" })
+        .eq("id", body.order_id).eq("user_id", caller.user.id).eq("status", "pending_payment");
+      return json({ ok: true });
+    }
+
+    default:
+      throw new HttpError(400, "unknown action");
+  }
+});
