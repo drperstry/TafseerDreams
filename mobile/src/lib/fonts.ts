@@ -1,11 +1,11 @@
-// IBM Plex Sans Arabic: one family with clean Arabic + Latin glyphs.
-// Only the two weights we use are bundled (~2 × 200KB).
+// Readex Pro: rounded, friendly, modern; designed for Arabic + Latin together.
+// Only the two weights we use are bundled.
 export const FONT = {
-  regular: "PlexArabic",
-  bold: "PlexArabic-Bold",
+  regular: "Readex",
+  bold: "Readex-SemiBold",
 };
 
 export const fontAssets = {
-  [FONT.regular]: require("@expo-google-fonts/ibm-plex-sans-arabic/400Regular/IBMPlexSansArabic_400Regular.ttf"),
-  [FONT.bold]: require("@expo-google-fonts/ibm-plex-sans-arabic/700Bold/IBMPlexSansArabic_700Bold.ttf"),
+  [FONT.regular]: require("@expo-google-fonts/readex-pro/400Regular/ReadexPro_400Regular.ttf"),
+  [FONT.bold]: require("@expo-google-fonts/readex-pro/600SemiBold/ReadexPro_600SemiBold.ttf"),
 };

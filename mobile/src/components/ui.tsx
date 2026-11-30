@@ -1,5 +1,7 @@
 import { Image } from "expo-image";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import Ionicons from "@expo/vector-icons/Ionicons";
+import { LinearGradient } from "expo-linear-gradient";
 import {
   ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View,
   type TextInputProps, type TextStyle, type ViewStyle,
@@ -7,7 +9,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { FONT } from "@/lib/fonts";
 import { isRTL, t } from "@/lib/i18n";
-import { radius, space, useTheme } from "@/lib/theme";
+import { avatarColors, radius, softShadow, space, useTheme } from "@/lib/theme";
 
 export function Screen({ children, scroll = true, onRefresh, refreshing = false, padded = true }: {
   children: ReactNode; scroll?: boolean; onRefresh?: () => void; refreshing?: boolean; padded?: boolean;
@@ -51,19 +53,19 @@ export function Button({ title, onPress, variant = "primary", loading, disabled,
   loading?: boolean; disabled?: boolean; icon?: string; style?: ViewStyle;
 }) {
   const c = useTheme();
-  const bg = variant === "primary" ? c.primary : variant === "danger" ? c.danger : variant === "secondary" ? c.card : "transparent";
-  const fg = variant === "primary" ? c.primaryText : variant === "danger" ? "#fff" : c.text;
+  const bg = variant === "primary" ? c.primary : variant === "danger" ? c.dangerSoft : variant === "secondary" ? c.primarySoft : "transparent";
+  const fg = variant === "primary" ? c.primaryText : variant === "danger" ? c.danger : c.primary;
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityState={{ disabled: !!(disabled || loading), busy: !!loading }}
       disabled={disabled || loading}
       onPress={onPress}
       style={({ pressed }) => [{
-        backgroundColor: bg, borderRadius: radius, paddingVertical: space(3.5), paddingHorizontal: space(4),
+        backgroundColor: bg, borderRadius: 999, paddingVertical: space(3.5), paddingHorizontal: space(5),
         alignItems: "center", justifyContent: "center", flexDirection: "row", gap: space(2),
-        opacity: disabled ? 0.5 : pressed ? 0.85 : 1,
-        borderWidth: variant === "secondary" ? 1 : 0, borderColor: c.border,
-      }, style]}
+        opacity: disabled ? 0.45 : 1, transform: [{ scale: pressed ? 0.98 : 1 }],
+      }, variant === "primary" && !disabled ? { shadowColor: c.primary, shadowOpacity: 0.25, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 3 } : null, style]}
     >
       {loading ? <ActivityIndicator color={fg} /> : (
         <Text style={{ color: fg, fontFamily: FONT.bold, fontSize: 16 }}>{icon ? `${icon}  ` : ""}{title}</Text>
@@ -74,15 +76,19 @@ export function Button({ title, onPress, variant = "primary", loading, disabled,
 
 export function Input({ label, ...props }: TextInputProps & { label?: string }) {
   const c = useTheme();
+  const [focused, setFocused] = useState(false);
   return (
     <View style={{ gap: space(1.5) }}>
-      {label ? <Txt muted size={13}>{label}</Txt> : null}
+      {label ? <Txt muted size={13} style={{ paddingHorizontal: space(1) }}>{label}</Txt> : null}
       <TextInput
         placeholderTextColor={c.muted}
+        accessibilityLabel={props.accessibilityLabel ?? label}
         {...props}
+        onFocus={(e) => { setFocused(true); props.onFocus?.(e); }}
+        onBlur={(e) => { setFocused(false); props.onBlur?.(e); }}
         style={[{
-          backgroundColor: c.card, color: c.text, borderColor: c.border, borderWidth: 1, borderRadius: radius,
-          paddingHorizontal: space(3.5), paddingVertical: space(3), fontSize: 16, fontFamily: FONT.regular,
+          backgroundColor: c.card, color: c.text, borderColor: focused ? c.primary : c.border, borderWidth: 1.5, borderRadius: 16,
+          paddingHorizontal: space(4), paddingVertical: space(3.5), fontSize: 16, fontFamily: FONT.regular,
           textAlign: isRTL() ? "right" : "left", writingDirection: isRTL() ? "rtl" : "ltr",
           minHeight: props.multiline ? 120 : undefined, textAlignVertical: props.multiline ? "top" : "center",
         }, props.style]}
@@ -93,21 +99,53 @@ export function Input({ label, ...props }: TextInputProps & { label?: string }) 
 
 export function Card({ children, onPress, style }: { children: ReactNode; onPress?: () => void; style?: ViewStyle }) {
   const c = useTheme();
-  const base: ViewStyle = { backgroundColor: c.card, borderRadius: radius, padding: space(4), gap: space(2), borderWidth: StyleSheet.hairlineWidth, borderColor: c.border };
+  const base: ViewStyle = { backgroundColor: c.card, borderRadius: radius, padding: space(4), gap: space(2), ...softShadow(c) };
   if (!onPress) return <View style={[base, style]}>{children}</View>;
-  return <Pressable onPress={onPress} style={({ pressed }) => [base, { opacity: pressed ? 0.9 : 1 }, style]}>{children}</Pressable>;
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress}
+      style={({ pressed }) => [base, { transform: [{ scale: pressed ? 0.985 : 1 }] }, style]}>
+      {children}
+    </Pressable>
+  );
+}
+
+/** Soft gradient banner used at the top of key screens. */
+export function Hero({ title, subtitle, emoji, children }: { title: string; subtitle?: string; emoji?: string; children?: ReactNode }) {
+  const c = useTheme();
+  return (
+    <LinearGradient colors={c.gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+      style={{ borderRadius: radius + 4, padding: space(5), gap: space(2) }}>
+      <Row style={{ justifyContent: "space-between" }}>
+        <View style={{ flex: 1, gap: space(1) }}>
+          <Txt bold size={20} style={{ color: c.heroText }}>{title}</Txt>
+          {subtitle ? <Txt size={14} style={{ color: c.heroText, opacity: 0.8 }}>{subtitle}</Txt> : null}
+        </View>
+        {emoji ? <Text style={{ fontSize: 40 }}>{emoji}</Text> : null}
+      </Row>
+      {children}
+    </LinearGradient>
+  );
 }
 
 export function Row({ children, gap = 2, style }: { children: ReactNode; gap?: number; style?: ViewStyle }) {
   return <View style={[{ flexDirection: "row", alignItems: "center", gap: space(gap) }, style]}>{children}</View>;
 }
 
+const TITLES = /^(الشيخة?|الشيخ|أ\.?|ا\.|د\.?|الدكتورة?|الأستاذة?|الاستاذة?|المفسرة?|dr\.?|sheikh|mr\.?|mrs\.?|ms\.?)$/i;
+/** First letter of the person's name, skipping titles like «الشيخ» or «أ.». */
+export function initialOf(name?: string | null): string {
+  const words = (name ?? "").trim().split(/\s+/).filter(Boolean);
+  const word = words.find((w) => !TITLES.test(w)) ?? words[0] ?? "?";
+  return word.charAt(0).toUpperCase();
+}
+
 export function Avatar({ uri, name, size = 48 }: { uri?: string | null; name?: string | null; size?: number }) {
-  const c = useTheme();
   if (uri) return <Image source={{ uri }} style={{ width: size, height: size, borderRadius: size / 2 }} contentFit="cover" />;
+  const [bg, fg] = avatarColors(name ?? "?");
   return (
-    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: c.accent, alignItems: "center", justifyContent: "center" }}>
-      <Text style={{ color: "#0B1026", fontWeight: "800", fontSize: size / 2.4 }}>{(name ?? "?").trim().charAt(0).toUpperCase()}</Text>
+    <View accessibilityElementsHidden importantForAccessibility="no"
+      style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: bg, alignItems: "center", justifyContent: "center" }}>
+      <Text style={{ color: fg, fontFamily: FONT.bold, fontSize: size / 2.3, lineHeight: size / 1.6 }}>{initialOf(name)}</Text>
     </View>
   );
 }
@@ -115,7 +153,7 @@ export function Avatar({ uri, name, size = 48 }: { uri?: string | null; name?: s
 export function Stars({ value, count }: { value: number; count?: number }) {
   const c = useTheme();
   return (
-    <Text style={{ color: c.accent, fontSize: 13 }}>
+    <Text style={{ color: c.star, fontSize: 13 }} accessibilityLabel={`${Number(value).toFixed(1)} / 5`}>
       {"★".repeat(Math.round(value))}{"☆".repeat(5 - Math.round(value))}
       <Text style={{ color: c.muted }}> {Number(value).toFixed(1)}{count != null ? ` (${count})` : ""}</Text>
     </Text>
@@ -128,7 +166,7 @@ export function StarPicker({ value, onChange }: { value: number; onChange: (v: n
     <Row gap={3}>
       {[1, 2, 3, 4, 5].map((i) => (
         <Pressable key={i} onPress={() => onChange(i)} hitSlop={8}>
-          <Text style={{ fontSize: 32, color: c.accent }}>{i <= value ? "★" : "☆"}</Text>
+          <Text style={{ fontSize: 34, color: c.star }}>{i <= value ? "★" : "☆"}</Text>
         </Pressable>
       ))}
     </Row>
@@ -137,9 +175,10 @@ export function StarPicker({ value, onChange }: { value: number; onChange: (v: n
 
 export function Badge({ text, tone = "muted" }: { text: string; tone?: "muted" | "success" | "danger" | "accent" }) {
   const c = useTheme();
-  const color = tone === "success" ? c.success : tone === "danger" ? c.danger : tone === "accent" ? c.accent : c.muted;
+  const [color, bg] = tone === "success" ? [c.success, c.successSoft] : tone === "danger" ? [c.danger, c.dangerSoft]
+    : tone === "accent" ? [c.primary, c.primarySoft] : [c.muted, c.border];
   return (
-    <View style={{ borderColor: color, borderWidth: 1, borderRadius: 999, paddingHorizontal: space(2.5), paddingVertical: 2 }}>
+    <View style={{ backgroundColor: bg, borderRadius: 999, paddingHorizontal: space(3), paddingVertical: space(1) }}>
       <Text style={{ color, fontSize: 12, fontFamily: FONT.bold }}>{text}</Text>
     </View>
   );
@@ -148,29 +187,43 @@ export function Badge({ text, tone = "muted" }: { text: string; tone?: "muted" |
 export function Chip({ text, selected, onPress }: { text: string; selected?: boolean; onPress?: () => void }) {
   const c = useTheme();
   return (
-    <Pressable onPress={onPress} style={{
-      paddingHorizontal: space(3.5), paddingVertical: space(2), borderRadius: 999,
-      backgroundColor: selected ? c.primary : c.card, borderWidth: 1, borderColor: selected ? c.primary : c.border,
-    }}>
-      <Text style={{ color: selected ? c.primaryText : c.text, fontFamily: FONT.bold }}>{text}</Text>
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: !!selected }} style={({ pressed }) => ({
+      paddingHorizontal: space(4), paddingVertical: space(2.5), borderRadius: 999,
+      backgroundColor: selected ? c.primary : c.card, borderWidth: 1.5, borderColor: selected ? c.primary : c.border,
+      transform: [{ scale: pressed ? 0.97 : 1 }],
+    })}>
+      <Text style={{ color: selected ? c.primaryText : c.text, fontFamily: FONT.bold, fontSize: 14 }}>{text}</Text>
     </Pressable>
   );
 }
 
 export function Empty({ text }: { text?: string }) {
-  return <View style={{ padding: space(10), alignItems: "center" }}><Txt muted>🌙 {text ?? t("empty")}</Txt></View>;
+  const c = useTheme();
+  return (
+    <View style={{ padding: space(10), alignItems: "center", gap: space(3) }}>
+      <View style={{ width: 72, height: 72, borderRadius: 36, backgroundColor: c.primarySoft, alignItems: "center", justifyContent: "center" }}>
+        <Text style={{ fontSize: 32 }}>🌙</Text>
+      </View>
+      <Txt muted>{text ?? t("empty")}</Txt>
+    </View>
+  );
 }
 
 export function Loading() {
   const c = useTheme();
-  return <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: c.bg }}><ActivityIndicator color={c.accent} /></View>;
+  return <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: c.bg }}><ActivityIndicator color={c.primary} /></View>;
 }
 
 export function Stat({ label, value }: { label: string; value: string | number }) {
   return (
     <Card style={{ flex: 1, minWidth: 140 }}>
       <Txt muted size={12}>{label}</Txt>
-      <Txt size={22} bold>{value}</Txt>
+      <Txt size={24} bold>{value}</Txt>
     </Card>
   );
+}
+
+export function Verified({ size = 18 }: { size?: number }) {
+  const c = useTheme();
+  return <Ionicons name="checkmark-circle" size={size} color={c.success} accessibilityLabel={t("verified")} />;
 }

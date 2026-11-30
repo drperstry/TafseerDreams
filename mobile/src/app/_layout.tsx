@@ -26,9 +26,10 @@ function RootStack() {
   return (
     <Stack
       screenOptions={{
-        headerStyle: { backgroundColor: c.card },
-        headerTintColor: c.text,
-        headerTitleStyle: { fontFamily: FONT.bold },
+        headerStyle: { backgroundColor: c.bg },
+        headerShadowVisible: false,
+        headerTintColor: c.primary,
+        headerTitleStyle: { fontFamily: FONT.bold, color: c.text },
         contentStyle: { backgroundColor: c.bg },
         headerBackButtonDisplayMode: "minimal",
       }}

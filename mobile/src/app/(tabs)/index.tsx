@@ -1,7 +1,7 @@
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import { FlatList, Pressable, View } from "react-native";
-import { Avatar, Badge, Button, Card, Chip, Empty, Input, Row, Stars, Stat, Txt } from "@/components/ui";
+import { Avatar, Badge, Button, Card, Chip, Empty, Hero, Input, Row, Stars, Stat, Txt, Verified } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { dateTime, money } from "@/lib/format";
 import { t } from "@/lib/i18n";
@@ -14,6 +14,7 @@ type Sort = "rating" | "price" | "orders";
 
 function Discover() {
   const c = useTheme();
+  const { profile } = useAuth();
   const [rows, setRows] = useState<MofaserRow[]>([]);
   const [q, setQ] = useState("");
   const [sort, setSort] = useState<Sort>("rating");
@@ -51,9 +52,11 @@ function Discover() {
       onRefresh={load}
       ListHeaderComponent={
         <View style={{ gap: space(3) }}>
-          <Input placeholder={t("search")} value={q} onChangeText={setQ} />
+          <Hero title={t("helloName", { name: profile?.display_name?.split(" ")[0] ?? "" })} subtitle={t("heroSubtitle")} emoji="🌙">
+            <Input placeholder={`🔍  ${t("search")}`} value={q} onChangeText={setQ} />
+          </Hero>
           <Row style={{ flexWrap: "wrap" }}>
-            <Chip text="★" selected={sort === "rating"} onPress={() => setSort("rating")} />
+            <Chip text={`★ ${t("topRated")}`} selected={sort === "rating"} onPress={() => setSort("rating")} />
             <Chip text={t("price")} selected={sort === "price"} onPress={() => setSort("price")} />
             <Chip text={t("completed")} selected={sort === "orders"} onPress={() => setSort("orders")} />
             <Chip text={t("availableNow")} selected={onlyAvailable} onPress={() => setOnlyAvailable((v) => !v)} />
@@ -70,14 +73,14 @@ function Discover() {
               <View style={{ flex: 1, gap: 4 }}>
                 <Row>
                   <Txt bold size={17}>{item.display_name}</Txt>
-                  {item.is_verified ? <Txt size={14}>✅</Txt> : null}
+                  {item.is_verified ? <Verified size={16} /> : null}
                 </Row>
                 <Stars value={Number(item.rating_avg)} count={item.rating_count} />
                 <Txt muted size={13} numberOfLines={1}>{[item.years_experience ? t("yearsExperienceShort", { n: item.years_experience }) : null, item.fulfilled_count ? t("fulfilledShort", { n: item.fulfilled_count }) : null].filter(Boolean).join(" · ") || item.bio || ""}</Txt>
               </View>
               <View style={{ alignItems: "flex-end", gap: 6 }}>
                 <Badge text={item.is_available ? t("availableNow") : t("unavailable")} tone={item.is_available ? "success" : "muted"} />
-                {prices.length ? <Txt bold>{money(Math.min(...prices))}+</Txt> : null}
+                {prices.length ? <Txt bold style={{ color: c.primary }}>{money(Math.min(...prices))}+</Txt> : null}
               </View>
             </Row>
           </Card>

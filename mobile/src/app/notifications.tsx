@@ -26,7 +26,7 @@ export default function Notifications() {
       keyExtractor={(r) => String(r.id)}
       ListEmptyComponent={<Empty />}
       renderItem={({ item }) => (
-        <Card onPress={() => routeFromNotificationData(item.data)} style={{ borderColor: item.read_at ? c.border : c.accent }}>
+        <Card onPress={() => routeFromNotificationData(item.data)} style={item.read_at ? undefined : { backgroundColor: c.primarySoft }}>
           <Row style={{ justifyContent: "space-between" }}>
             <Txt bold style={{ flex: 1 }}>{item.title}</Txt>
             <Txt muted size={12}>{timeAgo(item.created_at)}</Txt>

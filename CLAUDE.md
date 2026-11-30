@@ -9,3 +9,4 @@
 - Owner decision: NO image or file uploads of any kind (no avatar/photo upload, no voice notes). Chat is text-only; live voice calls (LiveKit) stay. Do not add upload features or roadmap items for them.
 - Feature switches: `app_settings.feature_*` (admin-editable), enforced in SQL (`require_feature`), read in the app with `useFeatures()`. A new main feature gets a switch.
 - Web/Vercel: `cd mobile && npm run build:web` must keep working. Native-only modules (Stripe RN, LiveKit RN, passkey, expo-notifications) go behind `*.web.ts(x)` platform files. Never import them directly from shared code.
+- Design: soft plum/blush theme. Use tokens from `mobile/src/lib/theme.ts` (no hard-coded colours), the shared components in `components/ui.tsx` (Card, Button, Chip, Badge, Hero), and Ionicons (`@expo/vector-icons`) for icons rather than emoji. Every screen must look right in both light and dark mode.

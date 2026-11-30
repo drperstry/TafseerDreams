@@ -8,7 +8,8 @@ import { clock } from "@/lib/format";
 import { FONT } from "@/lib/fonts";
 import { isRTL, t } from "@/lib/i18n";
 import { supabase } from "@/lib/supabase";
-import { radius, space, useTheme } from "@/lib/theme";
+import { radius, softShadow, space, useTheme } from "@/lib/theme";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import type { Message } from "@/lib/types";
 
 const PAGE = 40;
@@ -120,7 +121,7 @@ export default function Chat() {
       }} />
 
       {order ? (
-        <View style={{ padding: space(3), backgroundColor: c.card, borderBottomColor: c.border, borderBottomWidth: 1, gap: space(2) }}>
+        <View style={{ padding: space(3), marginHorizontal: space(3), marginTop: space(1), borderRadius: radius, backgroundColor: c.card, gap: space(2), ...softShadow(c) }}>
           <Row style={{ justifyContent: "space-between" }}>
             <Badge text={t(`status_${order.status}` as any)} tone="accent" />
             {isMofaserHere && ["paid", "in_progress"].includes(order.status) ? <Button title={t("markAnswered")} onPress={() => orderAction("mark_order_answered")} style={{ paddingVertical: 8 }} /> : null}
@@ -143,7 +144,7 @@ export default function Chat() {
         renderItem={({ item: m }) => {
           if (m.kind === "system") {
             return (
-              <View style={{ backgroundColor: c.card, borderColor: c.accent, borderWidth: 1, borderRadius: radius, padding: space(3), marginVertical: space(1) }}>
+              <View style={{ backgroundColor: c.accentSoft, borderRadius: radius, padding: space(3.5), marginVertical: space(1) }}>
                 <Txt>{m.body}</Txt>
               </View>
             );
@@ -153,7 +154,8 @@ export default function Chat() {
           return (
             <Pressable onLongPress={() => report(m)} style={{
               alignSelf: mine ? "flex-end" : "flex-start", maxWidth: "82%",
-              backgroundColor: mine ? c.bubbleMine : c.bubbleOther, borderRadius: radius, padding: space(3), gap: 4,
+              backgroundColor: mine ? c.bubbleMine : c.bubbleOther, borderRadius: radius, padding: space(3.5), gap: 4,
+              ...(mine ? { borderBottomRightRadius: isRTL() ? radius : 6, borderBottomLeftRadius: isRTL() ? 6 : radius } : { borderBottomLeftRadius: isRTL() ? radius : 6, borderBottomRightRadius: isRTL() ? 6 : radius, ...softShadow(c) }),
             }}>
               <Text style={{ color: fg, fontSize: 16, fontFamily: FONT.regular, writingDirection: "auto" }}>{m.kind === "voice" ? `🎤 ${t("voiceNoteUnavailable")}` : m.body}</Text>
               <Text style={{ color: fg, opacity: 0.6, fontSize: 11, alignSelf: "flex-end" }}>{clock(m.created_at)}</Text>
@@ -165,7 +167,7 @@ export default function Chat() {
       {conv?.is_open === false ? (
         <View style={{ padding: space(4), paddingBottom: insets.bottom + space(2), alignItems: "center" }}><Txt muted>🔒 {t("conversationClosed")}</Txt></View>
       ) : (
-        <Row style={{ padding: space(2), paddingBottom: insets.bottom + space(2), backgroundColor: c.card, borderTopColor: c.border, borderTopWidth: 1 }}>
+        <Row style={{ padding: space(3), paddingBottom: insets.bottom + space(3), backgroundColor: c.bg }}>
           <TextInput
             value={text}
             onChangeText={setText}
@@ -173,10 +175,10 @@ export default function Chat() {
             placeholderTextColor={c.muted}
             multiline
             maxLength={4000}
-            style={{ flex: 1, color: c.text, backgroundColor: c.bg, borderRadius: 20, paddingHorizontal: space(4), paddingVertical: space(2.5), maxHeight: 120, fontSize: 16, fontFamily: FONT.regular, textAlign: isRTL() ? "right" : "left" }}
+            style={{ flex: 1, color: c.text, backgroundColor: c.card, borderRadius: 24, ...softShadow(c), paddingHorizontal: space(4), paddingVertical: space(2.5), maxHeight: 120, fontSize: 16, fontFamily: FONT.regular, textAlign: isRTL() ? "right" : "left" }}
           />
           <Pressable onPress={send} disabled={!text.trim()} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: c.primary, alignItems: "center", justifyContent: "center", opacity: text.trim() ? 1 : 0.4 }}>
-            <Text style={{ color: c.primaryText, fontSize: 18 }}>➤</Text>
+            <Ionicons name="send" size={18} color={c.primaryText} style={{ transform: [{ scaleX: isRTL() ? -1 : 1 }] }} />
           </Pressable>
         </Row>
       )}

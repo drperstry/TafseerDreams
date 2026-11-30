@@ -7,7 +7,7 @@ import { categoryLabel, COMPLAINT_STATUSES, statusLabel, statusTone } from "@/li
 import { dateTime } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import { supabase } from "@/lib/supabase";
-import { radius, space, useTheme } from "@/lib/theme";
+import { radius, softShadow, space, useTheme } from "@/lib/theme";
 
 /** One complaint thread. Loads on open / after sending (no realtime: low volume, saves cost). */
 export default function Complaint() {
@@ -77,10 +77,10 @@ export default function Complaint() {
         return (
           <View key={m.id} style={{
             alignSelf: mine ? "flex-end" : "flex-start", maxWidth: "85%", padding: space(3), borderRadius: radius,
-            backgroundColor: mine ? c.primary : c.card, borderWidth: mine ? 0 : 1, borderColor: c.border, gap: 4,
+            backgroundColor: mine ? c.bubbleMine : c.bubbleOther, gap: 4, ...(mine ? {} : softShadow(c)),
           }}>
-            <Txt style={{ color: mine ? "#fff" : c.text }}>{m.body}</Txt>
-            <Txt size={11} style={{ color: mine ? "#ffffffaa" : c.muted }}>
+            <Txt style={{ color: mine ? c.bubbleMineText : c.bubbleOtherText }}>{m.body}</Txt>
+            <Txt size={11} style={{ color: mine ? c.bubbleMineText : c.muted, opacity: mine ? 0.75 : 1 }}>
               {m.sender === "admin" ? `${t("supportTeam")} · ` : ""}{m.via === "whatsapp" ? "WhatsApp · " : ""}{dateTime(m.created_at)}
               {isAdmin && m.wa_status === "failed" ? " · ⚠️" : ""}
             </Txt>

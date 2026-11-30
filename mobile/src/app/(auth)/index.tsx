@@ -9,7 +9,8 @@ import { signInWithGoogle } from "@/lib/google";
 import { passkeySupported, signInWithPasskey } from "@/lib/passkey";
 import { normalizePhone } from "@/lib/phone";
 import { supabase } from "@/lib/supabase";
-import { space, useTheme } from "@/lib/theme";
+import { softShadow, space, useTheme } from "@/lib/theme";
+import { LinearGradient } from "expo-linear-gradient";
 
 export default function SignIn() {
   const c = useTheme();
@@ -59,11 +60,14 @@ export default function SignIn() {
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: c.bg }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
       <Screen>
-        <View style={{ alignItems: "center", marginTop: space(16), marginBottom: space(8), gap: space(2) }}>
-          <Txt size={56}>🌙</Txt>
-          <Txt size={30} bold>{APP_NAME}</Txt>
-          <Txt muted>{t("appTagline")}</Txt>
-        </View>
+        <LinearGradient colors={c.gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+          style={{ alignItems: "center", marginTop: space(10), marginBottom: space(4), gap: space(2), borderRadius: 32, paddingVertical: space(8), paddingHorizontal: space(5) }}>
+          <View style={{ width: 88, height: 88, borderRadius: 44, backgroundColor: c.card, alignItems: "center", justifyContent: "center", ...softShadow(c) }}>
+            <Txt size={44}>🌙</Txt>
+          </View>
+          <Txt size={30} bold style={{ color: c.heroText }}>{APP_NAME}</Txt>
+          <Txt style={{ color: c.heroText, textAlign: "center", opacity: 0.85 }}>{t("signInWelcome")}</Txt>
+        </LinearGradient>
         {features.phone_signin ? (
           <Row style={{ justifyContent: "center" }}>
             <Chip text={`📱 ${t("phoneNumber")}`} selected={mode === "phone"} onPress={() => setMode("phone")} />

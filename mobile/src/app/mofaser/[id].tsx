@@ -1,13 +1,15 @@
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { Alert, View } from "react-native";
-import { Avatar, Badge, Button, Card, Empty, Row, Screen, Stars, Txt } from "@/components/ui";
+import { Avatar, Badge, Button, Card, Empty, Row, Screen, Stars, Txt, Verified } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { useFeatures } from "@/lib/features";
 import { money, timeAgo } from "@/lib/format";
 import { serviceKindLabel, t } from "@/lib/i18n";
 import { supabase } from "@/lib/supabase";
 import { space, useTheme } from "@/lib/theme";
+import { LinearGradient } from "expo-linear-gradient";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import type { Profile, Service } from "@/lib/types";
 
 export default function MofaserProfile() {
@@ -59,9 +61,12 @@ export default function MofaserProfile() {
   return (
     <Screen onRefresh={load}>
       <Stack.Screen options={{ title: p.display_name }} />
-      <View style={{ alignItems: "center", gap: space(2) }}>
-        <Avatar uri={p.avatar_url} name={p.display_name} size={96} />
-        <Row><Txt size={22} bold>{p.display_name}</Txt>{p.is_verified ? <Txt>✅</Txt> : null}</Row>
+      <LinearGradient colors={c.gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+        style={{ alignItems: "center", gap: space(2), borderRadius: 28, padding: space(5) }}>
+        <View style={{ padding: 4, borderRadius: 56, backgroundColor: c.card }}>
+          <Avatar uri={p.avatar_url} name={p.display_name} size={96} />
+        </View>
+        <Row><Txt size={22} bold>{p.display_name}</Txt>{p.is_verified ? <Verified size={22} /> : null}</Row>
         <Stars value={Number(p.rating_avg)} count={p.rating_count} />
         <Row>
           <Badge text={p.is_available ? t("availableNow") : t("unavailable")} tone={p.is_available ? "success" : "muted"} />
@@ -70,7 +75,7 @@ export default function MofaserProfile() {
         {!isSelf && me?.role === "user" && (features.follows || following) ? (
           <Button title={following ? `✓ ${t("following")}` : `+ ${t("follow")}`} variant={following ? "secondary" : "primary"} onPress={toggleFollow} style={{ minWidth: 160 }} />
         ) : null}
-      </View>
+      </LinearGradient>
       {p.bio ? (
         <Card>
           <Txt bold>{t("aboutMofaser")}</Txt>
@@ -80,21 +85,21 @@ export default function MofaserProfile() {
 
       {p.years_experience != null || p.contact_hours ? (
         <Card>
-          {p.years_experience != null ? <InfoRow icon="🎓" label={t("yearsExperience")} value={t("yearsCount", { n: p.years_experience })} /> : null}
-          {p.contact_hours ? <InfoRow icon="🕰️" label={t("contactHours")} value={p.contact_hours} /> : null}
+          {p.years_experience != null ? <InfoRow icon="school-outline" label={t("yearsExperience")} value={t("yearsCount", { n: p.years_experience })} /> : null}
+          {p.contact_hours ? <InfoRow icon="time-outline" label={t("contactHours")} value={p.contact_hours} /> : null}
         </Card>
       ) : null}
 
       <Txt bold size={18}>{t("achievements")}</Txt>
       <Row style={{ flexWrap: "wrap" }}>
-        <Stat icon="🌟" value={p.fulfilled_count} label={t("fulfilledDreams")} />
-        <Stat icon="📜" value={p.completed_orders} label={t("interpretations")} />
-        <Stat icon="👁️" value={p.profile_views} label={t("profileViews")} />
-        <Stat icon="❤️" value={p.followers_count} label={t("favorites")} />
+        <Stat icon="sparkles" tint="accent" value={p.fulfilled_count} label={t("fulfilledDreams")} />
+        <Stat icon="document-text" tint="primary" value={p.completed_orders} label={t("interpretations")} />
+        <Stat icon="eye" tint="primary" value={p.profile_views} label={t("profileViews")} />
+        <Stat icon="heart" tint="accent" value={p.followers_count} label={t("favorites")} />
       </Row>
 
       {offer ? (
-        <Card style={{ borderColor: c.accent, borderWidth: 1.5 }}>
+        <Card style={{ backgroundColor: c.accentSoft }}>
           <Txt bold>🎁 {offer.title} — {offer.discount_percent}%</Txt>
           <Txt muted>{offer.body}</Txt>
         </Card>
@@ -140,19 +145,30 @@ export default function MofaserProfile() {
   );
 }
 
-function InfoRow({ icon, label, value }: { icon: string; label: string; value: string }) {
+function InfoRow({ icon, label, value }: { icon: IconName; label: string; value: string }) {
+  const c = useTheme();
   return (
-    <Row style={{ justifyContent: "space-between" }}>
-      <Txt muted>{icon} {label}</Txt>
-      <Txt bold style={{ flexShrink: 1 }}>{value}</Txt>
+    <Row gap={3}>
+      <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: c.primarySoft, alignItems: "center", justifyContent: "center" }}>
+        <Ionicons name={icon} size={20} color={c.primary} />
+      </View>
+      <View style={{ flex: 1 }}>
+        <Txt muted size={12}>{label}</Txt>
+        <Txt bold>{value}</Txt>
+      </View>
     </Row>
   );
 }
 
-function Stat({ icon, value, label }: { icon: string; value: number; label: string }) {
+type IconName = keyof typeof Ionicons.glyphMap;
+
+function Stat({ icon, tint, value, label }: { icon: IconName; tint: "primary" | "accent"; value: number; label: string }) {
+  const c = useTheme();
   return (
     <Card style={{ flexBasis: "47%", flexGrow: 1, alignItems: "center", gap: 2 }}>
-      <Txt size={20}>{icon}</Txt>
+      <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: tint === "primary" ? c.primarySoft : c.accentSoft, alignItems: "center", justifyContent: "center" }}>
+        <Ionicons name={icon} size={22} color={tint === "primary" ? c.primary : c.accent} />
+      </View>
       <Txt bold size={20}>{value}</Txt>
       <Txt muted size={12}>{label}</Txt>
     </Card>
