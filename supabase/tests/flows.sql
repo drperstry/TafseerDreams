@@ -426,6 +426,58 @@ do $$ begin
   end;
   raise notice 'ok 17: nightly response time';
 end $$;
+-- 18. call slots: interpreter publishes times, dreamer with a voice_call order books one
+reset role;
+select set_config('request.jwt.claim.role', 'service_role', false);
+insert into orders (id, user_id, mofaser_id, service_id, service_kind, dream_text, price_cents, currency, commission_percent, commission_cents, mofaser_earnings_cents, status)
+select '00000000-0000-0000-0000-0000000000f9', '00000000-0000-0000-0000-00000000000c', mofaser_id, id, kind, 'رأيت أني أتكلم مع شيخ', 9000, 'SAR', 20, 1800, 7200, 'paid'
+  from services where kind = 'voice_call';
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+set role authenticated;
+insert into call_slots (id, mofaser_id, starts_at) values
+  ('00000000-0000-0000-0000-0000000000a1', auth.uid(), now() + interval '1 day'),
+  ('00000000-0000-0000-0000-0000000000a2', auth.uid(), now() + interval '2 days');
+do $$ begin
+  begin
+    insert into call_slots (mofaser_id, starts_at) values (auth.uid(), now() - interval '1 hour');
+    raise exception 'FAIL past slot accepted';
+  exception when others then if sqlerrm like 'FAIL%' then raise; end if; end;
+end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000d');
+do $$ begin
+  if (select count(*) from call_slots) <> 2 then raise exception 'FAIL open slots not public'; end if;
+  begin
+    perform book_call_slot('00000000-0000-0000-0000-0000000000f9', '00000000-0000-0000-0000-0000000000a1');
+    raise exception 'FAIL booked on someone else''s order';
+  exception when others then if sqlerrm like 'FAIL%' then raise; end if; end;
+  begin
+    insert into call_slots (mofaser_id, starts_at) values (auth.uid(), now() + interval '1 day');
+    raise exception 'FAIL non-mofaser added slot';
+  exception when others then if sqlerrm like 'FAIL%' then raise; end if; end;
+end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+do $$ begin
+  perform book_call_slot('00000000-0000-0000-0000-0000000000f9', '00000000-0000-0000-0000-0000000000a1');
+  perform book_call_slot('00000000-0000-0000-0000-0000000000f9', '00000000-0000-0000-0000-0000000000a2'); -- reschedule
+  if (select id from call_slots where order_id = '00000000-0000-0000-0000-0000000000f9') <> '00000000-0000-0000-0000-0000000000a2'
+    then raise exception 'FAIL reschedule'; end if;
+  if (select order_id from call_slots where id = '00000000-0000-0000-0000-0000000000a1') is not null then raise exception 'FAIL old slot not released'; end if;
+  begin
+    perform book_call_slot('00000000-0000-0000-0000-0000000000f1', '00000000-0000-0000-0000-0000000000a1');
+    raise exception 'FAIL text order booked a call';
+  exception when others then if sqlerrm like 'FAIL%' then raise; end if; end;
+end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000d');
+do $$ begin
+  if exists (select 1 from call_slots where order_id is not null) then raise exception 'FAIL booked slot visible to outsider'; end if;
+end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+do $$ begin
+  delete from call_slots where id = '00000000-0000-0000-0000-0000000000a2';
+  if not exists (select 1 from call_slots where id = '00000000-0000-0000-0000-0000000000a2') then raise exception 'FAIL booked slot deleted'; end if;
+  if not exists (select 1 from notifications where user_id = auth.uid() and title = 'تم حجز موعد مكالمة') then raise exception 'FAIL no booking notification'; end if;
+  raise notice 'ok 18: call slots';
+end $$;
 reset role;
 select housekeeping();
 \echo ALL FLOW TESTS PASSED

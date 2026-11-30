@@ -1,0 +1,83 @@
+import Ionicons from "@expo/vector-icons/Ionicons";
+import { useFocusEffect } from "expo-router";
+import { useCallback, useState } from "react";
+import { Alert, Pressable } from "react-native";
+import { Badge, Button, Card, Chip, Empty, Input, Row, Screen, Txt } from "@/components/ui";
+import { useAuth } from "@/lib/auth";
+import { dateTime, toLatinDigits } from "@/lib/format";
+import { getLocale, t } from "@/lib/i18n";
+import { supabase } from "@/lib/supabase";
+import { useTheme } from "@/lib/theme";
+
+type Slot = { id: string; starts_at: string; order_id: string | null };
+
+function nextDays(n: number): Date[] {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  return Array.from({ length: n }, (_, i) => new Date(today.getTime() + i * 86_400_000));
+}
+
+/** Interpreter publishes the times they are free for a live call; dreamers book them. */
+export default function CallSlots() {
+  const { profile } = useAuth();
+  const c = useTheme();
+  const days = nextDays(14);
+  const [day, setDay] = useState(1);
+  const [time, setTime] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [slots, setSlots] = useState<Slot[]>([]);
+
+  const load = useCallback(async () => {
+    const { data } = await supabase.from("call_slots").select("id, starts_at, order_id")
+      .eq("mofaser_id", profile!.id).gt("starts_at", new Date().toISOString()).order("starts_at");
+    setSlots(data ?? []);
+  }, [profile]);
+  useFocusEffect(useCallback(() => { load(); }, [load]));
+
+  async function add() {
+    const m = /^(\d{1,2}):(\d{2})$/.exec(toLatinDigits(time.trim()));
+    const at = new Date(days[day]);
+    if (m) at.setHours(Number(m[1]), Number(m[2]));
+    if (!m || Number(m[1]) > 23 || Number(m[2]) > 59 || at.getTime() <= Date.now()) return Alert.alert(t("invalidTime"));
+    setBusy(true);
+    const { error } = await supabase.from("call_slots").insert({ mofaser_id: profile!.id, starts_at: at.toISOString() });
+    setBusy(false);
+    if (error) return Alert.alert(t("error"), error.message);
+    setTime("");
+    load();
+  }
+
+  async function remove(id: string) {
+    const { error } = await supabase.from("call_slots").delete().eq("id", id);
+    if (error) Alert.alert(t("error"), error.message);
+    load();
+  }
+
+  const fmt = new Intl.DateTimeFormat(getLocale() === "ar" ? "ar-SA" : "en-US", { weekday: "short", day: "numeric" });
+  return (
+    <Screen>
+      <Txt muted>{t("callSlotsHint")}</Txt>
+      <Row style={{ flexWrap: "wrap" }}>
+        {days.map((d, i) => <Chip key={i} text={fmt.format(d)} selected={day === i} onPress={() => setDay(i)} />)}
+      </Row>
+      <Input label={t("slotTime")} value={time} onChangeText={setTime} placeholder="21:30" keyboardType="numbers-and-punctuation" maxLength={5} />
+      <Button title={t("addSlot")} onPress={add} loading={busy} />
+      {slots.length === 0 ? <Empty text={t("noSlots")} /> : null}
+      {slots.map((s) => (
+        <Card key={s.id}>
+          <Row style={{ justifyContent: "space-between" }}>
+            <Txt bold>{dateTime(s.starts_at)}</Txt>
+            <Row>
+              <Badge text={s.order_id ? t("slotBooked") : t("slotOpen")} tone={s.order_id ? "accent" : "success"} />
+              {s.order_id ? null : (
+                <Pressable onPress={() => remove(s.id)} hitSlop={10} accessibilityRole="button" accessibilityLabel={t("cancel")}>
+                  <Ionicons name="trash-outline" size={20} color={c.danger} />
+                </Pressable>
+              )}
+            </Row>
+          </Row>
+        </Card>
+      ))}
+    </Screen>
+  );
+}

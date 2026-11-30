@@ -33,7 +33,7 @@ The scheduled improvement routine (every 3 hours) picks the **top unchecked item
 - [x] Follow-up limit per order (`services.max_followups`) enforced in SQL
 - [x] Interpreter matching: suggest best mofaser by specialty + rating + response time (like "تفسير رؤياي")
 - [x] Compute `avg_response_minutes` from `orders.first_response_at` (nightly SQL)
-- [ ] Scheduled call slots (booking calendar) for voice_call services
+- [x] Scheduled call slots (booking calendar) for voice_call services
 - [ ] Incoming-call UX: CallKit / ConnectionService via VoIP push
 - [ ] End-to-end encryption for text messages (libsodium box, per-device keys + key backup)
 - [ ] Question bundles / subscriptions (prepaid N interpretations)
@@ -68,3 +68,4 @@ The scheduled improvement routine (every 3 hours) picks the **top unchecked item
 - 2026-11-30 — «رؤى تحققت»: dreamers share how their dream came true (anonymous, contact info masked, admin review), public tab with latest / most read / most favorited / my favorites, story page with favorite + share + interpreter link, latest stories on interpreter profiles, home banner; reads counted once per reader; dreamer id not readable by clients; SQL flow test 15.
 - 2026-11-30 — Interpreter matching: `suggest_mofasers()` SQL RPC ranks available interpreters by Bayesian rating, 90-day response time and experience; «مقترحون لك» card on Discover with "replies in …" badge; SQL flow test 16.
 - 2026-11-30 — Response time: nightly `refresh_response_times()` pg_cron job (pure SQL) stores each interpreter's 90-day average first reply in `profiles.avg_response_minutes`; field now server-only; «يرد خلال» badge on interpreter profiles; SQL flow test 17.
+- 2026-11-30 — Call booking: `call_slots` table (interpreters publish open times in Manage → Call times; booked slots private), `book_call_slot()` SQL RPC for paid voice_call orders (reschedule frees the old slot, notifies the interpreter); chat shows the call time + book/change button; SQL flow test 18.

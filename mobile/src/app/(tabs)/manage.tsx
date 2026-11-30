@@ -34,6 +34,7 @@ export default function Manage() {
       <Button title={t("myServices")} icon="🏷" variant="secondary" onPress={() => router.push("/manage/services")} />
       {features.offers ? <Button title={t("sendOffer")} icon="📣" variant="secondary" onPress={() => router.push("/manage/offers")} /> : null}
       <Button title={t("earnings")} icon="💰" variant="secondary" onPress={() => router.push("/manage/earnings")} />
+      {features.voice_calls ? <Button title={t("callSlots")} icon="🗓" variant="secondary" onPress={() => router.push("/manage/slots")} /> : null}
       <Button title={t("myReviews")} icon="⭐" variant="secondary" onPress={() => router.push("/manage/reviews")} />
       <Button title={t("contactAdmin")} icon="🛡" variant="secondary" onPress={contactAdmin} />
       <Button title={t("mofaser") + " · " + t("profile")} icon="👁" variant="ghost" onPress={() => router.push(`/mofaser/${profile?.id}`)} />

@@ -1,10 +1,10 @@
-import { router, Stack, useLocalSearchParams } from "expo-router";
+import { router, Stack, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, FlatList, KeyboardAvoidingView, Platform, Pressable, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Badge, Button, Row, Txt } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
-import { clock } from "@/lib/format";
+import { clock, dateTime } from "@/lib/format";
 import { FONT } from "@/lib/fonts";
 import { useFontScale } from "@/lib/fontScale";
 import { isRTL, t } from "@/lib/i18n";
@@ -37,7 +37,7 @@ export default function Chat() {
   const loadMeta = useCallback(async () => {
     const [cv, ord, members] = await Promise.all([
       supabase.from("conversations").select("kind, is_open, subject").eq("id", id).single(),
-      supabase.from("orders").select("id, status, service_kind, user_id, mofaser_id, is_anonymous, followups_used, services(max_followups)").eq("conversation_id", id).maybeSingle(),
+      supabase.from("orders").select("id, status, service_kind, user_id, mofaser_id, is_anonymous, followups_used, services(max_followups), call_slots(starts_at)").eq("conversation_id", id).maybeSingle(),
       supabase.from("conversation_members").select("user_id, profiles(display_name, role)").eq("conversation_id", id).neq("user_id", profile!.id),
     ]);
     setConv(cv.data);
@@ -99,6 +99,15 @@ export default function Chat() {
     ]);
   }
 
+  // Coming back from the booking screen: refresh the scheduled call time.
+  const bookable = order?.service_kind === "voice_call" && ["paid", "in_progress"].includes(order?.status);
+  const seen = useRef(false);
+  useFocusEffect(useCallback(() => {
+    if (seen.current && bookable) loadMeta();
+    seen.current = true;
+  }, [bookable, loadMeta]));
+  const slot = order ? (Array.isArray(order.call_slots) ? order.call_slots[0] : order.call_slots) : null;
+
   async function orderAction(fn: "mark_order_answered" | "complete_order") {
     const { error } = await supabase.rpc(fn, { oid: order.id });
     if (error) Alert.alert(t("error"), error.message);
@@ -131,6 +140,11 @@ export default function Chat() {
           </Row>
           {!isMofaserHere && order.status === "answered" && order.services ? (
             <Txt muted>{t("followupsLeft", { n: Math.max(0, order.services.max_followups - order.followups_used) })}</Txt>
+          ) : null}
+          {slot?.starts_at ? <Txt bold>{t("callScheduledAt", { when: dateTime(slot.starts_at) })}</Txt> : null}
+          {bookable && !isMofaserHere ? (
+            <Button title={slot ? t("changeCallTime") : t("bookCallTime")} variant="secondary" style={{ paddingVertical: 8 }}
+              onPress={() => router.push({ pathname: "/call/book", params: { order: order.id, mofaser: order.mofaser_id } })} />
           ) : null}
         </View>
       ) : null}
