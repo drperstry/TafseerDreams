@@ -24,7 +24,7 @@ export default function Orders() {
   const load = useCallback(async () => {
     setRefreshing(true);
     const { data } = await supabase.from("orders")
-      .select("*, services(title), mofaser:profiles!orders_mofaser_id_fkey(display_name), reviews(rating)")
+      .select("*, services(title), mofaser:profiles!orders_mofaser_id_fkey(display_name), reviews(rating), fulfilled_stories(id, status)")
       .eq(isMofaser ? "mofaser_id" : "user_id", profile!.id)
       .or("status.neq.pending_payment,payment_method.eq.bank_transfer")
       .order("created_at", { ascending: false }).limit(100);
@@ -32,6 +32,17 @@ export default function Orders() {
     setRefreshing(false);
   }, [isMofaser, profile]);
   useFocusEffect(useCallback(() => { load(); }, [load]));
+
+  async function markFulfilled(id: string) {
+    const { error } = await supabase.rpc("mark_dream_fulfilled", { oid: id });
+    if (error) return Alert.alert(t("error"), error.message);
+    load();
+    if (!features.fulfilled_stories) return;
+    Alert.alert(`🌟 ${t("dreamFulfilled")}`, t("shareStoryAsk"), [
+      { text: t("later"), style: "cancel" },
+      { text: t("shareStory"), onPress: () => router.push({ pathname: "/stories/share", params: { orderId: id } }) },
+    ]);
+  }
 
   async function rpc(fn: string, id: string) {
     const { error } = await supabase.rpc(fn, { oid: id });
@@ -78,7 +89,10 @@ export default function Orders() {
             {!isMofaser && o.status === "answered" && o.reviews ? <Button title={t("confirmComplete")} onPress={() => rpc("complete_order", o.id)} /> : null}
             {!isMofaser && ["answered", "completed"].includes(o.status) ? (o.dream_fulfilled_at
               ? <Badge text={`🌟 ${t("dreamFulfilled")}`} tone="success" />
-              : <Button title={`🌟 ${t("markDreamFulfilled")}`} variant="secondary" onPress={() => rpc("mark_dream_fulfilled", o.id)} />) : null}
+              : <Button title={`🌟 ${t("markDreamFulfilled")}`} variant="secondary" onPress={() => markFulfilled(o.id)} />) : null}
+            {!isMofaser && o.dream_fulfilled_at && features.fulfilled_stories ? (o.fulfilled_stories
+              ? <Button title={`✨ ${t(`storyStatus_${o.fulfilled_stories.status}` as any)}`} variant="ghost" onPress={() => router.push(`/stories/${o.fulfilled_stories.id}`)} />
+              : <Button title={`✨ ${t("shareStory")}`} onPress={() => router.push({ pathname: "/stories/share", params: { orderId: o.id } })} />) : null}
             {!isMofaser && o.status !== "pending_payment" && features.complaints ? (
               <Button title={t("fileComplaint")} variant="ghost" onPress={() => router.push({ pathname: "/complaints/new", params: { orderId: o.id } })} />) : null}
           </Row>

@@ -24,6 +24,7 @@ The scheduled improvement routine (every 3 hours) picks the **top unchecked item
 - [x] Phone sign-in (Saudi + international) with the code sent over WhatsApp (SMS fallback)
 - [x] Payments: Apple Pay, card (Stripe Payment Sheet), bank transfer (admin confirms)
 - [x] Complaint management connected to WhatsApp (Cloud API webhook + replies)
+- [x] «رؤى تحققت» public page: anonymous fulfilled-dream stories, admin review, reads + favorites
 - [x] CI: GitHub Action running unit tests + typecheck + deno check + SQL tests
 - [x] Mofaser reply to reviews UI
 - [x] Unread badge on Chats tab + notifications bell count
@@ -63,3 +64,4 @@ The scheduled improvement routine (every 3 hours) picks the **top unchecked item
 - 2026-11-30 — Phone sign-in with a WhatsApp code (Saudi `05…` or any `+code`), payment method picker (Apple Pay / card / bank transfer with admin confirm, 72h expiry), complaints in-app + WhatsApp (`whatsapp` Edge Function, ticket numbers, status updates sent to WhatsApp); fixed sign-up for phone-only accounts; SQL flow tests 13–14, phone unit tests.
 - 2026-11-30 — Redesign: softer modern look (blush/plum palette, aubergine dark mode, Readex Pro font, pill buttons, shadowed cards, gradient hero on home/sign-in/profile, Ionicons tab bar and stats, pastel initials that skip titles like «الشيخ»). Fixed clipped tab labels on web.
 - 2026-11-30 — Brand theme from the «رموز الرؤى» logo (teal #237F9C / steel blue #5B87A1, navy-teal dark mode), logo on sign-in, gender-neutral greeting; Settings → Text size (small / normal / large / extra large) saved on the device and applied across the app.
+- 2026-11-30 — «رؤى تحققت»: dreamers share how their dream came true (anonymous, contact info masked, admin review), public tab with latest / most read / most favorited / my favorites, story page with favorite + share + interpreter link, latest stories on interpreter profiles, home banner; reads counted once per reader; dreamer id not readable by clients; SQL flow test 15.

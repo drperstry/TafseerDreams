@@ -2,6 +2,7 @@ import { router, Tabs } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Platform, Pressable, Text, View, type ColorValue } from "react-native";
 import { useAuth } from "@/lib/auth";
+import { useFeatures } from "@/lib/features";
 import { FONT } from "@/lib/fonts";
 import { useFontScale } from "@/lib/fontScale";
 import { t } from "@/lib/i18n";
@@ -17,6 +18,7 @@ export default function TabsLayout() {
   const { profile } = useAuth();
   const c = useTheme();
   const k = useFontScale();
+  const { features } = useFeatures();
   const role = profile?.role ?? "user";
   const unread = useUnreadCounts(!!profile);
   const bellCount = badgeText(unread.notifications);
@@ -58,6 +60,7 @@ export default function TabsLayout() {
       }}
     >
       <Tabs.Screen name="index" options={{ title: role === "admin" ? t("admin") : t("home"), tabBarIcon: icon(role === "admin" ? "stats-chart" : "moon") }} />
+      <Tabs.Screen name="stories" options={{ title: t("storiesTab"), headerTitle: t("storiesTitle"), tabBarIcon: icon("sparkles"), href: role === "mofaser" || !features.fulfilled_stories ? null : undefined }} />
       <Tabs.Screen name="orders" options={{ title: role === "mofaser" ? t("incoming") : t("orders"), tabBarIcon: icon("document-text"), href: role === "admin" ? null : undefined }} />
       <Tabs.Screen name="inbox" options={{ title: t("inbox"), tabBarIcon: icon("chatbubbles"), tabBarBadge: badgeText(unread.chats), tabBarBadgeStyle: { backgroundColor: c.accent, fontFamily: FONT.bold, fontSize: 10 } }} />
       <Tabs.Screen name="manage" options={{ title: role === "admin" ? t("manage") : t("myWork"), tabBarIcon: icon("briefcase"), href: role === "user" ? null : undefined }} />

@@ -60,6 +60,9 @@ function RootStack() {
         <Stack.Screen name="complaints/index" options={{ title: t("complaints") }} />
         <Stack.Screen name="complaints/new" options={{ title: t("fileComplaint") }} />
         <Stack.Screen name="complaints/[id]" options={{ title: "" }} />
+        <Stack.Screen name="stories/[id]" options={{ title: t("storiesTitle") }} />
+        <Stack.Screen name="stories/share" options={{ title: t("shareStory") }} />
+        <Stack.Screen name="stories/mofaser/[id]" options={{ title: t("storiesTitle") }} />
       </Stack.Protected>
     </Stack>
   );

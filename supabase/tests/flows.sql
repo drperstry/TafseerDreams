@@ -341,6 +341,59 @@ do $$ begin
   exception when others then if sqlerrm like 'FAIL%' then raise; end if; end;
   raise notice 'ok 14: complaints + whatsapp';
 end $$;
+
+-- 15. fulfilled-dream stories: share -> review -> public; reads once per reader; favorites; privacy
+reset role;
+revoke select on public.fulfilled_stories from anon, authenticated;
+grant select (id, order_id, mofaser_id, dream_text, interpretation, fulfillment, status,
+              reads_count, favorites_count, created_at, updated_at, published_at)
+  on public.fulfilled_stories to anon, authenticated;
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+do $$ declare sid uuid; begin
+  begin perform share_fulfilled_story('00000000-0000-0000-0000-0000000000f2', 'رأيت أني أمشي في حديقة', null, 'لم تتحقق بعد هذه'); raise exception 'FAIL shared unfulfilled order';
+  exception when others then if sqlerrm like 'FAIL%' then raise; end if; end;
+  sid := share_fulfilled_story('00000000-0000-0000-0000-0000000000f1', 'رأيت أني أطير فوق البحر، كلمني 0551234567',
+                               'علو شأن وتيسير', 'بعد شهر حصلت على ترقية في عملي والحمد لله');
+  if (select status from fulfilled_stories where id = sid) <> 'pending' then raise exception 'FAIL story pending'; end if;
+  if (select dream_text from fulfilled_stories where id = sid) like '%0551234567%' then raise exception 'FAIL story not masked'; end if;
+  update fulfilled_stories set status = 'approved' where id = sid;  -- no update policy: no effect
+  if (select status from fulfilled_stories where id = sid) <> 'pending' then raise exception 'FAIL user approved own story'; end if;
+  perform set_config('test.sid', sid::text, false);
+end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000d');
+do $$ begin
+  if exists (select 1 from fulfilled_stories) then raise exception 'FAIL pending story visible'; end if;
+  begin perform review_fulfilled_story(current_setting('test.sid')::uuid, true); raise exception 'FAIL non-admin approved';
+  exception when others then if sqlerrm like 'FAIL%' then raise; end if; end;
+end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+select review_fulfilled_story(current_setting('test.sid')::uuid, true);
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000d');
+do $$ declare sid uuid := current_setting('test.sid')::uuid; begin
+  if not exists (select 1 from fulfilled_stories where id = sid and status = 'approved') then raise exception 'FAIL approved story hidden'; end if;
+  begin perform user_id from fulfilled_stories where id = sid; raise exception 'FAIL dreamer id readable';
+  exception when insufficient_privilege then null; end;
+  perform record_story_read(sid);
+  perform record_story_read(sid);
+  insert into story_favorites (story_id, user_id) values (sid, auth.uid());
+  if (select reads_count from fulfilled_stories where id = sid) <> 1 then raise exception 'FAIL reads_count'; end if;
+  if (select favorites_count from fulfilled_stories where id = sid) <> 1 then raise exception 'FAIL favorites_count'; end if;
+  begin insert into story_favorites (story_id, user_id) values (sid, '00000000-0000-0000-0000-00000000000c'); raise exception 'FAIL favorited as someone else';
+  exception when others then if sqlerrm like 'FAIL%' then raise; end if; end;
+  delete from story_favorites where story_id = sid and user_id = auth.uid();
+  if (select favorites_count from fulfilled_stories where id = sid) <> 0 then raise exception 'FAIL unfavorite'; end if;
+end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+do $$ declare sid uuid := current_setting('test.sid')::uuid; begin
+  perform record_story_read(sid); -- own story: not counted
+  if (select reads_count from fulfilled_stories where id = sid) <> 1 then raise exception 'FAIL own read counted'; end if;
+  perform share_fulfilled_story('00000000-0000-0000-0000-0000000000f1', 'رأيت أني أطير فوق البحر', null, 'تعديل: حصلت على ترقية بعد شهر');
+  if (select status from fulfilled_stories where id = sid) <> 'pending' then raise exception 'FAIL edit should go back to review'; end if;
+  perform delete_my_story(sid);
+  if exists (select 1 from fulfilled_stories where id = sid) then raise exception 'FAIL withdraw'; end if;
+  raise notice 'ok 15: fulfilled stories';
+end $$;
 reset role;
 select housekeeping();
 \echo ALL FLOW TESTS PASSED

@@ -6,7 +6,7 @@ import { supabase } from "./supabase";
 export const FEATURE_KEYS = [
   "new_orders", "text_orders", "voice_calls", "express", "offers",
   "follows", "reviews", "mofaser_applications", "support_tickets", "passkeys", "google_signin",
-  "phone_signin", "bank_transfer", "complaints",
+  "phone_signin", "bank_transfer", "complaints", "fulfilled_stories",
 ] as const;
 export type FeatureKey = (typeof FEATURE_KEYS)[number];
 export type Features = Record<FeatureKey, boolean>;

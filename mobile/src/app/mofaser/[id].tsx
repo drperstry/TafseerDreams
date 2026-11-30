@@ -9,6 +9,8 @@ import { serviceKindLabel, t } from "@/lib/i18n";
 import { supabase } from "@/lib/supabase";
 import { space, useTheme } from "@/lib/theme";
 import { LinearGradient } from "expo-linear-gradient";
+import { StoryCard } from "@/components/stories";
+import { STORY_COLS, type Story } from "@/lib/stories";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import type { Profile, Service } from "@/lib/types";
 
@@ -21,10 +23,11 @@ export default function MofaserProfile() {
   const [reviews, setReviews] = useState<any[]>([]);
   const [offer, setOffer] = useState<any>(null);
   const [following, setFollowing] = useState(false);
+  const [stories, setStories] = useState<Story[]>([]);
   const { features } = useFeatures();
 
   const load = useCallback(async () => {
-    const [prof, svc, rev, fol, off] = await Promise.all([
+    const [prof, svc, rev, fol, off, sto] = await Promise.all([
       supabase.from("profiles").select("*").eq("id", id).single(),
       supabase.from("services").select("*").eq("mofaser_id", id).eq("active", true).order("price_cents"),
       supabase.from("reviews").select("rating, comment, mofaser_reply, created_at").eq("mofaser_id", id).order("created_at", { ascending: false }).limit(20),
@@ -32,7 +35,9 @@ export default function MofaserProfile() {
       offerId
         ? supabase.from("offers").select("*").eq("id", offerId).single()
         : supabase.from("offers").select("*").eq("mofaser_id", id).gt("expires_at", new Date().toISOString()).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+      supabase.from("fulfilled_stories").select(STORY_COLS).eq("mofaser_id", id).eq("status", "approved").order("published_at", { ascending: false }).limit(3),
     ]);
+    setStories((sto.data as unknown as Story[]) ?? []);
     setP(prof.data as Profile);
     setServices((svc.data as Service[]) ?? []);
     setReviews(rev.data ?? []);
@@ -97,6 +102,16 @@ export default function MofaserProfile() {
         <Stat icon="eye" tint="primary" value={p.profile_views} label={t("profileViews")} />
         <Stat icon="heart" tint="accent" value={p.followers_count} label={t("favorites")} />
       </Row>
+
+      {features.fulfilled_stories && stories.length ? (
+        <>
+          <Row style={{ justifyContent: "space-between" }}>
+            <Txt bold size={18}>✨ {t("storiesTitle")}</Txt>
+            <Button title={t("seeAll")} variant="ghost" onPress={() => router.push(`/stories/mofaser/${p.id}`)} style={{ paddingVertical: 6 }} />
+          </Row>
+          {stories.map((s) => <StoryCard key={s.id} s={s} compact />)}
+        </>
+      ) : null}
 
       {offer ? (
         <Card style={{ backgroundColor: c.accentSoft }}>

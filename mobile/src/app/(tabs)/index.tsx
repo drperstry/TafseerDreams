@@ -3,6 +3,7 @@ import { useCallback, useMemo, useState } from "react";
 import { FlatList, Pressable, View } from "react-native";
 import { Avatar, Badge, Button, Card, Chip, Empty, Hero, Input, Row, Stars, Stat, Txt, Verified } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
+import { useFeatures } from "@/lib/features";
 import { dateTime, money } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import { supabase } from "@/lib/supabase";
@@ -15,6 +16,7 @@ type Sort = "rating" | "price" | "orders";
 function Discover() {
   const c = useTheme();
   const { profile } = useAuth();
+  const { features } = useFeatures();
   const [rows, setRows] = useState<MofaserRow[]>([]);
   const [q, setQ] = useState("");
   const [sort, setSort] = useState<Sort>("rating");
@@ -55,6 +57,17 @@ function Discover() {
           <Hero title={t("helloName", { name: profile?.display_name?.split(" ")[0] ?? "" })} subtitle={t("heroSubtitle")} emoji="🌙">
             <Input placeholder={`🔍  ${t("search")}`} value={q} onChangeText={setQ} />
           </Hero>
+          {features.fulfilled_stories ? (
+            <Card onPress={() => router.push("/stories")} style={{ backgroundColor: c.successSoft, paddingVertical: space(3) }}>
+              <Row>
+                <Txt size={22}>✨</Txt>
+                <View style={{ flex: 1 }}>
+                  <Txt bold style={{ color: c.success }}>{t("storiesTitle")}</Txt>
+                  <Txt size={13} muted>{t("storiesBanner")}</Txt>
+                </View>
+              </Row>
+            </Card>
+          ) : null}
           <Row style={{ flexWrap: "wrap" }}>
             <Chip text={`★ ${t("topRated")}`} selected={sort === "rating"} onPress={() => setSort("rating")} />
             <Chip text={t("price")} selected={sort === "price"} onPress={() => setSort("price")} />
