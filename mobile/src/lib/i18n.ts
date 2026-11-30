@@ -1,5 +1,7 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { getLocales } from "expo-localization";
-import { I18nManager } from "react-native";
+import * as Updates from "expo-updates";
+import { DevSettings, I18nManager } from "react-native";
 
 const ar = {
   appTagline: "منصة تفسير الرؤى والأحلام مع مفسرين معتمدين",
@@ -162,8 +164,37 @@ const ar = {
   user: "مستخدم",
   mofaser: "مفسر",
   dreamer: "الرائي",
+  free: "مجاني",
+  open: "مفتوحة",
+  closed: "مغلقة",
+  filterActive: "نشطة",
+  filterAnswered: "تم الرد",
+  filterDone: "مكتملة",
+  filterRefunds: "استردادات",
+  audioRetention: "مدة حفظ الرسائل الصوتية (أيام)",
+  supportEmail: "بريد الدعم الفني",
+  appName: "اسم التطبيق",
+  commissionHint: "تُطبَّق النسبة على الطلبات الجديدة فقط. يمكن تحديد نسبة خاصة لكل مفسر من شاشة المستخدمين.",
+  adminTitle: "الإدارة",
+  micDenied: "يرجى السماح باستخدام الميكروفون من الإعدادات",
+  reasonAbuse: "إساءة",
+  reasonFraud: "احتيال",
+  reasonInappropriate: "محتوى غير لائق",
+  reportSent: "تم إرسال البلاغ",
+  specialtiesExample: "رؤى الزواج، الرؤى المبشرة، الكوابيس",
+  days: "{n} أيام",
+  ledger_earning: "ربح",
+  ledger_commission: "عمولة",
+  ledger_refund: "استرداد",
+  ledger_payout: "تحويل",
+  faq1q: "كيف أسترد المبلغ؟",
+  faq1a: "إذا لم يرد المفسر خلال المدة المحددة يتم استرداد المبلغ تلقائياً بالكامل.",
+  faq2q: "هل رؤياي سرية؟",
+  faq2a: "نعم، المحادثات خاصة بينك وبين المفسر فقط، ويمكنك إخفاء اسمك. لا تتم مشاركة بريدك أو رقمك.",
+  faq3q: "كيف أصبح مفسراً؟",
+  faq3a: "من صفحة «حسابي» اختر «انضم كمفسر» وسيراجع المشرف طلبك.",
+  languageChanged: "سيتم إعادة تشغيل التطبيق لتطبيق اللغة",
 };
-
 type Dict = typeof ar;
 export type TKey = keyof Dict;
 
@@ -328,21 +359,84 @@ const en: Dict = {
   user: "User",
   mofaser: "Interpreter",
   dreamer: "Dreamer",
+  free: "Free",
+  open: "Open",
+  closed: "Closed",
+  filterActive: "Active",
+  filterAnswered: "Answered",
+  filterDone: "Completed",
+  filterRefunds: "Refunds",
+  audioRetention: "Keep voice notes for (days)",
+  supportEmail: "Support email",
+  appName: "App name",
+  commissionHint: "Applies to new orders only. Per-interpreter overrides are set in the Users screen.",
+  adminTitle: "Admin",
+  micDenied: "Please allow microphone access in Settings",
+  reasonAbuse: "Abuse",
+  reasonFraud: "Fraud",
+  reasonInappropriate: "Inappropriate content",
+  reportSent: "Report sent",
+  specialtiesExample: "Marriage dreams, good-news dreams, nightmares",
+  days: "{n} days",
+  ledger_earning: "Earning",
+  ledger_commission: "Commission",
+  ledger_refund: "Refund",
+  ledger_payout: "Payout",
+  faq1q: "How do I get a refund?",
+  faq1a: "If the interpreter doesn't reply within the promised time, you're refunded in full automatically.",
+  faq2q: "Is my dream private?",
+  faq2a: "Yes. Chats are only between you and the interpreter, and you can hide your name. Your email and phone are never shared.",
+  faq3q: "How do I become an interpreter?",
+  faq3a: "In Profile, choose “Become an interpreter” and an admin will review your application.",
+  languageChanged: "The app will restart to apply the language",
 };
-
 const dicts = { ar, en };
-let locale: "ar" | "en" = getLocales()[0]?.languageCode === "en" ? "en" : "ar";
+export type Locale = keyof typeof dicts;
+const STORAGE_KEY = "tafseer.locale";
 
-export function getLocale() {
+// Arabic is the default; English only if the device language is English.
+let locale: Locale = getLocales()[0]?.languageCode === "en" ? "en" : "ar";
+
+export function getLocale(): Locale {
   return locale;
 }
-export function setLocale(l: "ar" | "en") {
-  locale = l;
-  I18nManager.allowRTL(true);
-  I18nManager.forceRTL(l === "ar");
+export const isRTL = () => locale === "ar";
+
+async function reload() {
+  try {
+    await Updates.reloadAsync();
+  } catch {
+    DevSettings.reload(); // dev builds without expo-updates
+  }
 }
+
+/**
+ * Load the saved language and make sure the native layout direction matches.
+ * RTL can only change after a restart, so we reload once when it differs.
+ */
+export async function initLocale(): Promise<void> {
+  try {
+    const saved = await AsyncStorage.getItem(STORAGE_KEY);
+    if (saved === "ar" || saved === "en") locale = saved;
+  } catch {}
+  I18nManager.allowRTL(true);
+  I18nManager.swapLeftAndRightInRTL(true);
+  if (I18nManager.isRTL !== isRTL()) {
+    I18nManager.forceRTL(isRTL());
+    await reload();
+  }
+}
+
+/** Switch language, persist it, and restart so RTL/LTR is applied everywhere. */
+export async function setLocale(l: Locale): Promise<void> {
+  locale = l;
+  try { await AsyncStorage.setItem(STORAGE_KEY, l); } catch {}
+  I18nManager.forceRTL(l === "ar");
+  if (I18nManager.isRTL !== (l === "ar")) await reload();
+}
+
 export function t(key: TKey, vars?: Record<string, string | number>): string {
-  let s: string = dicts[locale][key] ?? key;
+  let s: string = dicts[locale][key] ?? dicts.ar[key] ?? key;
   if (vars) for (const [k, v] of Object.entries(vars)) s = s.replace(`{${k}}`, String(v));
   return s;
 }

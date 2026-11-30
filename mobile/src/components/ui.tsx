@@ -5,7 +5,8 @@ import {
   type TextInputProps, type TextStyle, type ViewStyle,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { t } from "@/lib/i18n";
+import { FONT } from "@/lib/fonts";
+import { isRTL, t } from "@/lib/i18n";
 import { radius, space, useTheme } from "@/lib/theme";
 
 export function Screen({ children, scroll = true, onRefresh, refreshing = false, padded = true }: {
@@ -35,7 +36,7 @@ export function Txt({ children, muted, size = 15, bold, style, numberOfLines }: 
 }) {
   const c = useTheme();
   return (
-    <Text numberOfLines={numberOfLines} style={[{ color: muted ? c.muted : c.text, fontSize: size, fontWeight: bold ? "700" : "400", textAlign: "auto" }, style]}>
+    <Text numberOfLines={numberOfLines} style={[{ color: muted ? c.muted : c.text, fontSize: size, fontFamily: bold ? FONT.bold : FONT.regular, textAlign: "auto", writingDirection: isRTL() ? "rtl" : "ltr" }, style]}>
       {children}
     </Text>
   );
@@ -65,7 +66,7 @@ export function Button({ title, onPress, variant = "primary", loading, disabled,
       }, style]}
     >
       {loading ? <ActivityIndicator color={fg} /> : (
-        <Text style={{ color: fg, fontWeight: "700", fontSize: 16 }}>{icon ? `${icon}  ` : ""}{title}</Text>
+        <Text style={{ color: fg, fontFamily: FONT.bold, fontSize: 16 }}>{icon ? `${icon}  ` : ""}{title}</Text>
       )}
     </Pressable>
   );
@@ -81,7 +82,8 @@ export function Input({ label, ...props }: TextInputProps & { label?: string }) 
         {...props}
         style={[{
           backgroundColor: c.card, color: c.text, borderColor: c.border, borderWidth: 1, borderRadius: radius,
-          paddingHorizontal: space(3.5), paddingVertical: space(3), fontSize: 16, textAlign: "right",
+          paddingHorizontal: space(3.5), paddingVertical: space(3), fontSize: 16, fontFamily: FONT.regular,
+          textAlign: isRTL() ? "right" : "left", writingDirection: isRTL() ? "rtl" : "ltr",
           minHeight: props.multiline ? 120 : undefined, textAlignVertical: props.multiline ? "top" : "center",
         }, props.style]}
       />
@@ -138,7 +140,7 @@ export function Badge({ text, tone = "muted" }: { text: string; tone?: "muted" |
   const color = tone === "success" ? c.success : tone === "danger" ? c.danger : tone === "accent" ? c.accent : c.muted;
   return (
     <View style={{ borderColor: color, borderWidth: 1, borderRadius: 999, paddingHorizontal: space(2.5), paddingVertical: 2 }}>
-      <Text style={{ color, fontSize: 12, fontWeight: "600" }}>{text}</Text>
+      <Text style={{ color, fontSize: 12, fontFamily: FONT.bold }}>{text}</Text>
     </View>
   );
 }
@@ -150,7 +152,7 @@ export function Chip({ text, selected, onPress }: { text: string; selected?: boo
       paddingHorizontal: space(3.5), paddingVertical: space(2), borderRadius: 999,
       backgroundColor: selected ? c.primary : c.card, borderWidth: 1, borderColor: selected ? c.primary : c.border,
     }}>
-      <Text style={{ color: selected ? c.primaryText : c.text, fontWeight: "600" }}>{text}</Text>
+      <Text style={{ color: selected ? c.primaryText : c.text, fontFamily: FONT.bold }}>{text}</Text>
     </Pressable>
   );
 }

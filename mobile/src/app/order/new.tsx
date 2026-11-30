@@ -3,6 +3,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import { Alert, Platform, Switch, View } from "react-native";
 import { Button, Card, Chip, Input, Row, Screen, Txt } from "@/components/ui";
+import { APP_NAME } from "@/lib/config";
 import { money } from "@/lib/format";
 import { serviceKindLabel, t } from "@/lib/i18n";
 import { callFn, supabase } from "@/lib/supabase";
@@ -43,11 +44,11 @@ export default function NewOrder() {
         dreamer_context: { [t("dreamerGender")]: gender, [t("maritalStatus")]: marital, [t("dreamTime")]: when },
       });
       if (!res.free) {
-        const label = `${service?.title ?? "Tafseer"} — ${service?.profiles.display_name ?? ""}`;
+        const label = `${service?.title ?? APP_NAME} — ${service?.profiles.display_name ?? ""}`;
         const amount = ((res.amount_cents ?? 0) / 100).toFixed(2);
         const { error } = await confirmPlatformPayPayment(res.client_secret!, Platform.OS === "ios"
           ? { applePay: { cartItems: [{ label, amount, paymentType: PlatformPay.PaymentType.Immediate }], merchantCountryCode: "SA", currencyCode: res.currency ?? "SAR" } }
-          : { googlePay: { testEnv: __DEV__, merchantName: "Tafseer", merchantCountryCode: "SA", currencyCode: res.currency ?? "SAR" } });
+          : { googlePay: { testEnv: __DEV__, merchantName: APP_NAME, merchantCountryCode: "SA", currencyCode: res.currency ?? "SAR" } });
         if (error) {
           await callFn("payments", { action: "cancel_pending", order_id: res.order_id }).catch(() => {});
           if (error.code !== "Canceled") Alert.alert(t("error"), error.message);

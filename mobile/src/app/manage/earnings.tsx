@@ -41,7 +41,7 @@ export default function Earnings() {
       {entries.map((e) => (
         <Card key={e.id}>
           <Row style={{ justifyContent: "space-between" }}>
-            <Txt>{e.kind}</Txt>
+            <Txt>{t(`ledger_${e.kind}` as any)}</Txt>
             <Txt bold>{e.kind === "earning" ? "+" : "−"}{money(e.amount_cents, e.currency)}</Txt>
           </Row>
           <Txt muted size={12}>{timeAgo(e.created_at)}</Txt>

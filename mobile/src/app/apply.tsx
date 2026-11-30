@@ -32,7 +32,7 @@ export default function Apply() {
     <Screen>
       <Txt muted>{t("becomeMofaser")}</Txt>
       <Input label={t("applyBio")} value={bio} onChangeText={setBio} multiline />
-      <Input label={t("applySpecialties")} value={specialties} onChangeText={setSpecialties} placeholder="رؤى الزواج، الرؤى المبشرة، الكوابيس" />
+      <Input label={t("applySpecialties")} value={specialties} onChangeText={setSpecialties} placeholder={t("specialtiesExample")} />
       <Input label={t("applyExperience")} value={experience} onChangeText={setExperience} multiline />
       <Button title={t("send")} onPress={submit} loading={busy} />
     </Screen>

@@ -7,11 +7,7 @@ import { t } from "@/lib/i18n";
 import { supabase } from "@/lib/supabase";
 import type { ConversationRow } from "@/lib/types";
 
-const FAQ = [
-  ["كيف أسترد المبلغ؟", "إذا لم يرد المفسر خلال المدة المحددة يتم استرداد المبلغ تلقائياً بالكامل."],
-  ["هل رؤياي سرية؟", "نعم، المحادثات خاصة بينك وبين المفسر فقط، ويمكنك إخفاء اسمك. لا تتم مشاركة بريدك أو رقمك."],
-  ["كيف أصبح مفسراً؟", "من صفحة حسابي اختر «انضم كمفسر» وسيراجع المشرف طلبك."],
-];
+const FAQ = [["faq1q", "faq1a"], ["faq2q", "faq2a"], ["faq3q", "faq3a"]] as const;
 
 export default function Support() {
   const [subject, setSubject] = useState("");
@@ -37,7 +33,7 @@ export default function Support() {
 
   return (
     <Screen onRefresh={load}>
-      {FAQ.map(([q, a]) => <Card key={q}><Txt bold>{q}</Txt><Txt muted>{a}</Txt></Card>)}
+      {FAQ.map(([q, a]) => <Card key={q}><Txt bold>{t(q)}</Txt><Txt muted>{t(a)}</Txt></Card>)}
       <Txt bold size={18}>{t("newTicket")}</Txt>
       <Input label={t("subject")} value={subject} onChangeText={setSubject} />
       <Input label={t("message")} value={message} onChangeText={setMessage} multiline />
@@ -46,7 +42,7 @@ export default function Support() {
         <Card key={tk.id} onPress={() => router.push(`/chat/${tk.id}`)}>
           <Row style={{ justifyContent: "space-between" }}>
             <Txt bold>{tk.subject}</Txt>
-            <Badge text={tk.is_open ? "open" : "closed"} tone={tk.is_open ? "accent" : "muted"} />
+            <Badge text={tk.is_open ? t("open") : t("closed")} tone={tk.is_open ? "accent" : "muted"} />
           </Row>
           <Txt muted size={12}>{timeAgo(tk.last_message_at)}</Txt>
         </Card>

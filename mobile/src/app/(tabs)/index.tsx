@@ -3,7 +3,7 @@ import { useCallback, useMemo, useState } from "react";
 import { FlatList, Pressable, View } from "react-native";
 import { Avatar, Badge, Button, Card, Chip, Empty, Input, Row, Stars, Stat, Txt } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
-import { money } from "@/lib/format";
+import { dateTime, money } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import { supabase } from "@/lib/supabase";
 import { space, useTheme } from "@/lib/theme";
@@ -134,7 +134,7 @@ function MofaserHome() {
           <Card onPress={() => item.conversation_id && router.push(`/chat/${item.conversation_id}`)}>
             <Row style={{ justifyContent: "space-between" }}>
               <Badge text={t(`status_${item.status}` as any)} tone="accent" />
-              {late ? <Badge text={t("late")} tone="danger" /> : <Txt muted size={12}>{t("due")}: {new Date(item.due_at).toLocaleString()}</Txt>}
+              {late ? <Badge text={t("late")} tone="danger" /> : <Txt muted size={12}>{t("due")}: {dateTime(item.due_at)}</Txt>}
             </Row>
             <Txt numberOfLines={3}>{item.dream_text}</Txt>
             <Txt bold>{money(item.price_cents, item.currency)}</Txt>

@@ -1,6 +1,7 @@
 import { Tabs } from "expo-router";
 import { Text } from "react-native";
 import { useAuth } from "@/lib/auth";
+import { FONT } from "@/lib/fonts";
 import { t } from "@/lib/i18n";
 import { useTheme } from "@/lib/theme";
 
@@ -18,6 +19,8 @@ export default function TabsLayout() {
         tabBarStyle: { backgroundColor: c.card, borderTopColor: c.border },
         tabBarActiveTintColor: c.accent,
         tabBarInactiveTintColor: c.muted,
+        tabBarLabelStyle: { fontFamily: FONT.regular },
+        headerTitleStyle: { fontFamily: FONT.bold },
       }}
     >
       <Tabs.Screen name="index" options={{ title: role === "admin" ? t("admin") : t("home"), tabBarIcon: icon(role === "admin" ? "📊" : "🌙") }} />

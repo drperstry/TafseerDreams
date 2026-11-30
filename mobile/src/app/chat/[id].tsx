@@ -6,7 +6,8 @@ import { Badge, Button, Row, Txt } from "@/components/ui";
 import { VoicePlayer, VoiceRecorderButton } from "@/components/Voice";
 import { useAuth } from "@/lib/auth";
 import { clock } from "@/lib/format";
-import { t } from "@/lib/i18n";
+import { FONT } from "@/lib/fonts";
+import { isRTL, t } from "@/lib/i18n";
 import { supabase } from "@/lib/supabase";
 import { radius, space, useTheme } from "@/lib/theme";
 import type { Message } from "@/lib/types";
@@ -85,11 +86,11 @@ export default function Chat() {
     if (m.sender_id === profile!.id || m.kind === "system") return;
     Alert.alert(t("report"), t("reportReason"), [
       { text: t("cancel"), style: "cancel" },
-      ...["إساءة", "احتيال", "محتوى غير لائق"].map((reason) => ({
+      ...[t("reasonAbuse"), t("reasonFraud"), t("reasonInappropriate")].map((reason) => ({
         text: reason,
         onPress: async () => {
           await supabase.from("reports").insert({ reporter_id: profile!.id, target_user_id: m.sender_id, message_id: m.id, reason });
-          Alert.alert(t("ok"));
+          Alert.alert(t("reportSent"));
         },
       })),
     ]);
@@ -151,7 +152,7 @@ export default function Chat() {
               alignSelf: mine ? "flex-end" : "flex-start", maxWidth: "82%",
               backgroundColor: mine ? c.bubbleMine : c.bubbleOther, borderRadius: radius, padding: space(3), gap: 4,
             }}>
-              {m.kind === "voice" && m.audio_path ? <VoicePlayer path={m.audio_path} seconds={m.audio_seconds} color={fg} /> : <Text style={{ color: fg, fontSize: 16 }}>{m.body}</Text>}
+              {m.kind === "voice" && m.audio_path ? <VoicePlayer path={m.audio_path} seconds={m.audio_seconds} color={fg} /> : <Text style={{ color: fg, fontSize: 16, fontFamily: FONT.regular, writingDirection: "auto" }}>{m.body}</Text>}
               <Text style={{ color: fg, opacity: 0.6, fontSize: 11, alignSelf: "flex-end" }}>{clock(m.created_at)}</Text>
             </Pressable>
           );
@@ -170,7 +171,7 @@ export default function Chat() {
             placeholderTextColor={c.muted}
             multiline
             maxLength={4000}
-            style={{ flex: 1, color: c.text, backgroundColor: c.bg, borderRadius: 20, paddingHorizontal: space(4), paddingVertical: space(2.5), maxHeight: 120, fontSize: 16, textAlign: "right" }}
+            style={{ flex: 1, color: c.text, backgroundColor: c.bg, borderRadius: 20, paddingHorizontal: space(4), paddingVertical: space(2.5), maxHeight: 120, fontSize: 16, fontFamily: FONT.regular, textAlign: isRTL() ? "right" : "left" }}
           />
           <Pressable onPress={send} disabled={!text.trim()} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: c.primary, alignItems: "center", justifyContent: "center", opacity: text.trim() ? 1 : 0.4 }}>
             <Text style={{ color: c.primaryText, fontSize: 18 }}>➤</Text>

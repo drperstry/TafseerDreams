@@ -48,7 +48,7 @@ export default function Users() {
   async function notify(id: string) {
     Alert.prompt?.(t("broadcast"), "", async (msg) => {
       if (!msg) return;
-      try { await callFn("push", { action: "broadcast", user_id: id, title: "Admin", message: msg }); Alert.alert(t("ok")); }
+      try { await callFn("push", { action: "broadcast", user_id: id, title: t("adminTitle"), message: msg }); Alert.alert(t("ok")); }
       catch (e: any) { Alert.alert(t("error"), e.message); }
     });
   }

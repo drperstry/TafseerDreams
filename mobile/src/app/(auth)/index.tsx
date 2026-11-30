@@ -13,7 +13,6 @@ export default function SignIn() {
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
   const [canPasskey, setCanPasskey] = useState(false);
-  const [, force] = useState(0);
 
   useEffect(() => {
     try { setCanPasskey(passkeySupported()); } catch { setCanPasskey(false); }
@@ -44,7 +43,7 @@ export default function SignIn() {
           <Txt muted>{t("appTagline")}</Txt>
         </View>
         <Input label={t("email")} value={email} onChangeText={setEmail} keyboardType="email-address"
-          autoCapitalize="none" autoComplete="email" textContentType="emailAddress" style={{ textAlign: "left" }} />
+          autoCapitalize="none" autoComplete="email" textContentType="emailAddress" style={{ textAlign: "left", writingDirection: "ltr" }} />
         <Button title={t("sendCode")} onPress={sendCode} loading={busy} />
         {canPasskey ? (
           <>
@@ -52,7 +51,7 @@ export default function SignIn() {
             <Button title={t("signInPasskey")} icon="🔑" variant="secondary" onPress={passkey} disabled={busy} />
           </>
         ) : null}
-        <Pressable onPress={() => { setLocale(getLocale() === "ar" ? "en" : "ar"); force((n) => n + 1); }} style={{ alignSelf: "center", padding: space(4) }}>
+        <Pressable onPress={() => setLocale(getLocale() === "ar" ? "en" : "ar")} style={{ alignSelf: "center", padding: space(4) }}>
           <Txt muted>🌐 {t("language")}</Txt>
         </Pressable>
       </Screen>

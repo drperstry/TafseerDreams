@@ -1,11 +1,13 @@
 import { StripeProvider } from "@stripe/stripe-react-native";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { useEffect } from "react";
+import { useFonts } from "expo-font";
+import { useEffect, useState } from "react";
 import { Loading } from "@/components/ui";
 import { AuthProvider, useAuth } from "@/lib/auth";
 import { APPLE_MERCHANT_ID, STRIPE_PUBLISHABLE_KEY } from "@/lib/config";
-import { t } from "@/lib/i18n";
+import { fontAssets, FONT } from "@/lib/fonts";
+import { initLocale, t } from "@/lib/i18n";
 import { registerForPush, useNotificationRouting } from "@/lib/push";
 import { useTheme } from "@/lib/theme";
 
@@ -25,7 +27,7 @@ function RootStack() {
       screenOptions={{
         headerStyle: { backgroundColor: c.card },
         headerTintColor: c.text,
-        headerTitleStyle: { fontWeight: "700" },
+        headerTitleStyle: { fontFamily: FONT.bold },
         contentStyle: { backgroundColor: c.bg },
         headerBackButtonDisplayMode: "minimal",
       }}
@@ -56,6 +58,11 @@ function RootStack() {
 }
 
 export default function RootLayout() {
+  const [fontsLoaded, fontError] = useFonts(fontAssets);
+  const [localeReady, setLocaleReady] = useState(false);
+  useEffect(() => { initLocale().finally(() => setLocaleReady(true)); }, []);
+  if ((!fontsLoaded && !fontError) || !localeReady) return null; // splash screen stays visible
+
   return (
     <StripeProvider publishableKey={STRIPE_PUBLISHABLE_KEY} merchantIdentifier={APPLE_MERCHANT_ID} urlScheme="tafseer">
       <AuthProvider>

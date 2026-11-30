@@ -31,3 +31,9 @@ export function duration(sec: number): string {
   const s = Math.floor(sec % 60);
   return `${m}:${s.toString().padStart(2, "0")}`;
 }
+
+export function dateTime(iso: string): string {
+  return new Date(iso).toLocaleString(getLocale() === "ar" ? "ar-SA" : "en-US", {
+    weekday: "short", hour: "2-digit", minute: "2-digit", day: "numeric", month: "short",
+  });
+}

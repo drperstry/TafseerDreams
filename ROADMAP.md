@@ -15,6 +15,7 @@ The scheduled improvement routine (every 3 hours) picks the **top unchecked item
 - [x] Admin ↔ mofaser private channel; support tickets + FAQ
 - [x] Auto refund when SLA missed; auto-complete after 72h; reviews & ratings
 - [x] Arabic (RTL) + English; dark mode
+- [x] Full Arabic localisation: Arabic default, IBM Plex Sans Arabic font, RTL applied on first launch, saved language choice, all strings in both languages (enforced by tests)
 - [x] Unit tests, SQL flow tests, Deno type-check
 
 ## 🔜 Next (top = highest priority)
@@ -32,8 +33,10 @@ The scheduled improvement routine (every 3 hours) picks the **top unchecked item
 - [ ] Optional AI pre-summary of the dream for the interpreter (cheap model, opt-in)
 - [ ] Mada / Moyasar payment adapter for KSA
 - [ ] Admin web dashboard (read-only analytics) if needed
-- [ ] Accessibility pass (labels, dynamic type) & full i18n of remaining hard-coded strings
+- [ ] Accessibility pass (labels, dynamic type)
+- [ ] Send server-side push/notification texts in the user's language (`profiles.locale`; currently Arabic only)
 - [ ] Store assets: icon, splash, screenshots, privacy policy page
 
 ## Changelog
 - 2026-11-30 — v0.1 initial platform.
+- 2026-11-30 — Complete Arabic support: Arabic font, RTL on first launch, saved language, all strings translated in both languages, i18n completeness tests.

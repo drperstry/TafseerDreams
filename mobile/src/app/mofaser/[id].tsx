@@ -92,7 +92,7 @@ export default function MofaserProfile() {
             <Row style={{ justifyContent: "space-between" }}>
               <Row>
                 {discounted != null ? <Txt muted style={{ textDecorationLine: "line-through" }}>{money(s.price_cents)}</Txt> : null}
-                <Txt bold size={18}>{s.price_cents === 0 ? "مجاني" : money(discounted ?? s.price_cents)}</Txt>
+                <Txt bold size={18}>{s.price_cents === 0 ? t("free") : money(discounted ?? s.price_cents)}</Txt>
               </Row>
               {!isSelf && me?.role === "user" ? (
                 <Button title={t("request")} disabled={!p.is_available}

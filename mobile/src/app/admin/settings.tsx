@@ -10,9 +10,9 @@ const fields = [
   ["min_price_cents", "minPrice"],
   ["max_offers_per_day", "maxOffers"],
   ["default_sla_hours", "slaHours"],
-  ["audio_retention_days", "audio retention (days)"],
-  ["support_email", "support email"],
-  ["app_name", "App name"],
+  ["audio_retention_days", "audioRetention"],
+  ["support_email", "supportEmail"],
+  ["app_name", "appName"],
 ] as const;
 
 export default function Settings() {
@@ -42,9 +42,9 @@ export default function Settings() {
 
   return (
     <Screen>
-      <Txt muted size={13}>{t("commission")}: applies to new orders. Per-interpreter overrides are set in {t("users")}.</Txt>
+      <Txt muted size={13}>{t("commissionHint")}</Txt>
       {fields.map(([key, label]) => (
-        <Input key={key} label={(t as any)(label)} value={s[key] ?? ""} onChangeText={(v) => setS({ ...s, [key]: v })}
+        <Input key={key} label={t(label)} value={s[key] ?? ""} onChangeText={(v) => setS({ ...s, [key]: v })}
           keyboardType={["currency", "support_email", "app_name"].includes(key) ? "default" : "decimal-pad"} />
       ))}
       <Button title={t("save")} onPress={save} />

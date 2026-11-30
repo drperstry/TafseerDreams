@@ -6,7 +6,6 @@ import { useAuth } from "@/lib/auth";
 import { getLocale, setLocale, t } from "@/lib/i18n";
 import { registerPasskey } from "@/lib/passkey";
 import { callFn, supabase } from "@/lib/supabase";
-import * as Updates from "expo-updates";
 
 export default function ProfileTab() {
   const { profile, session, refreshProfile } = useAuth();
@@ -44,10 +43,16 @@ export default function ProfileTab() {
     ]);
   }
 
-  async function toggleLanguage() {
-    setLocale(getLocale() === "ar" ? "en" : "ar");
-    await supabase.from("profiles").update({ locale: getLocale() }).eq("id", profile!.id);
-    try { await Updates.reloadAsync(); } catch {}
+  function toggleLanguage() {
+    const next = getLocale() === "ar" ? "en" : "ar";
+    Alert.alert(`🌐 ${t("language")}`, t("languageChanged"), [
+      { text: t("cancel"), style: "cancel" },
+      { text: t("ok"), onPress: async () => {
+        // saved on the profile so server-side notifications can follow the user's language
+        await supabase.from("profiles").update({ locale: next }).eq("id", profile!.id);
+        await setLocale(next);
+      } },
+    ]);
   }
 
   return (

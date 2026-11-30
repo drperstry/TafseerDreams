@@ -36,7 +36,7 @@ export function VoiceRecorderButton({ conversationId, disabled }: { conversation
 
   async function start() {
     const perm = await AudioModule.requestRecordingPermissionsAsync();
-    if (!perm.granted) return Alert.alert(t("error"), "Microphone permission denied");
+    if (!perm.granted) return Alert.alert(t("error"), t("micDenied"));
     await setAudioModeAsync({ playsInSilentMode: true, allowsRecording: true });
     await recorder.prepareToRecordAsync();
     recorder.record();

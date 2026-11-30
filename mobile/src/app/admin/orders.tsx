@@ -6,7 +6,7 @@ import { money, timeAgo } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import { callFn, supabase } from "@/lib/supabase";
 
-const FILTERS = [["active", ["paid", "in_progress"]], ["answered", ["answered"]], ["done", ["completed"]], ["refunds", ["refund_pending", "refunded"]]] as const;
+const FILTERS = [["filterActive", ["paid", "in_progress"]], ["filterAnswered", ["answered"]], ["filterDone", ["completed"]], ["filterRefunds", ["refund_pending", "refunded"]]] as const;
 
 export default function AdminOrders() {
   const [f, setF] = useState(0);
@@ -31,7 +31,7 @@ export default function AdminOrders() {
 
   return (
     <Screen onRefresh={load}>
-      <Row style={{ flexWrap: "wrap" }}>{FILTERS.map(([name], i) => <Chip key={name} text={name} selected={f === i} onPress={() => setF(i)} />)}</Row>
+      <Row style={{ flexWrap: "wrap" }}>{FILTERS.map(([name], i) => <Chip key={name} text={t(name)} selected={f === i} onPress={() => setF(i)} />)}</Row>
       {rows.map((o) => {
         const late = o.due_at && new Date(o.due_at) < new Date() && ["paid", "in_progress"].includes(o.status);
         return (
