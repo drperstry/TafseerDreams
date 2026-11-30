@@ -113,6 +113,17 @@ do $$ begin
   if (select status from orders) <> 'in_progress' then raise exception 'FAIL in_progress'; end if;
   raise notice 'ok 7c: order in_progress, notifications=%', (select count(*) from notifications);
 end $$;
+-- 7d. unread counts for badges: user sees the mofaser's reply + own notifications
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+do $$ declare u jsonb := my_unread_counts(); begin
+  if (u->>'chats')::int < 1 then raise exception 'FAIL unread chats %', u; end if;
+  if (u->>'notifications')::int <> (select count(*) from notifications where user_id = auth.uid() and read_at is null) then raise exception 'FAIL unread notifications %', u; end if;
+  update conversation_members set last_read_at = now() where conversation_id = '00000000-0000-0000-0000-0000000000c1' and user_id = auth.uid();
+  update notifications set read_at = now() where user_id = auth.uid();
+  u := my_unread_counts();
+  if (u->>'chats')::int <> 0 or (u->>'notifications')::int <> 0 then raise exception 'FAIL unread after read %', u; end if;
+  raise notice 'ok 7d: unread counts';
+end $$;
 
 -- 8. outsider (admin is excluded? no—admin may read) ; third user cannot read chat
 reset role;

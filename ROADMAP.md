@@ -21,7 +21,7 @@ The scheduled improvement routine (every 3 hours) picks the **top unchecked item
 ## 🔜 Next (top = highest priority)
 - [x] CI: GitHub Action running unit tests + typecheck + deno check + SQL tests
 - [x] Mofaser reply to reviews UI
-- [ ] Unread badge on Chats tab + notifications bell count
+- [x] Unread badge on Chats tab + notifications bell count
 - [ ] Follow-up limit per order (`services.max_followups`) enforced in SQL
 - [ ] Interpreter matching: suggest best mofaser by specialty + rating + response time (like "تفسير رؤياي")
 - [ ] Compute `avg_response_minutes` from `orders.first_response_at` (nightly SQL)
@@ -42,3 +42,4 @@ The scheduled improvement routine (every 3 hours) picks the **top unchecked item
 - 2026-11-30 — Removed avatar upload by owner's request: no image/file uploads. Avatars bucket write policies dropped; avatars show initials.
 - 2026-11-30 — Removed voice notes (no file uploads): chat is text-only, live voice calls kept. Audio upload policy dropped; voice-note services/messages blocked in SQL.
 - 2026-11-30 — Mofaser reply to reviews: "My reviews" screen in Manage tab; SQL guard lets mofasers change only the reply (adds `replied_at`).
+- 2026-11-30 — Unread badges: `my_unread_counts()` SQL RPC (one call, no polling) drives the Chats tab badge and a header notifications bell with count; SQL flow test 7d.
