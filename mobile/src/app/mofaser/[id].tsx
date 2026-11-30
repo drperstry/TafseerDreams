@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Alert, View } from "react-native";
 import { Avatar, Badge, Button, Card, Empty, Row, Screen, Stars, Txt } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
+import { useFeatures } from "@/lib/features";
 import { money, timeAgo } from "@/lib/format";
 import { serviceKindLabel, t } from "@/lib/i18n";
 import { supabase } from "@/lib/supabase";
@@ -18,6 +19,7 @@ export default function MofaserProfile() {
   const [reviews, setReviews] = useState<any[]>([]);
   const [offer, setOffer] = useState<any>(null);
   const [following, setFollowing] = useState(false);
+  const { features } = useFeatures();
 
   const load = useCallback(async () => {
     const [prof, svc, rev, fol, off] = await Promise.all([
@@ -50,6 +52,7 @@ export default function MofaserProfile() {
 
   if (!p) return <Screen><Empty /></Screen>;
   const isSelf = me?.id === p.id;
+  const visible = services.filter((s) => (s.kind === "voice_call" ? features.voice_calls : features.text_orders) && (!s.is_express || features.express));
 
   return (
     <Screen onRefresh={load}>
@@ -62,7 +65,7 @@ export default function MofaserProfile() {
           <Badge text={p.is_available ? t("availableNow") : t("unavailable")} tone={p.is_available ? "success" : "muted"} />
           <Txt muted size={13}>{p.followers_count} {t("followers")} · {p.completed_orders} {t("completed")}</Txt>
         </Row>
-        {!isSelf && me?.role === "user" ? (
+        {!isSelf && me?.role === "user" && (features.follows || following) ? (
           <Button title={following ? `✓ ${t("following")}` : `+ ${t("follow")}`} variant={following ? "secondary" : "primary"} onPress={toggleFollow} style={{ minWidth: 160 }} />
         ) : null}
       </View>
@@ -77,7 +80,8 @@ export default function MofaserProfile() {
       ) : null}
 
       <Txt bold size={18}>{t("services")}</Txt>
-      {services.length === 0 ? <Empty /> : services.map((s) => {
+      {!features.new_orders ? <Txt muted>{t("newOrdersPaused")}</Txt> : null}
+      {visible.length === 0 ? <Empty /> : visible.map((s) => {
         const discounted = offer && (!offer.service_id || offer.service_id === s.id) ? Math.round(s.price_cents * (1 - offer.discount_percent / 100)) : null;
         return (
           <Card key={s.id}>
@@ -95,7 +99,7 @@ export default function MofaserProfile() {
                 <Txt bold size={18}>{s.price_cents === 0 ? t("free") : money(discounted ?? s.price_cents)}</Txt>
               </Row>
               {!isSelf && me?.role === "user" ? (
-                <Button title={t("request")} disabled={!p.is_available}
+                <Button title={t("request")} disabled={!p.is_available || !features.new_orders}
                   onPress={() => router.push({ pathname: "/order/new", params: { serviceId: s.id, offerId: discounted != null ? offer.id : "" } })} />
               ) : null}
             </Row>

@@ -3,6 +3,7 @@ import { useCallback, useState } from "react";
 import { Alert, Switch } from "react-native";
 import { Button, Card, Chip, Input, Row, Screen, Txt } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
+import { useFeatures } from "@/lib/features";
 import { money } from "@/lib/format";
 import { serviceKindLabel, t } from "@/lib/i18n";
 import { supabase } from "@/lib/supabase";
@@ -15,6 +16,8 @@ export default function Services() {
   const [list, setList] = useState<Service[]>([]);
   const [form, setForm] = useState(blank);
   const [editing, setEditing] = useState<string | null>(null);
+  const { features } = useFeatures();
+  const kinds = (["text", "voice_call"] as ServiceKind[]).filter((k) => (k === "text" ? features.text_orders : features.voice_calls) || form.kind === k);
 
   const load = useCallback(async () => {
     const { data } = await supabase.from("services").select("*").eq("mofaser_id", profile!.id).order("created_at");
@@ -58,7 +61,7 @@ export default function Services() {
       ))}
       <Txt bold size={18}>{editing ? t("save") : t("addService")}</Txt>
       <Row style={{ flexWrap: "wrap" }}>
-        {(["text", "voice_call"] as ServiceKind[]).map((k) => (
+        {kinds.map((k) => (
           <Chip key={k} text={serviceKindLabel(k)} selected={form.kind === k} onPress={() => setForm({ ...form, kind: k })} />
         ))}
       </Row>
@@ -67,10 +70,12 @@ export default function Services() {
       <Input label={t("price")} value={form.price} onChangeText={(v) => setForm({ ...form, price: v })} keyboardType="decimal-pad" />
       <Input label={t("slaHours")} value={form.sla} onChangeText={(v) => setForm({ ...form, sla: v })} keyboardType="number-pad" />
       {form.kind === "voice_call" ? <Input label={t("callMinutes")} value={form.minutes} onChangeText={(v) => setForm({ ...form, minutes: v })} keyboardType="number-pad" /> : null}
-      <Row style={{ justifyContent: "space-between" }}>
-        <Txt>⚡ {t("express")}</Txt>
-        <Switch value={form.express} onValueChange={(v) => setForm({ ...form, express: v })} />
-      </Row>
+      {features.express || form.express ? (
+        <Row style={{ justifyContent: "space-between" }}>
+          <Txt>⚡ {t("express")}</Txt>
+          <Switch value={form.express} onValueChange={(v) => setForm({ ...form, express: v })} />
+        </Row>
+      ) : null}
       <Button title={t("save")} onPress={save} />
       {editing ? <Button title={t("cancel")} variant="ghost" onPress={() => { setEditing(null); setForm(blank); }} /> : null}
     </Screen>

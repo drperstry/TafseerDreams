@@ -1,4 +1,4 @@
-# Tafseer — Dream Interpretation Platform (iOS & Android)
+# Tafseer — Dream Interpretation Platform (iOS, Android & Web)
 
 > Working name: **Tafseer**. You can change it later in one place: `EXPO_PUBLIC_APP_NAME` (or `APP_NAME` in `mobile/app.config.ts`). Admins can also set `app_name` in Settings.
 
@@ -89,12 +89,27 @@ npx eas-cli build --profile development --platform all   # native modules requir
 npx expo start --dev-client
 ```
 
+### 5. Web app on Vercel
+The same Expo app is exported as a single-page web app (`vercel.json` at the repo root does the setup).
+1. Import the repo in Vercel and keep the **root directory as the repo root**. Install, build and output settings come from `vercel.json` (`mobile/dist`).
+2. Add these environment variables in Vercel (they are baked in at build time): `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_ANON_KEY`, and optionally `EXPO_PUBLIC_APP_NAME`.
+3. In Supabase → Auth → URL configuration, add the Vercel domain to the allowed redirect URLs.
+4. Passkeys on the web: add the web origin to the `PASSKEY_ORIGINS` function secret (comma-separated, e.g. `https://tafseer.app,https://<project>.vercel.app`). The browser only accepts the passkey when the page runs on `PASSKEY_RP_ID` or a subdomain of it, so point your custom domain at Vercel. Files in `mobile/public/` (for example `.well-known/apple-app-site-association`) are published with the site.
+
+What works on the web: sign-in (email code and passkeys), browsing, free requests, chat, reviews, live voice calls (in the browser through `livekit-client`), the notifications list, and all admin screens. Not on the web yet: paying with Apple Pay or Google Pay (paid requests show "Payment is available in the mobile app") and push notifications.
+
+Build locally with `cd mobile && npm run build:web`, which writes to `mobile/dist`.
+
+## Admin feature switches
+Admin → Settings → **Features** turns the main features on or off: new requests, written interpretations, live calls, express services, offers to followers, following, reviews, interpreter applications, support tickets and passkeys. Each switch is a `feature_*` column on `app_settings`. SQL triggers enforce it, so a switched-off feature is blocked for every client, including Edge Functions using the service role, and the app hides it. A change takes effect at once on the server. The app picks it up when it next opens or returns to the foreground.
+
 ## Testing
 ```bash
 npm test                         # unit tests (pricing, commission rounding, contact masking)
 npm run typecheck                # mobile TypeScript
 cd supabase/functions && deno check */index.ts
 PGHOST=... PGUSER=postgres supabase/tests/run.sh   # RLS + business-flow tests on plain Postgres
+cd mobile && npm run build:web   # web export (what Vercel runs)
 ```
 
 ## Researched competitors

@@ -2,7 +2,7 @@
 //  - dispatch   : (service) deliver one row of public.notifications
 //  - offer      : mofaser -> own followers (rate-limited by admin setting)
 //  - broadcast  : admin -> mofasers | users | all | one user
-import { admin, HttpError, isServiceCall, json, requireUser, serve } from "../_shared/http.ts";
+import { admin, HttpError, isServiceCall, json, requireFeature, requireUser, serve } from "../_shared/http.ts";
 import { pushToUsers } from "../_shared/push.ts";
 
 serve(async (req, body) => {
@@ -25,6 +25,7 @@ serve(async (req, body) => {
 
   if (body.action === "offer") {
     if (caller.profile.role !== "mofaser") throw new HttpError(403, "mofasers only");
+    await requireFeature(db, "offers");
     const { title, message, service_id, discount_percent, expires_at } = body;
     if (!title || !message) throw new HttpError(400, "title and message required");
 

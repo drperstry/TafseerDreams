@@ -3,7 +3,7 @@
 //
 // App Store note: consultations are real-time person-to-person services
 // (guideline 3.1.3(d)) so Apple Pay is allowed instead of In-App Purchase.
-import { admin, HttpError, json, requireUser, serve } from "../_shared/http.ts";
+import { admin, HttpError, json, requireFeature, requireUser, serve } from "../_shared/http.ts";
 import { computeCommission, isChargeable } from "../_shared/pricing.ts";
 import { stripe } from "../_shared/stripe.ts";
 import { activateOrder } from "../_shared/orders.ts";
@@ -25,6 +25,9 @@ serve(async (req, body) => {
       if (!service || !mofaser || mofaser.role !== "mofaser" || mofaser.is_suspended) throw new HttpError(404, "service unavailable");
       if (!mofaser.is_available) throw new HttpError(409, "mofaser is not accepting requests now");
       if (mofaser.id === caller.user.id) throw new HttpError(400, "cannot order your own service");
+      await requireFeature(db, "new_orders");
+      await requireFeature(db, service.kind === "voice_call" ? "voice_calls" : "text_orders");
+      if (service.is_express) await requireFeature(db, "express");
 
       const { data: settings } = await db.from("app_settings").select("*").eq("id", 1).single();
 

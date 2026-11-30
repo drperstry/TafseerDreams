@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Alert, KeyboardAvoidingView, Platform, Pressable, View } from "react-native";
 import { Button, Input, Screen, Txt } from "@/components/ui";
 import { APP_NAME } from "@/lib/config";
+import { useFeatures } from "@/lib/features";
 import { getLocale, setLocale, t } from "@/lib/i18n";
 import { passkeySupported, signInWithPasskey } from "@/lib/passkey";
 import { supabase } from "@/lib/supabase";
@@ -13,6 +14,7 @@ export default function SignIn() {
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
   const [canPasskey, setCanPasskey] = useState(false);
+  const { features } = useFeatures();
 
   useEffect(() => {
     try { setCanPasskey(passkeySupported()); } catch { setCanPasskey(false); }
@@ -45,7 +47,7 @@ export default function SignIn() {
         <Input label={t("email")} value={email} onChangeText={setEmail} keyboardType="email-address"
           autoCapitalize="none" autoComplete="email" textContentType="emailAddress" style={{ textAlign: "left", writingDirection: "ltr" }} />
         <Button title={t("sendCode")} onPress={sendCode} loading={busy} />
-        {canPasskey ? (
+        {canPasskey && features.passkeys ? (
           <>
             <Txt muted style={{ textAlign: "center" }}>{t("orPasskey")}</Txt>
             <Button title={t("signInPasskey")} icon="🔑" variant="secondary" onPress={passkey} disabled={busy} />

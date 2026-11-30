@@ -1,7 +1,7 @@
-import * as Notifications from "expo-notifications";
 import { usePathname } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { AppState } from "react-native";
+import { onPushReceived } from "./push";
 import { supabase } from "./supabase";
 
 export type UnreadCounts = { chats: number; notifications: number };
@@ -19,8 +19,8 @@ export function useUnreadCounts(enabled: boolean): UnreadCounts {
   useEffect(() => { refresh(); }, [refresh, pathname]);
   useEffect(() => {
     const app = AppState.addEventListener("change", (s) => { if (s === "active") refresh(); });
-    const push = Notifications.addNotificationReceivedListener(() => { refresh(); });
-    return () => { app.remove(); push.remove(); };
+    const offPush = onPushReceived(refresh);
+    return () => { app.remove(); offPush(); };
   }, [refresh]);
   return counts;
 }

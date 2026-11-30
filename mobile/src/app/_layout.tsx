@@ -1,13 +1,14 @@
-import { StripeProvider } from "@stripe/stripe-react-native";
+import "@/lib/alert-polyfill";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useFonts } from "expo-font";
 import { useEffect, useState } from "react";
 import { Loading } from "@/components/ui";
 import { AuthProvider, useAuth } from "@/lib/auth";
-import { APPLE_MERCHANT_ID, STRIPE_PUBLISHABLE_KEY } from "@/lib/config";
+import { FeaturesProvider } from "@/lib/features";
 import { fontAssets, FONT } from "@/lib/fonts";
 import { initLocale, t } from "@/lib/i18n";
+import { PayProvider } from "@/lib/pay";
 import { registerForPush, useNotificationRouting } from "@/lib/push";
 import { useTheme } from "@/lib/theme";
 
@@ -65,11 +66,13 @@ export default function RootLayout() {
   if ((!fontsLoaded && !fontError) || !localeReady) return null; // splash screen stays visible
 
   return (
-    <StripeProvider publishableKey={STRIPE_PUBLISHABLE_KEY} merchantIdentifier={APPLE_MERCHANT_ID} urlScheme="tafseer">
-      <AuthProvider>
-        <StatusBar style="auto" />
-        <RootStack />
-      </AuthProvider>
-    </StripeProvider>
+    <PayProvider>
+      <FeaturesProvider>
+        <AuthProvider>
+          <StatusBar style="auto" />
+          <RootStack />
+        </AuthProvider>
+      </FeaturesProvider>
+    </PayProvider>
   );
 }

@@ -11,7 +11,7 @@ import {
   verifyRegistrationResponse,
 } from "npm:@simplewebauthn/server@13";
 import { isoBase64URL, isoUint8Array } from "npm:@simplewebauthn/server@13/helpers";
-import { admin, HttpError, json, requireUser, serve } from "../_shared/http.ts";
+import { admin, HttpError, json, requireFeature, requireUser, serve } from "../_shared/http.ts";
 
 const rpID = Deno.env.get("PASSKEY_RP_ID") ?? "tafseer.app";
 const rpName = Deno.env.get("PASSKEY_RP_NAME") ?? "Tafseer";
@@ -20,6 +20,8 @@ const origins = (Deno.env.get("PASSKEY_ORIGINS") ?? `https://${rpID}`).split(","
 
 serve(async (req, body) => {
   const db = admin();
+
+  if (body.action === "register_options" || body.action === "login_options") await requireFeature(db, "passkeys");
 
   switch (body.action) {
     case "register_options": {

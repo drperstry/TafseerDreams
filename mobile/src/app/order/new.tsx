@@ -1,18 +1,20 @@
-import { PlatformPay, usePlatformPay } from "@stripe/stripe-react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
-import { Alert, Platform, Switch, View } from "react-native";
+import { Alert, Switch, View } from "react-native";
 import { Button, Card, Chip, Input, Row, Screen, Txt } from "@/components/ui";
 import { APP_NAME } from "@/lib/config";
+import { useFeatures } from "@/lib/features";
 import { money } from "@/lib/format";
 import { serviceKindLabel, t } from "@/lib/i18n";
+import { usePay } from "@/lib/pay";
 import { callFn, supabase } from "@/lib/supabase";
 import { space } from "@/lib/theme";
 import type { Service } from "@/lib/types";
 
 export default function NewOrder() {
   const { serviceId, offerId } = useLocalSearchParams<{ serviceId: string; offerId?: string }>();
-  const { isPlatformPaySupported, confirmPlatformPayPayment } = usePlatformPay();
+  const pay = usePay();
+  const { features } = useFeatures();
   const [service, setService] = useState<(Service & { profiles: { display_name: string } }) | null>(null);
   const [dream, setDream] = useState("");
   const [gender, setGender] = useState<string>("");
@@ -28,8 +30,8 @@ export default function NewOrder() {
       .then(({ data }) => setService(data as any));
     if (offerId) supabase.from("offers").select("discount_percent").eq("id", offerId).single()
       .then(({ data }) => setDiscount(data?.discount_percent ?? 0));
-    isPlatformPaySupported(Platform.OS === "android" ? { googlePay: { testEnv: __DEV__ } } : undefined).then(setPayReady).catch(() => setPayReady(false));
-  }, [serviceId, offerId, isPlatformPaySupported]);
+    pay.isSupported().then(setPayReady);
+  }, [serviceId, offerId, pay.isSupported]);
 
   async function submit() {
     if (dream.trim().length < 10) return Alert.alert(t("writeDream"));
@@ -45,10 +47,7 @@ export default function NewOrder() {
       });
       if (!res.free) {
         const label = `${service?.title ?? APP_NAME} — ${service?.profiles.display_name ?? ""}`;
-        const amount = ((res.amount_cents ?? 0) / 100).toFixed(2);
-        const { error } = await confirmPlatformPayPayment(res.client_secret!, Platform.OS === "ios"
-          ? { applePay: { cartItems: [{ label, amount, paymentType: PlatformPay.PaymentType.Immediate }], merchantCountryCode: "SA", currencyCode: res.currency ?? "SAR" } }
-          : { googlePay: { testEnv: __DEV__, merchantName: APP_NAME, merchantCountryCode: "SA", currencyCode: res.currency ?? "SAR" } });
+        const { error } = await pay.confirm({ clientSecret: res.client_secret!, label, amountCents: res.amount_cents ?? 0, currency: res.currency ?? "SAR" });
         if (error) {
           await callFn("payments", { action: "cancel_pending", order_id: res.order_id }).catch(() => {});
           if (error.code !== "Canceled") Alert.alert(t("error"), error.message);
@@ -91,11 +90,12 @@ export default function NewOrder() {
           <Txt bold>{t("total")}</Txt>
           <Txt bold size={18}>{free ? "0" : money(total)}{discount ? ` 🎁 -${discount}%` : ""}</Txt>
         </Row>
-        {free ? (
+        {!features.new_orders ? (
+          <Txt muted>{t("newOrdersPaused")}</Txt>
+        ) : free ? (
           <Button title={t("submitFree")} onPress={submit} loading={busy} />
         ) : (
-          <Button title={Platform.OS === "ios" ? t("payApple") : t("payGoogle")}
-            onPress={submit} loading={busy} disabled={!payReady} />
+          <Button title={pay.buttonTitle} onPress={submit} loading={busy} disabled={!payReady} />
         )}
       </View>
     </Screen>

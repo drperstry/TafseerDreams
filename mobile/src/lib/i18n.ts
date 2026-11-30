@@ -1,7 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { getLocales } from "expo-localization";
 import * as Updates from "expo-updates";
-import { DevSettings, I18nManager } from "react-native";
+import { DevSettings, I18nManager, Platform } from "react-native";
 
 const ar = {
   appTagline: "منصة تفسير الرؤى والأحلام مع مفسرين معتمدين",
@@ -140,6 +140,21 @@ const ar = {
   approve: "قبول",
   reject: "رفض",
   settings: "الإعدادات",
+  features: "الميزات",
+  featuresHint: "تعطيل الميزة يخفيها من التطبيق ويمنعها في الخادم فورًا.",
+  feat_new_orders: "استقبال طلبات جديدة",
+  feat_text_orders: "التفسير الكتابي",
+  feat_voice_calls: "المكالمات الصوتية المباشرة",
+  feat_express: "الخدمة المستعجلة",
+  feat_offers: "عروض المفسرين للمتابعين",
+  feat_follows: "متابعة المفسرين",
+  feat_reviews: "التقييمات والمراجعات",
+  feat_mofaser_applications: "طلبات الانضمام كمفسر",
+  feat_support_tickets: "تذاكر الدعم الجديدة",
+  feat_passkeys: "مفاتيح المرور (Passkeys)",
+  featureOff: "هذه الميزة متوقفة حاليًا",
+  newOrdersPaused: "استقبال الطلبات الجديدة متوقف مؤقتًا",
+  payInApp: "الدفع متاح عبر تطبيق الجوال",
   commission: "نسبة التطبيق %",
   commissionOverride: "نسبة خاصة لهذا المفسر %",
   currency: "العملة",
@@ -342,6 +357,21 @@ const en: Dict = {
   approve: "Approve",
   reject: "Reject",
   settings: "Settings",
+  features: "Features",
+  featuresHint: "Turning a feature off hides it in the app and blocks it on the server immediately.",
+  feat_new_orders: "Accept new requests",
+  feat_text_orders: "Written interpretations",
+  feat_voice_calls: "Live voice calls",
+  feat_express: "Express services",
+  feat_offers: "Interpreter offers to followers",
+  feat_follows: "Following interpreters",
+  feat_reviews: "Ratings & reviews",
+  feat_mofaser_applications: "Interpreter applications",
+  feat_support_tickets: "New support tickets",
+  feat_passkeys: "Passkeys",
+  featureOff: "This feature is currently turned off",
+  newOrdersPaused: "New requests are paused for now",
+  payInApp: "Payment is available in the mobile app",
   commission: "Platform commission %",
   commissionOverride: "Custom commission %",
   currency: "Currency",
@@ -417,6 +447,7 @@ export function getLocale(): Locale {
 export const isRTL = () => locale === "ar";
 
 async function reload() {
+  if (Platform.OS === "web") return window.location.reload();
   try {
     await Updates.reloadAsync();
   } catch {
@@ -433,6 +464,12 @@ export async function initLocale(): Promise<void> {
     const saved = await AsyncStorage.getItem(STORAGE_KEY);
     if (saved === "ar" || saved === "en") locale = saved;
   } catch {}
+  if (Platform.OS === "web") {
+    // Browsers handle direction via the dir attribute; no restart needed.
+    document.documentElement.dir = isRTL() ? "rtl" : "ltr";
+    document.documentElement.lang = locale;
+    return;
+  }
   I18nManager.allowRTL(true);
   I18nManager.swapLeftAndRightInRTL(true);
   if (I18nManager.isRTL !== isRTL()) {
@@ -445,6 +482,7 @@ export async function initLocale(): Promise<void> {
 export async function setLocale(l: Locale): Promise<void> {
   locale = l;
   try { await AsyncStorage.setItem(STORAGE_KEY, l); } catch {}
+  if (Platform.OS === "web") return reload();
   I18nManager.forceRTL(l === "ar");
   if (I18nManager.isRTL !== (l === "ar")) await reload();
 }

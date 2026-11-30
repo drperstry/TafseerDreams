@@ -178,6 +178,47 @@ do $$ begin
 end $$;
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
 select admin_stats();
+
+-- 11. admin feature switches: only admins change them; SQL blocks disabled features for everyone
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+update app_settings set feature_follows = false where id = 1;
+do $$ begin
+  if not feature_enabled('follows') then raise exception 'FAIL non-admin changed feature switch'; end if;
+end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+update app_settings set feature_follows = false, feature_support_tickets = false, feature_voice_calls = false,
+  feature_new_orders = false, feature_mofaser_applications = false where id = 1;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000d');
+do $$ begin
+  begin insert into follows (follower_id, mofaser_id) values (auth.uid(), '00000000-0000-0000-0000-00000000000b'); raise exception 'FAIL follow while disabled';
+  exception when others then if sqlerrm like 'FAIL%' then raise; end if; end;
+  begin perform open_support_ticket('x', 'y'); raise exception 'FAIL support while disabled';
+  exception when others then if sqlerrm like 'FAIL%' then raise; end if; end;
+  begin insert into mofaser_applications (user_id, bio) values (auth.uid(), 'bio bio bio bio bio bio'); raise exception 'FAIL application while disabled';
+  exception when others then if sqlerrm like 'FAIL%' then raise; end if; end;
+end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+do $$ begin
+  begin insert into services (mofaser_id, kind, title, price_cents) values (auth.uid(), 'voice_call', 'x', 9000); raise exception 'FAIL call service while disabled';
+  exception when others then if sqlerrm like 'FAIL%' then raise; end if; end;
+  -- deactivating a service of a disabled kind is still allowed
+  update services set active = false where kind = 'voice_call';
+  -- other conversations (admin channel) are unaffected by the support switch
+  perform open_admin_channel();
+end $$;
+reset role;
+select set_config('request.jwt.claim.role', 'service_role', false);
+do $$ begin
+  begin
+    insert into orders (user_id, mofaser_id, service_id, service_kind, dream_text, price_cents, currency, commission_percent, commission_cents, mofaser_earnings_cents)
+    select '00000000-0000-0000-0000-00000000000c', mofaser_id, id, kind, 'رأيت أني أطير فوق البحر', 3000, 'SAR', 20, 600, 2400 from services where kind = 'text';
+    raise exception 'FAIL order while new orders paused';
+  exception when others then if sqlerrm like 'FAIL%' then raise; end if; end;
+  update app_settings set feature_follows = true, feature_support_tickets = true, feature_voice_calls = true,
+    feature_new_orders = true, feature_mofaser_applications = true where id = 1;
+  if not feature_enabled('follows') then raise exception 'FAIL re-enable'; end if;
+  raise notice 'ok 11: feature switches';
+end $$;
 reset role;
 select housekeeping();
 \echo ALL FLOW TESTS PASSED

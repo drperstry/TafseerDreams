@@ -3,12 +3,14 @@ import { useCallback, useState } from "react";
 import { Alert } from "react-native";
 import { Button, Card, Chip, Input, Row, Screen, Txt } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
+import { useFeatures } from "@/lib/features";
 import { timeAgo } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import { callFn, supabase } from "@/lib/supabase";
 
 export default function Offers() {
   const { profile } = useAuth();
+  const { features } = useFeatures();
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [discount, setDiscount] = useState("");
@@ -50,7 +52,7 @@ export default function Offers() {
       <Input label={t("offerBody")} value={body} onChangeText={setBody} multiline maxLength={300} style={{ minHeight: 80 }} />
       <Input label={t("discount")} value={discount} onChangeText={setDiscount} keyboardType="number-pad" />
       <Row>{[1, 3, 7].map((d) => <Chip key={d} text={t("days", { n: d })} selected={days === d} onPress={() => setDays(d)} />)}</Row>
-      <Button title={t("sendOffer")} icon="📣" onPress={send} loading={busy} />
+      {features.offers ? <Button title={t("sendOffer")} icon="📣" onPress={send} loading={busy} /> : <Txt muted>{t("featureOff")}</Txt>}
       {history.map((o) => (
         <Card key={o.id}>
           <Txt bold>{o.title}{o.discount_percent ? ` · ${o.discount_percent}%` : ""}</Txt>

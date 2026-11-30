@@ -57,3 +57,10 @@ export function serve(handler: (req: Request, body: any) => Promise<Response>) {
     }
   });
 }
+
+/** Admin feature switch (app_settings.feature_*). Same check SQL enforces, with a clean 403. */
+export async function requireFeature(db: SupabaseClient, flag: string): Promise<void> {
+  const { data, error } = await db.rpc("feature_enabled", { flag });
+  if (error) throw error;
+  if (data === false) throw new HttpError(403, `feature disabled: ${flag}`);
+}

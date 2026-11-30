@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { Alert } from "react-native";
-import { Button, Input, Screen, Txt } from "@/components/ui";
+import { Alert, Switch } from "react-native";
+import { Button, Card, Input, Row, Screen, Txt } from "@/components/ui";
+import { FEATURE_KEYS, featuresFromSettings, useFeatures, type Features } from "@/lib/features";
 import { t } from "@/lib/i18n";
 import { supabase } from "@/lib/supabase";
 
@@ -16,10 +17,13 @@ const fields = [
 ] as const;
 
 export default function Settings() {
+  const { refresh } = useFeatures();
   const [s, setS] = useState<Record<string, string>>({});
+  const [features, setFeatures] = useState<Features>(featuresFromSettings(null));
   useEffect(() => {
     supabase.from("app_settings").select("*").eq("id", 1).single().then(({ data }) => {
       setS(Object.fromEntries(Object.entries(data ?? {}).map(([k, v]) => [k, v == null ? "" : String(v)])));
+      setFeatures(featuresFromSettings(data));
     });
   }, []);
 
@@ -35,13 +39,27 @@ export default function Settings() {
       audio_retention_days: parseInt(s.audio_retention_days, 10),
       support_email: s.support_email || null,
       app_name: s.app_name,
+      ...Object.fromEntries(FEATURE_KEYS.map((k) => [`feature_${k}`, features[k]])),
       updated_at: new Date().toISOString(),
     }).eq("id", 1);
+    if (!error) await refresh();
     Alert.alert(error ? t("error") : t("saved"), error?.message);
   }
 
   return (
     <Screen>
+      <Txt bold size={18}>{t("features")}</Txt>
+      <Txt muted size={13}>{t("featuresHint")}</Txt>
+      <Card>
+        {FEATURE_KEYS.map((k) => (
+          <Row key={k} style={{ justifyContent: "space-between" }}>
+            <Txt style={{ flex: 1 }}>{t(`feat_${k}`)}</Txt>
+            <Switch value={features[k]} onValueChange={(v) => setFeatures({ ...features, [k]: v })}
+              accessibilityLabel={t(`feat_${k}`)} />
+          </Row>
+        ))}
+      </Card>
+      <Txt bold size={18}>{t("settings")}</Txt>
       <Txt muted size={13}>{t("commissionHint")}</Txt>
       {fields.map(([key, label]) => (
         <Input key={key} label={t(label)} value={s[key] ?? ""} onChangeText={(v) => setS({ ...s, [key]: v })}

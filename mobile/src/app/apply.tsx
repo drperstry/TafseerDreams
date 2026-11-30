@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Alert } from "react-native";
 import { Button, Input, Screen, Txt } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
+import { useFeatures } from "@/lib/features";
 import { t } from "@/lib/i18n";
 import { supabase } from "@/lib/supabase";
 
@@ -12,6 +13,7 @@ export default function Apply() {
   const [specialties, setSpecialties] = useState("");
   const [experience, setExperience] = useState("");
   const [busy, setBusy] = useState(false);
+  const { features } = useFeatures();
 
   async function submit() {
     if (bio.trim().length < 20) return Alert.alert(t("applyBio"));
@@ -34,7 +36,7 @@ export default function Apply() {
       <Input label={t("applyBio")} value={bio} onChangeText={setBio} multiline />
       <Input label={t("applySpecialties")} value={specialties} onChangeText={setSpecialties} placeholder={t("specialtiesExample")} />
       <Input label={t("applyExperience")} value={experience} onChangeText={setExperience} multiline />
-      <Button title={t("send")} onPress={submit} loading={busy} />
+      {features.mofaser_applications ? <Button title={t("send")} onPress={submit} loading={busy} /> : <Txt muted>{t("featureOff")}</Txt>}
     </Screen>
   );
 }

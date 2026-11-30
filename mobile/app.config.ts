@@ -52,6 +52,8 @@ const config: ExpoConfig = {
     supportsRTL: true,
     eas: { projectId: process.env.EAS_PROJECT_ID },
   },
+  // Web build (Vercel): single-page app exported to dist/ by `expo export -p web`.
+  web: { bundler: "metro", output: "single", favicon: "./assets/favicon.png" },
   experiments: { typedRoutes: false },
 };
 

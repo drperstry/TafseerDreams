@@ -3,6 +3,7 @@ import { useCallback, useState } from "react";
 import { Alert, FlatList, View } from "react-native";
 import { Badge, Button, Card, Empty, Input, Row, StarPicker, Txt } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
+import { useFeatures } from "@/lib/features";
 import { money, timeAgo } from "@/lib/format";
 import { serviceKindLabel, t } from "@/lib/i18n";
 import { supabase } from "@/lib/supabase";
@@ -13,6 +14,7 @@ const tone = (s: string) => (["completed", "answered"].includes(s) ? "success" :
 export default function Orders() {
   const { profile } = useAuth();
   const isMofaser = profile?.role === "mofaser";
+  const { features } = useFeatures();
   const [orders, setOrders] = useState<any[]>([]);
   const [refreshing, setRefreshing] = useState(false);
   const [reviewing, setReviewing] = useState<string | null>(null);
@@ -68,7 +70,8 @@ export default function Orders() {
           <Row style={{ flexWrap: "wrap" }}>
             {o.conversation_id ? <Button title={t("openChat")} variant="secondary" onPress={() => router.push(`/chat/${o.conversation_id}`)} /> : null}
             {isMofaser && ["paid", "in_progress"].includes(o.status) ? <Button title={t("markAnswered")} onPress={() => rpc("mark_order_answered", o.id)} /> : null}
-            {!isMofaser && o.status === "answered" && !o.reviews ? <Button title={t("rate")} onPress={() => setReviewing(o.id)} /> : null}
+            {!isMofaser && o.status === "answered" && !o.reviews && features.reviews ? <Button title={t("rate")} onPress={() => setReviewing(o.id)} /> : null}
+            {!isMofaser && o.status === "answered" && !o.reviews && !features.reviews ? <Button title={t("confirmComplete")} onPress={() => rpc("complete_order", o.id)} /> : null}
             {!isMofaser && o.status === "answered" && o.reviews ? <Button title={t("confirmComplete")} onPress={() => rpc("complete_order", o.id)} /> : null}
           </Row>
           {reviewing === o.id ? (

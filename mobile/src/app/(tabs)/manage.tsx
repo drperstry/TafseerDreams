@@ -2,11 +2,13 @@ import { router } from "expo-router";
 import { Alert } from "react-native";
 import { Button, Screen, Txt } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
+import { useFeatures } from "@/lib/features";
 import { t } from "@/lib/i18n";
 import { supabase } from "@/lib/supabase";
 
 export default function Manage() {
   const { profile } = useAuth();
+  const { features } = useFeatures();
 
   async function contactAdmin() {
     const { data, error } = await supabase.rpc("open_admin_channel");
@@ -29,7 +31,7 @@ export default function Manage() {
   return (
     <Screen>
       <Button title={t("myServices")} icon="🏷" variant="secondary" onPress={() => router.push("/manage/services")} />
-      <Button title={t("sendOffer")} icon="📣" variant="secondary" onPress={() => router.push("/manage/offers")} />
+      {features.offers ? <Button title={t("sendOffer")} icon="📣" variant="secondary" onPress={() => router.push("/manage/offers")} /> : null}
       <Button title={t("earnings")} icon="💰" variant="secondary" onPress={() => router.push("/manage/earnings")} />
       <Button title={t("myReviews")} icon="⭐" variant="secondary" onPress={() => router.push("/manage/reviews")} />
       <Button title={t("contactAdmin")} icon="🛡" variant="secondary" onPress={contactAdmin} />

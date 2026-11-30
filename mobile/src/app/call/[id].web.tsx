@@ -1,0 +1,84 @@
+// Web build of the live voice consultation, using livekit-client directly
+// (the React Native LiveKit SDK is native-only). Audio-only, same limits.
+import { router, useLocalSearchParams } from "expo-router";
+import { Room, RoomEvent, Track, type RemoteParticipant } from "livekit-client";
+import { useEffect, useRef, useState } from "react";
+import { Alert, View } from "react-native";
+import { Avatar, Button, Row, Txt } from "@/components/ui";
+import { duration } from "@/lib/format";
+import { t } from "@/lib/i18n";
+import { callFn } from "@/lib/supabase";
+import { space, useTheme } from "@/lib/theme";
+
+export default function Call() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const c = useTheme();
+  const room = useRef<Room | null>(null);
+  const [maxMinutes, setMaxMinutes] = useState(0);
+  const [other, setOther] = useState<RemoteParticipant | null>(null);
+  const [speaking, setSpeaking] = useState(false);
+  const [micOn, setMicOn] = useState(true);
+  const [elapsed, setElapsed] = useState(0);
+
+  const end = () => { room.current?.disconnect(); router.back(); };
+
+  useEffect(() => {
+    let active = true;
+    const r = new Room({ adaptiveStream: false, dynacast: false });
+    room.current = r;
+    const sync = () => setOther([...r.remoteParticipants.values()][0] ?? null);
+    r.on(RoomEvent.ParticipantConnected, sync)
+      .on(RoomEvent.ParticipantDisconnected, sync)
+      .on(RoomEvent.ActiveSpeakersChanged, (ps) => setSpeaking(ps.some((p) => p.identity !== r.localParticipant.identity)))
+      .on(RoomEvent.TrackSubscribed, (track) => {
+        if (track.kind === Track.Kind.Audio) document.body.appendChild(track.attach());
+      })
+      .on(RoomEvent.TrackUnsubscribed, (track) => { track.detach().forEach((el) => el.remove()); })
+      .on(RoomEvent.Disconnected, () => { if (active) router.back(); });
+    (async () => {
+      try {
+        const res = await callFn<{ token: string; url: string; max_minutes: number }>("calls", { conversation_id: id, ring: true });
+        if (!active) return;
+        setMaxMinutes(res.max_minutes);
+        await r.connect(res.url, res.token);
+        await r.localParticipant.setMicrophoneEnabled(true);
+        sync();
+      } catch (e: any) {
+        Alert.alert(t("error"), e.message);
+        router.back();
+      }
+    })();
+    return () => { active = false; r.disconnect(); };
+  }, [id]);
+
+  useEffect(() => {
+    if (!other) return;
+    const timer = setInterval(() => setElapsed((s) => s + 1), 1000);
+    return () => clearInterval(timer);
+  }, [other]);
+
+  useEffect(() => {
+    if (maxMinutes && elapsed >= maxMinutes * 60) end();
+  }, [elapsed, maxMinutes]);
+
+  async function toggleMic() {
+    await room.current?.localParticipant.setMicrophoneEnabled(!micOn);
+    setMicOn(!micOn);
+  }
+
+  const name = other?.name || other?.identity;
+  return (
+    <View style={{ flex: 1, backgroundColor: c.bg, alignItems: "center", justifyContent: "space-between", paddingVertical: space(20) }}>
+      <View style={{ alignItems: "center", gap: space(3) }}>
+        <Avatar name={name ?? "…"} size={120} />
+        <Txt size={24} bold>{name ?? t("connecting")}</Txt>
+        <Txt muted>{other ? `${duration(elapsed)} / ${maxMinutes}:00` : "📞"}</Txt>
+        {speaking ? <Txt>🔊</Txt> : null}
+      </View>
+      <Row gap={4}>
+        <Button title={micOn ? t("mute") : t("unmute")} variant="secondary" onPress={toggleMic} style={{ minWidth: 120 }} />
+        <Button title={t("endCall")} variant="danger" onPress={end} style={{ minWidth: 120 }} />
+      </Row>
+    </View>
+  );
+}

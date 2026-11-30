@@ -22,6 +22,7 @@ jobs:
         with: { deno-version: v2.x }
       - run: npm ci && npm test
       - run: cd mobile && npm ci --legacy-peer-deps && npx tsc --noEmit
+      - run: cd mobile && npm run build:web
       - run: cd supabase/functions && deno check */index.ts
       - run: supabase/tests/run.sh
         env: { PGHOST: localhost, PGUSER: postgres, PGPASSWORD: postgres }

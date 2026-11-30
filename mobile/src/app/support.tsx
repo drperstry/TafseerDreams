@@ -2,6 +2,7 @@ import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { Alert } from "react-native";
 import { Badge, Button, Card, Input, Row, Screen, Txt } from "@/components/ui";
+import { useFeatures } from "@/lib/features";
 import { timeAgo } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import { supabase } from "@/lib/supabase";
@@ -14,6 +15,7 @@ export default function Support() {
   const [message, setMessage] = useState("");
   const [tickets, setTickets] = useState<ConversationRow[]>([]);
   const [busy, setBusy] = useState(false);
+  const { features } = useFeatures();
 
   const load = useCallback(async () => {
     const { data } = await supabase.rpc("my_conversations");
@@ -35,9 +37,13 @@ export default function Support() {
     <Screen onRefresh={load}>
       {FAQ.map(([q, a]) => <Card key={q}><Txt bold>{t(q)}</Txt><Txt muted>{t(a)}</Txt></Card>)}
       <Txt bold size={18}>{t("newTicket")}</Txt>
-      <Input label={t("subject")} value={subject} onChangeText={setSubject} />
-      <Input label={t("message")} value={message} onChangeText={setMessage} multiline />
-      <Button title={t("send")} onPress={open} loading={busy} />
+      {features.support_tickets ? (
+        <>
+          <Input label={t("subject")} value={subject} onChangeText={setSubject} />
+          <Input label={t("message")} value={message} onChangeText={setMessage} multiline />
+          <Button title={t("send")} onPress={open} loading={busy} />
+        </>
+      ) : <Txt muted>{t("featureOff")}</Txt>}
       {tickets.map((tk) => (
         <Card key={tk.id} onPress={() => router.push(`/chat/${tk.id}`)}>
           <Row style={{ justifyContent: "space-between" }}>

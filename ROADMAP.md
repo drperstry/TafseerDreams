@@ -22,6 +22,8 @@ The scheduled improvement routine (every 3 hours) picks the **top unchecked item
 - [x] CI: GitHub Action running unit tests + typecheck + deno check + SQL tests
 - [x] Mofaser reply to reviews UI
 - [x] Unread badge on Chats tab + notifications bell count
+- [x] Admin feature switches (Settings → Features), enforced in SQL
+- [x] Web build + Vercel deployment (`vercel.json`)
 - [ ] Follow-up limit per order (`services.max_followups`) enforced in SQL
 - [ ] Interpreter matching: suggest best mofaser by specialty + rating + response time (like "تفسير رؤياي")
 - [ ] Compute `avg_response_minutes` from `orders.first_response_at` (nightly SQL)
@@ -35,6 +37,8 @@ The scheduled improvement routine (every 3 hours) picks the **top unchecked item
 - [ ] Accessibility pass (labels, dynamic type)
 - [ ] Send server-side push/notification texts in the user's language (`profiles.locale`; currently Arabic only)
 - [ ] Store assets: icon, splash, screenshots, privacy policy page
+- [ ] Web payments: Stripe Payment Element for paid requests on the web build (currently mobile-only)
+- [ ] Web push notifications (VAPID) for the web build
 
 ## Changelog
 - 2026-11-30 — v0.1 initial platform.
@@ -43,3 +47,5 @@ The scheduled improvement routine (every 3 hours) picks the **top unchecked item
 - 2026-11-30 — Removed voice notes (no file uploads): chat is text-only, live voice calls kept. Audio upload policy dropped; voice-note services/messages blocked in SQL.
 - 2026-11-30 — Mofaser reply to reviews: "My reviews" screen in Manage tab; SQL guard lets mofasers change only the reply (adds `replied_at`).
 - 2026-11-30 — Unread badges: `my_unread_counts()` SQL RPC (one call, no polling) drives the Chats tab badge and a header notifications bell with count; SQL flow test 7d.
+- 2026-11-30 — Admin feature switches: 10 `feature_*` columns on `app_settings`, toggled in Admin → Settings, enforced by SQL triggers (also for Edge Functions) and hidden in the app; SQL flow test 11.
+- 2026-11-30 — Web + Vercel: `vercel.json`, `npm run build:web`, web versions of payments (mobile-only notice), calls (livekit-client), passkeys (WebAuthn), push (no-op), Alert, and RTL; CI builds the web export.

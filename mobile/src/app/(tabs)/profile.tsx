@@ -3,12 +3,14 @@ import { useEffect, useState } from "react";
 import { Alert } from "react-native";
 import { Avatar, Badge, Button, Card, Input, Row, Screen, Txt } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
+import { useFeatures } from "@/lib/features";
 import { getLocale, setLocale, t } from "@/lib/i18n";
 import { registerPasskey } from "@/lib/passkey";
 import { callFn, supabase } from "@/lib/supabase";
 
 export default function ProfileTab() {
   const { profile, session, refreshProfile } = useAuth();
+  const { features } = useFeatures();
   const [name, setName] = useState(profile?.display_name ?? "");
   const [bio, setBio] = useState(profile?.bio ?? "");
   const [application, setApplication] = useState<{ status: string } | null>(null);
@@ -68,14 +70,14 @@ export default function ProfileTab() {
       {profile?.role !== "user" ? <Input label={t("bio")} value={bio} onChangeText={setBio} multiline /> : null}
       <Button title={t("save")} onPress={save} />
 
-      {profile?.role === "user" ? (
+      {profile?.role === "user" && (features.mofaser_applications || application?.status === "pending") ? (
         application?.status === "pending"
           ? <Badge text={t("applicationPending")} tone="accent" />
           : <Button title={t("becomeMofaser")} icon="✨" variant="secondary" onPress={() => router.push("/apply")} />
       ) : null}
       <Button title={t("notifications")} icon="🔔" variant="secondary" onPress={() => router.push("/notifications")} />
       <Button title={t("support")} icon="🛟" variant="secondary" onPress={() => router.push("/support")} />
-      <Button title={t("addPasskey")} icon="🔑" variant="secondary" onPress={addPasskey} />
+      {features.passkeys ? <Button title={t("addPasskey")} icon="🔑" variant="secondary" onPress={addPasskey} /> : null}
       <Button title={`🌐 ${t("language")}`} variant="secondary" onPress={toggleLanguage} />
       <Button title={t("signOut")} variant="ghost" onPress={() => supabase.auth.signOut()} />
       <Button title={t("deleteAccount")} variant="ghost" onPress={deleteAccount} />
