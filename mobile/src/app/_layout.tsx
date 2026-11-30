@@ -47,6 +47,7 @@ function RootStack() {
         <Stack.Screen name="manage/services" options={{ title: t("myServices") }} />
         <Stack.Screen name="manage/offers" options={{ title: t("offers") }} />
         <Stack.Screen name="manage/earnings" options={{ title: t("earnings") }} />
+        <Stack.Screen name="manage/reviews" options={{ title: t("myReviews") }} />
         <Stack.Screen name="admin/applications" options={{ title: t("applications") }} />
         <Stack.Screen name="admin/users" options={{ title: t("users") }} />
         <Stack.Screen name="admin/settings" options={{ title: t("settings") }} />

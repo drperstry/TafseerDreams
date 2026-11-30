@@ -31,6 +31,7 @@ export default function Manage() {
       <Button title={t("myServices")} icon="🏷" variant="secondary" onPress={() => router.push("/manage/services")} />
       <Button title={t("sendOffer")} icon="📣" variant="secondary" onPress={() => router.push("/manage/offers")} />
       <Button title={t("earnings")} icon="💰" variant="secondary" onPress={() => router.push("/manage/earnings")} />
+      <Button title={t("myReviews")} icon="⭐" variant="secondary" onPress={() => router.push("/manage/reviews")} />
       <Button title={t("contactAdmin")} icon="🛡" variant="secondary" onPress={contactAdmin} />
       <Button title={t("mofaser") + " · " + t("profile")} icon="👁" variant="ghost" onPress={() => router.push(`/mofaser/${profile?.id}`)} />
     </Screen>
