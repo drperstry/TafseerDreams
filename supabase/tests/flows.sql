@@ -394,6 +394,23 @@ do $$ declare sid uuid := current_setting('test.sid')::uuid; begin
   if exists (select 1 from fulfilled_stories where id = sid) then raise exception 'FAIL withdraw'; end if;
   raise notice 'ok 15: fulfilled stories';
 end $$;
+-- 16. interpreter matching: available mofaser with an active service is suggested with a response time
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+do $$ declare r record; begin
+  select * into r from suggest_mofasers(3) limit 1;
+  if r.id is distinct from '00000000-0000-0000-0000-00000000000b'::uuid then raise exception 'FAIL suggestion missing'; end if;
+  if r.response_minutes is null or r.score <= 0 then raise exception 'FAIL suggestion score/response'; end if;
+end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+do $$ begin
+  if exists (select 1 from suggest_mofasers(3) where id = auth.uid()) then raise exception 'FAIL suggested to self'; end if;
+  update profiles set is_available = false where id = auth.uid();
+end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+do $$ begin
+  if exists (select 1 from suggest_mofasers(3)) then raise exception 'FAIL unavailable suggested'; end if;
+  raise notice 'ok 16: interpreter matching';
+end $$;
 reset role;
 select housekeeping();
 \echo ALL FLOW TESTS PASSED

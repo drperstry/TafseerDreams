@@ -1,3 +1,4 @@
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import { FlatList, Pressable, View } from "react-native";
@@ -13,6 +14,10 @@ import type { Profile, Service } from "@/lib/types";
 type MofaserRow = Profile & { services: Pick<Service, "price_cents" | "kind">[] };
 type Sort = "rating" | "price" | "orders";
 
+function responseLabel(minutes: number): string {
+  return minutes < 60 ? t("minutesShort", { n: Math.max(1, minutes) }) : t("hoursShort", { n: Math.round(minutes / 60) });
+}
+
 function Discover() {
   const c = useTheme();
   const { profile } = useAuth();
@@ -22,9 +27,11 @@ function Discover() {
   const [sort, setSort] = useState<Sort>("rating");
   const [onlyAvailable, setOnlyAvailable] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [suggested, setSuggested] = useState<{ id: string; response_minutes: number | null }[]>([]);
 
   const load = useCallback(async () => {
     setRefreshing(true);
+    supabase.rpc("suggest_mofasers", { lim: 3 }).then(({ data: s }) => setSuggested((s as any) ?? []));
     const { data } = await supabase.from("profiles")
       .select("id, display_name, avatar_url, bio, years_experience, fulfilled_count, is_available, is_verified, rating_avg, rating_count, followers_count, completed_orders, services(price_cents, kind)")
       .eq("role", "mofaser").eq("is_suspended", false).eq("services.active", true)
@@ -43,6 +50,9 @@ function Discover() {
       .sort((a, b) => sort === "price" ? minPrice(a) - minPrice(b) : sort === "orders" ? b.completed_orders - a.completed_orders
         : (b.is_available ? 1 : 0) - (a.is_available ? 1 : 0) || b.rating_avg - a.rating_avg);
   }, [rows, q, sort, onlyAvailable]);
+  const picks = useMemo(() => suggested
+    .map((sg) => ({ ...sg, row: rows.find((r) => r.id === sg.id) }))
+    .filter((p): p is { id: string; response_minutes: number | null; row: MofaserRow } => !!p.row), [suggested, rows]);
 
   return (
     <FlatList
@@ -66,6 +76,32 @@ function Discover() {
                   <Txt size={13} muted>{t("storiesBanner")}</Txt>
                 </View>
               </Row>
+            </Card>
+          ) : null}
+          {picks.length && !q.trim() ? (
+            <Card style={{ gap: space(2) }}>
+              <Row>
+                <Ionicons name="sparkles" size={18} color={c.primary} />
+                <View style={{ flex: 1 }}>
+                  <Txt bold>{t("suggestedTitle")}</Txt>
+                  <Txt size={12} muted>{t("suggestedHint")}</Txt>
+                </View>
+              </Row>
+              {picks.map((p) => (
+                <Pressable key={p.id} onPress={() => router.push(`/mofaser/${p.id}`)} accessibilityRole="button" accessibilityLabel={p.row.display_name}>
+                  <Row gap={3}>
+                    <Avatar uri={p.row.avatar_url} name={p.row.display_name} size={40} />
+                    <View style={{ flex: 1, gap: 2 }}>
+                      <Row>
+                        <Txt bold>{p.row.display_name}</Txt>
+                        {p.row.is_verified ? <Verified size={14} /> : null}
+                      </Row>
+                      <Stars value={Number(p.row.rating_avg)} count={p.row.rating_count} />
+                    </View>
+                    {p.response_minutes != null ? <Badge text={t("repliesWithin", { t: responseLabel(p.response_minutes) })} tone="success" /> : null}
+                  </Row>
+                </Pressable>
+              ))}
             </Card>
           ) : null}
           <Row style={{ flexWrap: "wrap" }}>

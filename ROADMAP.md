@@ -31,7 +31,7 @@ The scheduled improvement routine (every 3 hours) picks the **top unchecked item
 - [x] Admin feature switches (Settings → Features), enforced in SQL
 - [x] Web build + Vercel deployment (`vercel.json`)
 - [x] Follow-up limit per order (`services.max_followups`) enforced in SQL
-- [ ] Interpreter matching: suggest best mofaser by specialty + rating + response time (like "تفسير رؤياي")
+- [x] Interpreter matching: suggest best mofaser by specialty + rating + response time (like "تفسير رؤياي")
 - [ ] Compute `avg_response_minutes` from `orders.first_response_at` (nightly SQL)
 - [ ] Scheduled call slots (booking calendar) for voice_call services
 - [ ] Incoming-call UX: CallKit / ConnectionService via VoIP push
@@ -65,3 +65,4 @@ The scheduled improvement routine (every 3 hours) picks the **top unchecked item
 - 2026-11-30 — Redesign: softer modern look (blush/plum palette, aubergine dark mode, Readex Pro font, pill buttons, shadowed cards, gradient hero on home/sign-in/profile, Ionicons tab bar and stats, pastel initials that skip titles like «الشيخ»). Fixed clipped tab labels on web.
 - 2026-11-30 — Brand theme from the «رموز الرؤى» logo (teal #237F9C / steel blue #5B87A1, navy-teal dark mode), logo on sign-in, gender-neutral greeting; Settings → Text size (small / normal / large / extra large) saved on the device and applied across the app.
 - 2026-11-30 — «رؤى تحققت»: dreamers share how their dream came true (anonymous, contact info masked, admin review), public tab with latest / most read / most favorited / my favorites, story page with favorite + share + interpreter link, latest stories on interpreter profiles, home banner; reads counted once per reader; dreamer id not readable by clients; SQL flow test 15.
+- 2026-11-30 — Interpreter matching: `suggest_mofasers()` SQL RPC ranks available interpreters by Bayesian rating, 90-day response time and experience; «مقترحون لك» card on Discover with "replies in …" badge; SQL flow test 16.
