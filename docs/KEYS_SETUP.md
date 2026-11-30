@@ -1,0 +1,159 @@
+# Keys & secrets setup
+
+This file lists every key, secret and outside account the project uses: where to get it, where to put it, and what stops working without it.
+**Never commit real values.** Use `mobile/.env` (git-ignored) locally, Supabase function secrets for the backend, and Vercel / EAS environment variables for builds.
+
+Legend: **Required** = the app does not work without it. **Feature** = only that feature needs it (you can also turn the feature off in Admin → Settings → Features).
+
+---
+
+## 1. Supabase (Required)
+
+| Value | Where to get it | Where to set it |
+|---|---|---|
+| Project URL `https://<ref>.supabase.co` | Supabase → Project Settings → API | `EXPO_PUBLIC_SUPABASE_URL` (app, Vercel, EAS) + Vault secret `project_url` |
+| `anon` public key | Supabase → Project Settings → API | `EXPO_PUBLIC_SUPABASE_ANON_KEY` (app, Vercel, EAS) |
+| `service_role` key (**secret**) | Supabase → Project Settings → API | Vault secret `service_role_key` only. Never put it in the app |
+
+`SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are injected into Edge Functions automatically, so you do not set them yourself.
+
+**Vault secrets.** Run these once in the SQL editor. Triggers and pg_cron use them to call Edge Functions (push dispatch, WhatsApp send, maintenance). Without them, those calls are skipped silently and nothing breaks, but no pushes are sent.
+```sql
+select vault.create_secret('https://<ref>.supabase.co', 'project_url');
+select vault.create_secret('<service-role-key>', 'service_role_key');
+```
+
+**Extensions.** Enable `pg_cron` and `pg_net` (Database → Extensions) before `supabase db push`.
+
+**Auth settings.**
+- Email: in Auth → Email Templates → Magic Link, show `{{ .Token }}` so users get a 6-digit code (OTP length 6, see `supabase/config.toml`).
+- Redirect URLs: add `tafseer://**`, `tafseer://auth-callback` and your web domain(s), e.g. `https://<project>.vercel.app`.
+
+**First admin.** Sign up in the app, then run:
+`update profiles set role='admin' where id=(select id from auth.users where email='you@example.com');`
+
+---
+
+## 2. Push notifications (Feature: push)
+
+| Value | Where to get it | Where to set it |
+|---|---|---|
+| `EAS_PROJECT_ID` | `npx eas-cli init` or expo.dev → project | EAS env / `mobile/.env` (needed for Expo push tokens) |
+| `EXPO_ACCESS_TOKEN` (optional, recommended) | expo.dev → Account → Access tokens; turn on "Enhanced push security" | `supabase secrets set EXPO_ACCESS_TOKEN=...` |
+| APNs key (iOS) | Apple Developer → Keys → APNs | Uploaded by `eas credentials` (not stored in the repo) |
+| FCM V1 service-account JSON (Android) | Firebase → Project settings → Service accounts | Uploaded by `eas credentials` |
+
+Server-side notification texts follow `profiles.locale` (ar/en) automatically.
+
+---
+
+## 3. Payments: Stripe (Feature: paid requests, Apple Pay / Google Pay / card)
+
+| Value | Where to get it | Where to set it |
+|---|---|---|
+| Publishable key `pk_...` | Stripe → Developers → API keys | `EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY` |
+| Secret key `sk_...` (**secret**) | Stripe → Developers → API keys | `supabase secrets set STRIPE_SECRET_KEY=...` |
+| Webhook signing secret `whsec_...` (**secret**) | Stripe → Webhooks → add endpoint `https://<ref>.supabase.co/functions/v1/stripe-webhook` with events `payment_intent.succeeded`, `payment_intent.payment_failed`, `charge.dispute.created` | `supabase secrets set STRIPE_WEBHOOK_SECRET=...` |
+| Apple Merchant ID, e.g. `merchant.app.tafseer` | Apple Developer → Identifiers → Merchant IDs; upload Stripe's CSR in Stripe → Settings → Apple Pay | `EXPO_PUBLIC_APPLE_MERCHANT_ID` |
+| Connect (Express) | Stripe → Connect → enable | Nothing to set; interpreters onboard from the app |
+| `APP_LINK_BASE` | Your app scheme, default `tafseer://` | `supabase secrets set APP_LINK_BASE=tafseer://` (Connect return links) |
+
+**Bank transfer** needs no keys. Admins fill in the bank name, account name and IBAN in Manage → Settings.
+
+---
+
+## 4. Live voice calls: LiveKit (Feature: `feature_voice_calls`)
+
+| Value | Where to get it | Where to set it |
+|---|---|---|
+| `LIVEKIT_URL` (`wss://<x>.livekit.cloud`) | LiveKit Cloud → project → Settings, or your self-hosted server | `supabase secrets set LIVEKIT_URL=...` |
+| `LIVEKIT_API_KEY` / `LIVEKIT_API_SECRET` (**secret**) | LiveKit Cloud → Settings → Keys | `supabase secrets set LIVEKIT_API_KEY=... LIVEKIT_API_SECRET=...` |
+
+---
+
+## 5. Passkeys (Feature: `feature_passkeys`)
+
+| Value | Example | Where to set it |
+|---|---|---|
+| `PASSKEY_RP_ID` | `tafseer.app` (your domain) | Function secret **and** `EXPO_PUBLIC_PASSKEY_RP_ID` |
+| `PASSKEY_RP_NAME` | `Tafseer` | Function secret |
+| `PASSKEY_ORIGINS` | `https://tafseer.app,https://<project>.vercel.app,android:apk-key-hash:<hash>` | Function secret (comma-separated) |
+
+Host `/.well-known/apple-app-site-association` (`webcredentials.apps: ["<TEAMID>.app.tafseer.mobile"]`) and `/.well-known/assetlinks.json` on `PASSKEY_RP_ID`. Files in `mobile/public/.well-known/` are published with the web build.
+
+---
+
+## 6. Google sign-in (Feature: `feature_google_signin`)
+
+1. Google Cloud Console → APIs & Services → Credentials → create an **OAuth client ID** (Web application).
+2. Authorised redirect URI: `https://<ref>.supabase.co/auth/v1/callback`.
+3. Supabase → Auth → Providers → Google: paste the client ID and client secret.
+4. Add `tafseer://auth-callback` and the web domain to the Supabase redirect URLs.
+
+No app-side key is needed: sign-in runs through Supabase OAuth in the browser.
+
+---
+
+## 7. Phone sign-in over WhatsApp/SMS: Twilio (Feature: `feature_phone_signin`)
+
+| Value | Where to get it | Where to set it |
+|---|---|---|
+| `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` (**secret**) | Twilio Console | Supabase → Auth → Providers → Phone → Twilio (or env for `supabase/config.toml` locally) |
+| `TWILIO_MESSAGE_SERVICE_SID` | Twilio → Messaging Services (with an approved **WhatsApp sender**) | Same place |
+
+---
+
+## 8. WhatsApp complaints: Meta WhatsApp Cloud API (Feature: `feature_complaints`)
+
+| Value | Where to get it | Where to set it |
+|---|---|---|
+| `WHATSAPP_TOKEN` (**secret**) | Meta for Developers → WhatsApp → API setup (use a permanent System User token) | Function secret |
+| `WHATSAPP_PHONE_NUMBER_ID` | Same page | Function secret |
+| `WHATSAPP_VERIFY_TOKEN` | Any random string you choose | Function secret **and** Meta webhook config |
+| `WHATSAPP_APP_SECRET` (**secret**) | Meta app → Settings → Basic → App secret (used to verify webhook signatures) | Function secret |
+| `WHATSAPP_TEMPLATE` (optional) | Approved template name, default `complaint_update` | Function secret |
+| `WHATSAPP_TEMPLATE_LANG` (optional) | default `ar` | Function secret |
+
+Set the webhook URL to `https://<ref>.supabase.co/functions/v1/whatsapp` and subscribe to `messages`. The template's body needs `{{1}}` (complaint number) and `{{2}}` (message).
+
+---
+
+## 9. App build & branding (EAS / Vercel)
+
+| Variable | Purpose | Default |
+|---|---|---|
+| `EXPO_PUBLIC_APP_NAME` | Display name | `Tafseer` |
+| `APP_BUNDLE_ID` | iOS bundle id / Android package | `app.tafseer.mobile` |
+| `EAS_PROJECT_ID` | EAS project | none |
+
+**Vercel (web):** set `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_ANON_KEY` and optionally `EXPO_PUBLIC_APP_NAME`. These are baked in at build time, so rebuild after changing them.
+**Stores:** you need an Apple Developer account (Team ID, APNs key, Merchant ID) and a Google Play Console account. EAS manages signing credentials (`eas credentials`).
+
+---
+
+## One-shot command (backend secrets)
+```bash
+supabase secrets set \
+  STRIPE_SECRET_KEY=sk_... STRIPE_WEBHOOK_SECRET=whsec_... APP_LINK_BASE=tafseer:// \
+  LIVEKIT_URL=wss://<x>.livekit.cloud LIVEKIT_API_KEY=... LIVEKIT_API_SECRET=... \
+  PASSKEY_RP_ID=tafseer.app PASSKEY_RP_NAME=Tafseer PASSKEY_ORIGINS="https://tafseer.app" \
+  EXPO_ACCESS_TOKEN=... \
+  WHATSAPP_TOKEN=... WHATSAPP_PHONE_NUMBER_ID=... WHATSAPP_VERIFY_TOKEN=... WHATSAPP_APP_SECRET=...
+```
+
+## Checklist
+- [ ] Supabase project, `pg_cron` + `pg_net`, `supabase db push`, Vault `project_url` + `service_role_key`
+- [ ] Email OTP template, redirect URLs, first admin
+- [ ] App `.env` / EAS / Vercel: Supabase URL + anon key, EAS project id
+- [ ] Push credentials (APNs, FCM) via `eas credentials`
+- [ ] Stripe keys + webhook + Apple Merchant ID (or turn off paid requests and use bank transfer)
+- [ ] LiveKit (or turn off `feature_voice_calls`)
+- [ ] Passkey domain files (or turn off `feature_passkeys`)
+- [ ] Google OAuth (or turn off `feature_google_signin`)
+- [ ] Twilio WhatsApp sender (or turn off `feature_phone_signin`)
+- [ ] Meta WhatsApp Cloud API (optional; complaints still work in-app)
+
+## Key rotation
+- Rotate a function secret with `supabase secrets set NAME=new`. Functions pick it up on the next invocation.
+- If you rotate the service-role key, update the Vault secret too: `select vault.update_secret((select id from vault.secrets where name='service_role_key'), '<new>');`
+- Rotating the Stripe webhook secret: add the new endpoint secret, deploy, then roll the old one in Stripe.

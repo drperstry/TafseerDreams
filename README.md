@@ -6,16 +6,16 @@ This is a marketplace that connects **dreamers (normal users)** with **interpret
 
 | Role | Can do |
 |---|---|
-| **User** | Sign up with email OTP or passkey. Browse/search/sort interpreters (rating, price, availability), follow them, buy a service with Apple Pay / Google Pay, chat (text + voice notes), take part in voice calls, rate & review, get refunded automatically if the deadline is missed, open support tickets, apply to become an interpreter |
-| **Mofaser** | Set own services & prices (written / voice-note / live call, SLA hours, express flag), toggle availability, receive requests, chat & call securely, mark as answered, **push offers to followers** (rate-limited), see earnings & ledger, connect a payout account (Stripe Connect), contact the admin privately |
+| **User** | Sign up with email OTP or passkey. Browse/search/sort interpreters (rating, price, availability), follow them, buy a service with Apple Pay / Google Pay, chat (text only), take part in live voice calls, rate & review, get refunded automatically if the deadline is missed, open support tickets, apply to become an interpreter |
+| **Mofaser** | Set own services & prices (written / live call, SLA hours, express flag), toggle availability, receive requests, chat & call securely, mark as answered, **push offers to followers** (rate-limited), see earnings & ledger, connect a payout account (Stripe Connect), contact the admin privately |
 | **Admin** | Only admins grant roles (approve applications or set roles directly), **configure the platform commission %** (global + per-interpreter override), min price, offers/day, retention. Dashboard stats, all orders, refunds, suspend users, handle reports, **push broadcasts to mofasers / users / all / one person**, private channel with every mofaser, support inbox |
 
 ## Architecture (chosen for low running cost)
 
 ```
-Expo (React Native, one codebase) ──► Supabase (Postgres + RLS, Auth OTP, Realtime, Storage)
+Expo (React Native, one codebase) ──► Supabase (Postgres + RLS, Auth OTP, Realtime)
         │                                   │  pg_cron → housekeeping in SQL (no compute cost)
-        │                                   └► Edge Functions: payments · stripe-webhook · push · passkey · calls · account · maintenance
+        │                                   └► Edge Functions: payments · stripe-webhook · push · passkey · calls · account · maintenance · whatsapp
         ├─► Stripe Platform Pay (Apple Pay / Google Pay) + Connect (automatic payout split)
         ├─► Expo Push Service (free; APNs + FCM)
         └─► LiveKit (audio-only WebRTC, only for paid voice-call services)
@@ -23,10 +23,12 @@ Expo (React Native, one codebase) ──► Supabase (Postgres + RLS, Auth OTP, 
 
 See [`docs/COST.md`](docs/COST.md) for the cost breakdown and the cost-saving decisions.
 
+**Docs:** [`docs/TECHNICAL.md`](docs/TECHNICAL.md) (architecture, data model, flows, jobs, deployment, testing) · [`docs/KEYS_SETUP.md`](docs/KEYS_SETUP.md) (every key/secret, where to get it and where to set it).
+
 ### Security
-- **Row Level Security on every table**. People outside a conversation cannot read its messages, voice notes, orders, or the user's profile (this is tested in `supabase/tests/flows.sql`).
+- **Row Level Security on every table**. People outside a conversation cannot read its messages, orders, or the user's profile (this is tested in `supabase/tests/flows.sql`).
 - Roles, verification, suspension, commission and payout fields can **only** be changed by admins. A database trigger enforces this, not just the UI.
-- Voice notes are kept in a **private bucket**. They are played only through 10-minute signed URLs, and only conversation members can get one.
+- **No uploads of any kind** (no images, files or voice notes), so there is no storage to leak.
 - Calls use WebRTC (DTLS-SRTP). A call token is limited to one room and expires after the purchased minutes.
 - Phone numbers, emails and messenger links are **masked automatically** in consultations. This keeps deals on the platform and protects users from scams.
 - Session tokens are stored in the Keychain / Keystore (`expo-secure-store`). Users can create passkeys (WebAuthn).
@@ -38,7 +40,7 @@ See [`docs/COST.md`](docs/COST.md) for the cost breakdown and the cost-saving de
 mobile/                 Expo app (expo-router, TypeScript)
   src/app/(auth)        email OTP + passkey sign-in
   src/app/(tabs)        role-aware tabs (home / orders / chats / manage / profile)
-  src/app/chat, call    secure chat (text + voice notes) and LiveKit voice calls
+  src/app/chat, call    secure text chat and LiveKit voice calls
   src/app/manage        mofaser: services & prices, offers to followers, earnings
   src/app/admin         applications, users/roles/commission, orders/refunds, broadcast, settings
 supabase/migrations     schema, RLS, triggers, RPCs, cron
@@ -51,6 +53,8 @@ ROADMAP.md              living feature tracker (updated by the 3-hourly improvem
 ## Setup
 
 ### 1. Supabase
+> Full list of keys, where to get each one and where to set it: [`docs/KEYS_SETUP.md`](docs/KEYS_SETUP.md).
+
 ```bash
 npm i -g supabase
 supabase link --project-ref <ref>
