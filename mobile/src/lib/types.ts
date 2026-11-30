@@ -40,6 +40,8 @@ export interface Service {
   sla_hours: number;
   call_minutes: number | null;
   is_express: boolean;
+  /** >1 = prepaid bundle of this many interpretations */
+  bundle_size: number;
   active: boolean;
 }
 

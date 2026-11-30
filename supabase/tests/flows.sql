@@ -594,6 +594,78 @@ do $$ begin
   update profiles set daily_free_quota = null where id = auth.uid();
   raise notice 'ok 22: daily free quota';
 end $$;
+-- 23. question bundles: credits granted only after the bundle order is answered,
+--     redeemed one at a time, returned on refund, revoked if the bundle is refunded
+reset role;
+do $$ declare mid uuid; sid uuid; src uuid; o2 uuid; o3 uuid; cid uuid; u uuid := '00000000-0000-0000-0000-00000000000c'; begin
+  select mofaser_id into mid from services where kind = 'text' limit 1;
+  perform set_config('request.jwt.claim.role', 'service_role', false);
+  insert into services (mofaser_id, kind, title, price_cents, bundle_size) values (mid, 'text', 'bundle', 9000, 3) returning id into sid;
+  insert into orders (user_id, mofaser_id, service_id, service_kind, dream_text, price_cents, currency, commission_percent, commission_cents, mofaser_earnings_cents, payment_method, status)
+  values (u, mid, sid, 'text', 'رأيت أني أطير فوق البحر', 9000, 'SAR', 20, 1800, 7200, 'card', 'pending_payment') returning id into src;
+  -- no credit before the bundle order is answered
+  begin
+    insert into orders (user_id, mofaser_id, service_id, service_kind, dream_text, price_cents, currency, commission_percent, commission_cents, mofaser_earnings_cents, payment_method)
+    values (u, mid, sid, 'text', 'رأيت أني أطير فوق البحر', 0, 'SAR', 20, 0, 0, 'credit');
+    raise exception 'FAIL credit before answer';
+  exception when others then if sqlerrm like 'FAIL%' then raise; end if;
+    if sqlerrm <> 'no_bundle_credit' then raise exception 'FAIL wrong error %', sqlerrm; end if;
+  end;
+  update orders set status = 'paid' where id = src;
+  update orders set status = 'answered' where id = src;
+  update orders set status = 'completed' where id = src;
+  select id into cid from bundle_credits where source_order_id = src;
+  if (select remaining from bundle_credits where id = cid) <> 2 then raise exception 'FAIL credits granted'; end if;
+  if (select count(*) from bundle_credits where source_order_id = src) <> 1 then raise exception 'FAIL credits granted twice'; end if;
+  -- redeem: price forced to 0 even if the caller sends a price
+  insert into orders (user_id, mofaser_id, service_id, service_kind, dream_text, price_cents, currency, commission_percent, commission_cents, mofaser_earnings_cents, payment_method)
+  values (u, mid, sid, 'text', 'رأيت أني أطير فوق البحر', 5000, 'SAR', 20, 1000, 4000, 'credit') returning id into o2;
+  if (select price_cents + mofaser_earnings_cents from orders where id = o2) <> 0 or (select bundle_credit_id from orders where id = o2) <> cid then
+    raise exception 'FAIL credit order priced';
+  end if;
+  insert into orders (user_id, mofaser_id, service_id, service_kind, dream_text, price_cents, currency, commission_percent, commission_cents, mofaser_earnings_cents, payment_method)
+  values (u, mid, sid, 'text', 'رأيت أني أطير فوق البحر', 0, 'SAR', 20, 0, 0, 'credit') returning id into o3;
+  if (select remaining from bundle_credits where id = cid) <> 0 then raise exception 'FAIL credits used'; end if;
+  -- a credit order never grants new credits; its refund returns the credit
+  update orders set status = 'answered' where id = o2;
+  if (select count(*) from bundle_credits where user_id = u and service_id = sid) <> 1 then raise exception 'FAIL credit order granted credits'; end if;
+  update orders set status = 'refunded' where id = o3;
+  if (select remaining from bundle_credits where id = cid) <> 1 then raise exception 'FAIL credit not returned'; end if;
+  -- feature switch blocks redeeming
+  update app_settings set feature_bundles = false where id = 1;
+  begin
+    insert into orders (user_id, mofaser_id, service_id, service_kind, dream_text, price_cents, currency, commission_percent, commission_cents, mofaser_earnings_cents, payment_method)
+    values (u, mid, sid, 'text', 'رأيت أني أطير فوق البحر', 0, 'SAR', 20, 0, 0, 'credit');
+    raise exception 'FAIL credit with feature off';
+  exception when others then if sqlerrm like 'FAIL%' then raise; end if; end;
+  update app_settings set feature_bundles = true where id = 1;
+  -- refunding the bundle order revokes unused credits
+  update orders set status = 'refunded' where id = src;
+  if (select remaining from bundle_credits where id = cid) <> 0 or not (select revoked from bundle_credits where id = cid) then raise exception 'FAIL bundle revoke'; end if;
+  update orders set status = 'refunded' where id = o2;
+  if (select remaining from bundle_credits where id = cid) <> 0 then raise exception 'FAIL revoked credit returned'; end if;
+  perform set_config('test.bu', sid::text, false);
+  perform set_config('request.jwt.claim.role', 'authenticated', false);
+end $$;
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+do $$ begin
+  if (select count(*) from bundle_credits where service_id = current_setting('test.bu')::uuid) <> 1 then raise exception 'FAIL dreamer cannot see own credits'; end if;
+  update bundle_credits set remaining = 10, revoked = false;
+  if exists (select 1 from bundle_credits where remaining = 10) then raise exception 'FAIL dreamer edited credits'; end if;
+  begin
+    insert into bundle_credits (user_id, mofaser_id, service_id, source_order_id, total, remaining)
+    select user_id, mofaser_id, service_id, id, 5, 5 from orders where user_id = auth.uid() limit 1;
+    raise exception 'FAIL dreamer created credits';
+  exception when others then if sqlerrm like 'FAIL%' then raise; end if; end;
+end $$;
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000d');
+set role authenticated;
+do $$ begin
+  if exists (select 1 from bundle_credits) then raise exception 'FAIL stranger sees credits'; end if;
+  raise notice 'ok 23: question bundles';
+end $$;
 reset role;
 select housekeeping();
 \echo ALL FLOW TESTS PASSED

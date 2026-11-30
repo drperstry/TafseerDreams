@@ -68,7 +68,7 @@ export default function MofaserProfile() {
 
   if (!p) return <Screen><Empty /></Screen>;
   const isSelf = me?.id === p.id;
-  const visible = services.filter((s) => (s.kind === "voice_call" ? features.voice_calls : features.text_orders) && (!s.is_express || features.express));
+  const visible = services.filter((s) => (s.kind === "voice_call" ? features.voice_calls : features.text_orders) && (!s.is_express || features.express) && (s.bundle_size <= 1 || features.bundles));
 
   return (
     <Screen onRefresh={load}>
@@ -138,6 +138,7 @@ export default function MofaserProfile() {
               <Txt bold>{s.title}</Txt>
               {s.is_express ? <Badge text={`⚡ ${t("express")}`} tone="accent" /> : null}
             </Row>
+            {s.bundle_size > 1 ? <Badge text={t("bundleOf", { n: s.bundle_size })} tone="accent" /> : null}
             <Txt muted size={13}>
               {serviceKindLabel(s.kind)} · {t("withinHours", { h: s.sla_hours })}{s.kind === "voice_call" && s.call_minutes ? ` · ${t("minutes", { m: s.call_minutes })}` : ""}
             </Txt>

@@ -9,7 +9,7 @@ import { serviceKindLabel, t } from "@/lib/i18n";
 import { supabase } from "@/lib/supabase";
 import type { Service, ServiceKind } from "@/lib/types";
 
-const blank = { kind: "text" as ServiceKind, title: "", description: "", price: "", sla: "24", minutes: "15", express: false };
+const blank = { kind: "text" as ServiceKind, title: "", description: "", price: "", sla: "24", minutes: "15", express: false, bundle: "1" };
 
 export default function Services() {
   const { profile } = useAuth();
@@ -35,6 +35,7 @@ export default function Services() {
       sla_hours: parseInt(form.sla, 10) || 24,
       call_minutes: form.kind === "voice_call" ? parseInt(form.minutes, 10) || 15 : null,
       is_express: form.express,
+      bundle_size: form.kind === "text" ? Math.min(20, Math.max(1, parseInt(form.bundle, 10) || 1)) : 1,
     };
     const { error } = editing
       ? await supabase.from("services").update(row).eq("id", editing)
@@ -51,12 +52,12 @@ export default function Services() {
   return (
     <Screen>
       {list.map((s) => (
-        <Card key={s.id} onPress={() => { setEditing(s.id); setForm({ kind: s.kind, title: s.title, description: s.description ?? "", price: String(s.price_cents / 100), sla: String(s.sla_hours), minutes: String(s.call_minutes ?? 15), express: s.is_express }); }}>
+        <Card key={s.id} onPress={() => { setEditing(s.id); setForm({ kind: s.kind, title: s.title, description: s.description ?? "", price: String(s.price_cents / 100), sla: String(s.sla_hours), minutes: String(s.call_minutes ?? 15), express: s.is_express, bundle: String(s.bundle_size ?? 1) }); }}>
           <Row style={{ justifyContent: "space-between" }}>
             <Txt bold>{s.title}</Txt>
             <Switch value={s.active} onValueChange={() => toggle(s)} />
           </Row>
-          <Txt muted size={13}>{serviceKindLabel(s.kind)} · {money(s.price_cents)} · {t("withinHours", { h: s.sla_hours })}</Txt>
+          <Txt muted size={13}>{serviceKindLabel(s.kind)} · {money(s.price_cents)} · {t("withinHours", { h: s.sla_hours })}{s.bundle_size > 1 ? ` · ${t("bundleOf", { n: s.bundle_size })}` : ""}</Txt>
         </Card>
       ))}
       <Txt bold size={18}>{editing ? t("save") : t("addService")}</Txt>
@@ -75,6 +76,9 @@ export default function Services() {
           <Txt>⚡ {t("express")}</Txt>
           <Switch value={form.express} onValueChange={(v) => setForm({ ...form, express: v })} />
         </Row>
+      ) : null}
+      {(features.bundles || form.bundle !== "1") && form.kind === "text" ? (
+        <Input label={t("bundleSize")} value={form.bundle} onChangeText={(v) => setForm({ ...form, bundle: v })} keyboardType="number-pad" />
       ) : null}
       <Button title={t("save")} onPress={save} />
       {editing ? <Button title={t("cancel")} variant="ghost" onPress={() => { setEditing(null); setForm(blank); }} /> : null}

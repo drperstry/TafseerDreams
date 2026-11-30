@@ -36,7 +36,7 @@ The scheduled improvement routine (every 3 hours) picks the **top unchecked item
 - [x] Scheduled call slots (booking calendar) for voice_call services
 - [ ] Incoming-call UX: CallKit / ConnectionService via VoIP push
 - [ ] End-to-end encryption for text messages (libsodium box, per-device keys + key backup)
-- [ ] Question bundles / subscriptions (prepaid N interpretations)
+- [x] Question bundles / subscriptions (prepaid N interpretations)
 - [ ] Optional AI pre-summary of the dream for the interpreter (cheap model, opt-in)
 - [ ] Mada / Moyasar payment adapter for KSA
 - [x] Complaint SLA: auto-escalate complaints with no admin reply in 24h; complaint stats in admin dashboard
@@ -74,3 +74,4 @@ The scheduled improvement routine (every 3 hours) picks the **top unchecked item
 - 2026-11-30 — Notifications in the user's language: `notifications_localize` BEFORE INSERT trigger translates all system notification texts (SQL + Edge Functions, incl. numbered complaint texts) for `profiles.locale = 'en'`; user-written text untouched; app syncs `profiles.locale` with the app language on sign-in; SQL flow test 21.
 - 2026-11-30 — Docs: `docs/TECHNICAL.md` (architecture, data model, flows, cron jobs, functions, deployment, testing, conventions) and `docs/KEYS_SETUP.md` (every key/secret with where to get and set it, checklist, rotation); README updated (no voice notes, links to docs). All branches merged into `main`.
 - 2026-11-30 — Daily free quota: interpreters set `profiles.daily_free_quota` in Profile; `orders_free_quota` SQL trigger (advisory lock, also binds the service role) blocks free orders past the cap until midnight Makkah time; `free_quota_left()` RPC shows "N free left today" on the interpreter page and disables the request button when full; SQL flow test 22.
+- 2026-11-30 — Question bundles: interpreters set `services.bundle_size` (2–20) on text services; the dreamer pays once and, after the first interpretation is answered, gets N-1 credits (`bundle_credits`, 1 year, RLS read-only) that SQL trigger `orders_bundle_redeem` spends with row locks (price forced to 0); refunded credit orders return the credit, a refunded bundle revokes unused credits; admin switch `feature_bundles`; request screen offers «use bundle credit»; SQL flow test 23. (Skipped E2E encryption: it conflicts with server-side contact masking and abuse reports; needs an owner decision.)

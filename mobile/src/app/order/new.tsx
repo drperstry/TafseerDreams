@@ -25,6 +25,8 @@ export default function NewOrder() {
   const [busy, setBusy] = useState(false);
   const [discount, setDiscount] = useState(0);
   const [method, setMethod] = useState<"wallet" | "card" | "bank_transfer" | null>(null);
+  const [credits, setCredits] = useState(0);
+  const [useCredit, setUseCredit] = useState(true);
 
   useEffect(() => {
     supabase.from("services").select("*, profiles!services_mofaser_id_fkey(display_name)").eq("id", serviceId).single()
@@ -32,6 +34,10 @@ export default function NewOrder() {
     if (offerId) supabase.from("offers").select("discount_percent").eq("id", offerId).single()
       .then(({ data }) => setDiscount(data?.discount_percent ?? 0));
     pay.isSupported().then(setPayReady);
+    // Prepaid bundle credits for this service (RLS: own rows only). One read when the screen opens.
+    supabase.from("bundle_credits").select("remaining").eq("service_id", serviceId).eq("revoked", false)
+      .gt("remaining", 0).gt("expires_at", new Date().toISOString())
+      .then(({ data }) => setCredits((data ?? []).reduce((n, r: { remaining: number }) => n + r.remaining, 0)));
   }, [serviceId, offerId, pay.isSupported]);
 
   const methods = [
@@ -39,6 +45,7 @@ export default function NewOrder() {
     ...(pay.cardSupported ? [{ key: "card" as const, label: `💳 ${t("payCard")}` }] : []),
     ...(features.bank_transfer ? [{ key: "bank_transfer" as const, label: `🏦 ${t("payBank")}` }] : []),
   ];
+  const withCredit = features.bundles && credits > 0 && useCredit;
   const chosen = methods.find((m) => m.key === method) ? method : methods[0]?.key ?? null;
 
   async function submit() {
@@ -47,6 +54,7 @@ export default function NewOrder() {
     try {
       const res = await callFn<{ order_id: string; client_secret?: string; amount_cents?: number; currency?: string; free: boolean; bank?: Record<string, string | null> }>("payments", {
         action: "create_order",
+        use_credit: withCredit || undefined,
         method: chosen === "wallet" ? (Platform.OS === "ios" ? "apple_pay" : "google_pay") : chosen ?? "card",
         service_id: serviceId,
         offer_id: offerId || null,
@@ -71,7 +79,8 @@ export default function NewOrder() {
       Alert.alert(t("paymentDone"));
       router.replace("/orders");
     } catch (e: any) {
-      Alert.alert(t("error"), e.message === "free_quota_reached" ? t("freeQuotaReached") : e.message);
+      Alert.alert(t("error"), e.message === "free_quota_reached" ? t("freeQuotaReached")
+        : e.message === "no_bundle_credit" ? t("noBundleCredit") : e.message);
     } finally {
       setBusy(false);
     }
@@ -86,6 +95,9 @@ export default function NewOrder() {
       <Card>
         <Txt bold>{service.title}</Txt>
         <Txt muted size={13}>{service.profiles.display_name} · {serviceKindLabel(service.kind)} · {t("withinHours", { h: service.sla_hours })}</Txt>
+        {service.bundle_size > 1 && !withCredit ? (
+          <Txt muted size={13}>{t("bundleOf", { n: service.bundle_size })} — {t("bundleHint", { n: service.bundle_size - 1 })}</Txt>
+        ) : null}
       </Card>
       <Input label={t("writeDream")} placeholder={t("dreamHint")} value={dream} onChangeText={setDream} multiline maxLength={6000} />
       <Txt muted size={13}>{t("dreamerGender")}</Txt>
@@ -99,13 +111,21 @@ export default function NewOrder() {
         <Switch value={anonymous} onValueChange={setAnonymous} />
       </Row>
       <Txt muted size={12}>{t("disclaimer")}</Txt>
+      {features.bundles && credits > 0 ? (
+        <Row style={{ justifyContent: "space-between" }}>
+          <Txt style={{ flex: 1 }}>{t("useBundleCredit", { n: credits })}</Txt>
+          <Switch value={useCredit} onValueChange={setUseCredit} accessibilityLabel={t("useBundleCredit", { n: credits })} />
+        </Row>
+      ) : null}
       <View style={{ gap: space(2), marginTop: space(2) }}>
         <Row style={{ justifyContent: "space-between" }}>
           <Txt bold>{t("total")}</Txt>
-          <Txt bold size={18}>{free ? "0" : money(total)}{discount ? ` 🎁 -${discount}%` : ""}</Txt>
+          <Txt bold size={18}>{free || withCredit ? "0" : money(total)}{discount && !withCredit ? ` 🎁 -${discount}%` : ""}</Txt>
         </Row>
         {!features.new_orders ? (
           <Txt muted>{t("newOrdersPaused")}</Txt>
+        ) : withCredit ? (
+          <Button title={t("submitWithCredit")} onPress={submit} loading={busy} />
         ) : free ? (
           <Button title={t("submitFree")} onPress={submit} loading={busy} />
         ) : methods.length === 0 ? (

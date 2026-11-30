@@ -17,8 +17,11 @@ serve(async (req, body) => {
   switch (body.action) {
     case "create_order": {
       const { service_id, dream_text, dreamer_context, offer_id, is_anonymous } = body;
+      // use_credit: pay with a prepaid bundle credit (SQL trigger orders_bundle_redeem takes one or rejects).
+      const useCredit = body.use_credit === true;
       const method: string = ["apple_pay", "google_pay", "card", "bank_transfer"].includes(body.method) ? body.method : "apple_pay";
-      if (method === "bank_transfer") await requireFeature(db, "bank_transfer");
+      if (useCredit) await requireFeature(db, "bundles");
+      else if (method === "bank_transfer") await requireFeature(db, "bank_transfer");
       if (typeof dream_text !== "string" || dream_text.trim().length < 10) throw new HttpError(400, "dream_text too short");
       const context = cleanContext(dreamer_context);
 
@@ -36,7 +39,7 @@ serve(async (req, body) => {
       const { data: settings } = await db.from("app_settings").select("*").eq("id", 1).single();
 
       let discount: number | null = null;
-      if (offer_id) {
+      if (offer_id && !useCredit) {
         const { data: offer } = await db.from("offers").select("*").eq("id", offer_id).eq("mofaser_id", mofaser.id).single();
         if (offer && (!offer.expires_at || new Date(offer.expires_at) > new Date()) &&
             (!offer.service_id || offer.service_id === service.id)) discount = offer.discount_percent;
@@ -48,7 +51,7 @@ serve(async (req, body) => {
         overridePercent: mofaser.commission_override == null ? null : Number(mofaser.commission_override),
         discountPercent: discount,
       });
-      const free = !isChargeable(c.priceCents, settings.currency);
+      const free = useCredit || !isChargeable(c.priceCents, settings.currency);
 
       const { data: order, error } = await db.from("orders").insert({
         user_id: caller.user.id,
@@ -64,8 +67,9 @@ serve(async (req, body) => {
         commission_cents: free ? 0 : c.commissionCents,
         mofaser_earnings_cents: free ? 0 : c.mofaserEarningsCents,
         call_minutes: service.call_minutes,
-        payment_method: free ? "free" : method,
+        payment_method: useCredit ? "credit" : free ? "free" : method,
       }).select("id").single();
+      if (error?.message?.includes("no_bundle_credit")) throw new HttpError(409, "no_bundle_credit");
       // SQL trigger orders_free_quota caps free requests per interpreter per Makkah day.
       if (error?.message?.includes("free_quota_reached")) throw new HttpError(409, "free_quota_reached");
       if (error) throw error;
