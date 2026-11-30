@@ -20,8 +20,9 @@ jobs:
         with: { node-version: 22, cache: npm, cache-dependency-path: "**/package-lock.json" }
       - uses: denoland/setup-deno@v2
         with: { deno-version: v2.x }
-      - run: npm ci && npm test
+      # Mobile deps first: root unit tests import mobile/src, whose tsconfig extends expo/tsconfig.base.
       - run: cd mobile && npm ci --legacy-peer-deps && npx tsc --noEmit
+      - run: npm ci && npm test
       - run: cd mobile && npm run build:web
       - run: cd supabase/functions && deno check */index.ts
       - run: supabase/tests/run.sh
