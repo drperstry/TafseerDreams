@@ -20,7 +20,7 @@ The scheduled improvement routine (every 3 hours) picks the **top unchecked item
 
 ## 🔜 Next (top = highest priority)
 - [x] CI: GitHub Action running unit tests + typecheck + deno check + SQL tests
-- [ ] Avatar upload (profile photo) with client-side resize to 256px
+- [x] Avatar upload (profile photo) with client-side resize to 256px
 - [ ] Mofaser reply to reviews UI
 - [ ] Unread badge on Chats tab + notifications bell count
 - [ ] Follow-up limit per order (`services.max_followups`) enforced in SQL
@@ -40,3 +40,4 @@ The scheduled improvement routine (every 3 hours) picks the **top unchecked item
 ## Changelog
 - 2026-11-30 — v0.1 initial platform.
 - 2026-11-30 — Complete Arabic support: Arabic font, RTL on first launch, saved language, all strings translated in both languages, i18n completeness tests.
+- 2026-11-30 — Avatar upload: pick a square photo on the Profile tab, resized on-device to 256px JPEG, stored in the `avatars` bucket under the user's folder.
