@@ -478,6 +478,33 @@ do $$ begin
   if not exists (select 1 from notifications where user_id = auth.uid() and title = 'تم حجز موعد مكالمة') then raise exception 'FAIL no booking notification'; end if;
   raise notice 'ok 18: call slots';
 end $$;
+-- 19. security hardening: membership can't be moved, follows can't be re-pointed,
+--     applications can't self-approve, cron jobs aren't callable through the API
+reset role;
+insert into conversations (id, kind) values ('00000000-0000-0000-0000-0000000000c9', 'support');
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+set role authenticated;
+do $$ begin
+  begin
+    update conversation_members set conversation_id = '00000000-0000-0000-0000-0000000000c9'
+     where user_id = auth.uid() and conversation_id = '00000000-0000-0000-0000-0000000000c1';
+    raise exception 'FAIL moved membership into another conversation';
+  exception when others then if sqlerrm like 'FAIL%' then raise; end if; end;
+  update conversation_members set muted = true where user_id = auth.uid() and conversation_id = '00000000-0000-0000-0000-0000000000c1';
+  begin
+    update follows set mofaser_id = '00000000-0000-0000-0000-00000000000a' where follower_id = auth.uid();
+    if found then raise exception 'FAIL re-pointed a follow'; end if;
+  exception when others then if sqlerrm like 'FAIL%' then raise; end if; end;
+  insert into mofaser_applications (user_id, bio, status) values (auth.uid(), 'x', 'approved');
+  if exists (select 1 from mofaser_applications where user_id = auth.uid() and status <> 'pending') then
+    raise exception 'FAIL self-approved application';
+  end if;
+  if has_function_privilege('authenticated', 'public.housekeeping()', 'execute')
+     or has_function_privilege('anon', 'public.housekeeping()', 'execute') then
+    raise exception 'FAIL housekeeping callable by clients';
+  end if;
+  raise notice 'ok 19: security hardening';
+end $$;
 reset role;
 select housekeeping();
 \echo ALL FLOW TESTS PASSED

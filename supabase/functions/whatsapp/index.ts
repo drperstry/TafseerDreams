@@ -43,8 +43,9 @@ Deno.serve(async (req) => {
   const url = new URL(req.url);
 
   if (req.method === "GET") {
-    if (url.searchParams.get("hub.mode") === "subscribe" &&
-        url.searchParams.get("hub.verify_token") === Deno.env.get("WHATSAPP_VERIFY_TOKEN")) {
+    const verifyToken = Deno.env.get("WHATSAPP_VERIFY_TOKEN");
+    if (verifyToken && url.searchParams.get("hub.mode") === "subscribe" &&
+        url.searchParams.get("hub.verify_token") === verifyToken) {
       return new Response(url.searchParams.get("hub.challenge") ?? "", { status: 200 });
     }
     return new Response("forbidden", { status: 403 });

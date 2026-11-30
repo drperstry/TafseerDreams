@@ -20,6 +20,7 @@ serve(async (req, body) => {
       const method: string = ["apple_pay", "google_pay", "card", "bank_transfer"].includes(body.method) ? body.method : "apple_pay";
       if (method === "bank_transfer") await requireFeature(db, "bank_transfer");
       if (typeof dream_text !== "string" || dream_text.trim().length < 10) throw new HttpError(400, "dream_text too short");
+      const context = cleanContext(dreamer_context);
 
       const { data: service } = await db.from("services")
         .select("*, profiles!services_mofaser_id_fkey(id, role, is_suspended, is_available, commission_override, stripe_account_id)")
@@ -55,8 +56,8 @@ serve(async (req, body) => {
         service_id: service.id,
         service_kind: service.kind,
         dream_text: dream_text.trim().slice(0, 6000),
-        dreamer_context: dreamer_context ?? {},
-        is_anonymous: is_anonymous ?? true,
+        dreamer_context: context,
+        is_anonymous: is_anonymous !== false,
         price_cents: free ? 0 : c.priceCents,
         currency: settings.currency,
         commission_percent: c.commissionPercent,
@@ -169,3 +170,16 @@ serve(async (req, body) => {
       throw new HttpError(400, "unknown action");
   }
 });
+
+/** Optional dreamer details: a small flat object of short strings (shown to the interpreter). */
+function cleanContext(input: unknown): Record<string, string> {
+  if (!input || typeof input !== "object" || Array.isArray(input)) return {};
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(input).slice(0, 12)) {
+    if (typeof v === "string" || typeof v === "number" || typeof v === "boolean") {
+      const value = String(v).trim().slice(0, 200);
+      if (value) out[String(k).slice(0, 40)] = value;
+    }
+  }
+  return out;
+}

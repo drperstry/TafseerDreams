@@ -28,6 +28,16 @@ serve(async (req, body) => {
     await requireFeature(db, "offers");
     const { title, message, service_id, discount_percent, expires_at } = body;
     if (!title || !message) throw new HttpError(400, "title and message required");
+    const offerTitle = String(title).slice(0, 80);
+    const offerBody = String(message).slice(0, 300);
+    const discount = discount_percent == null || discount_percent === "" ? null : Number(discount_percent);
+    if (discount !== null && (!Number.isInteger(discount) || discount < 1 || discount > 90)) {
+      throw new HttpError(400, "discount must be 1-90");
+    }
+    if (service_id) {
+      const { data: own } = await db.from("services").select("id").eq("id", service_id).eq("mofaser_id", caller.user.id).maybeSingle();
+      if (!own) throw new HttpError(400, "unknown service");
+    }
 
     const { data: settings } = await db.from("app_settings").select("max_offers_per_day").eq("id", 1).single();
     const since = new Date(Date.now() - 86_400_000).toISOString();
@@ -37,10 +47,10 @@ serve(async (req, body) => {
 
     const { data: offer, error } = await db.from("offers").insert({
       mofaser_id: caller.user.id,
-      title: String(title).slice(0, 80),
-      body: String(message).slice(0, 300),
+      title: offerTitle,
+      body: offerBody,
       service_id: service_id ?? null,
-      discount_percent: discount_percent ?? null,
+      discount_percent: discount,
       expires_at: expires_at ?? null,
     }).select("id").single();
     if (error) throw new HttpError(400, error.message);
@@ -55,13 +65,13 @@ serve(async (req, body) => {
     // In-app inbox rows are written silently (push is sent in bulk below — 1 call per 100 devices).
     for (let i = 0; i < followerIds.length; i += 1000) {
       await db.from("notifications").insert(followerIds.slice(i, i + 1000).map((uid) => ({
-        user_id: uid, title: `${caller.profile.display_name}: ${title}`, body: message,
+        user_id: uid, title: `${caller.profile.display_name}: ${offerTitle}`, body: offerBody,
         data: { type: "offer", offer_id: offer.id, mofaser_id: caller.user.id, silent: "true" },
       })));
     }
     const sent = await pushToUsers(db, followerIds, {
-      title: `${caller.profile.display_name}: ${title}`,
-      body: message,
+      title: `${caller.profile.display_name}: ${offerTitle}`,
+      body: offerBody,
       data: { type: "offer", offer_id: offer.id, mofaser_id: caller.user.id },
     });
     await db.from("offers").update({ recipients: followerIds.length }).eq("id", offer.id);
