@@ -505,6 +505,37 @@ do $$ begin
   end if;
   raise notice 'ok 19: security hardening';
 end $$;
+-- 20. complaint SLA: unanswered 24h -> escalated once, admin reply clears it; stats admin-only
+reset role;
+do $$ declare cid uuid; n int; begin
+  insert into complaints (user_id, category, subject) values ('00000000-0000-0000-0000-00000000000c', 'other', 'sla test') returning id into cid;
+  insert into complaint_messages (complaint_id, sender, author_id, body, created_at)
+  values (cid, 'user', '00000000-0000-0000-0000-00000000000c', 'no reply yet', now() - interval '25 hours');
+  perform set_config('test.sla', cid::text, false);
+  n := escalate_stale_complaints();
+  if (select escalated_at from complaints where id = cid) is null then raise exception 'FAIL not escalated'; end if;
+  if escalate_stale_complaints() <> 0 then raise exception 'FAIL escalated twice'; end if;
+  if not exists (select 1 from notifications where user_id = '00000000-0000-0000-0000-00000000000a' and data->>'escalated' = 'true') then
+    raise exception 'FAIL admin not notified of escalation';
+  end if;
+end $$;
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+do $$ begin
+  begin perform complaint_stats(); raise exception 'FAIL user read complaint stats';
+  exception when others then if sqlerrm like 'FAIL%' then raise; end if; end;
+  begin perform escalate_stale_complaints(); raise exception 'FAIL user ran escalation';
+  exception when others then if sqlerrm like 'FAIL%' then raise; end if; end;
+end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+do $$ declare s jsonb; begin
+  s := complaint_stats();
+  if (s->>'escalated')::int < 1 then raise exception 'FAIL stats escalated %', s; end if;
+  perform add_complaint_message(current_setting('test.sla')::uuid, 'we are on it');
+  if (select escalated_at from complaints where id = current_setting('test.sla')::uuid) is not null then raise exception 'FAIL reply kept escalation'; end if;
+  if (complaint_stats()->>'avg_first_reply_hours') is null then raise exception 'FAIL avg first reply'; end if;
+  raise notice 'ok 20: complaint SLA + stats';
+end $$;
 reset role;
 select housekeeping();
 \echo ALL FLOW TESTS PASSED

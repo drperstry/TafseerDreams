@@ -39,7 +39,7 @@ The scheduled improvement routine (every 3 hours) picks the **top unchecked item
 - [ ] Question bundles / subscriptions (prepaid N interpretations)
 - [ ] Optional AI pre-summary of the dream for the interpreter (cheap model, opt-in)
 - [ ] Mada / Moyasar payment adapter for KSA
-- [ ] Complaint SLA: auto-escalate complaints with no admin reply in 24h; complaint stats in admin dashboard
+- [x] Complaint SLA: auto-escalate complaints with no admin reply in 24h; complaint stats in admin dashboard
 - [ ] Admin web dashboard (read-only analytics) if needed
 - [ ] Accessibility pass (labels, dynamic type)
 - [ ] Send server-side push/notification texts in the user's language (`profiles.locale`; currently Arabic only)
@@ -70,3 +70,4 @@ The scheduled improvement routine (every 3 hours) picks the **top unchecked item
 - 2026-11-30 — Response time: nightly `refresh_response_times()` pg_cron job (pure SQL) stores each interpreter's 90-day average first reply in `profiles.avg_response_minutes`; field now server-only; «يرد خلال» badge on interpreter profiles; SQL flow test 17.
 - 2026-11-30 — Call booking: `call_slots` table (interpreters publish open times in Manage → Call times; booked slots private), `book_call_slot()` SQL RPC for paid voice_call orders (reschedule frees the old slot, notifies the interpreter); chat shows the call time + book/change button; SQL flow test 18.
 - 2026-11-30 — Security hardening before the first main release: chat members can no longer move their membership into other conversations, follows can't be re-pointed, applications can't self-approve, `housekeeping()` is cron-only; Edge Functions validate dreamer context, offer discounts/services and the WhatsApp verify token; indexes for chat order lookup and housekeeping; SQL flow test 19.
+- 2026-11-30 — Complaint SLA: hourly pg_cron `escalate_stale_complaints()` (pure SQL) flags complaints whose latest user message has no admin reply for 24h and notifies admins once; an admin reply clears it; admin complaints screen shows stats from one `complaint_stats()` RPC (open, overdue, new/closed in 30 days, avg first reply) and an "Overdue" badge; SQL flow test 20.
