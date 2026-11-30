@@ -138,6 +138,22 @@ do $$ begin
   raise notice 'ok 9: rating + completion';
 end $$;
 
+-- 9b. mofaser replies to review; cannot change the rating; user cannot reply
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+update reviews set mofaser_reply = '  شكرا لك  ' where order_id = '00000000-0000-0000-0000-0000000000f1';
+do $$ begin
+  if (select mofaser_reply from reviews where order_id = '00000000-0000-0000-0000-0000000000f1') <> 'شكرا لك' then raise exception 'FAIL reply'; end if;
+  if (select replied_at from reviews where order_id = '00000000-0000-0000-0000-0000000000f1') is null then raise exception 'FAIL replied_at'; end if;
+  begin update reviews set rating = 1 where order_id = '00000000-0000-0000-0000-0000000000f1'; raise exception 'FAIL mofaser changed rating';
+  exception when others then if sqlerrm like 'FAIL%' then raise; end if; end;
+  raise notice 'ok 9b: review reply';
+end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+update reviews set mofaser_reply = 'hack' where order_id = '00000000-0000-0000-0000-0000000000f1';
+do $$ begin
+  if (select mofaser_reply from reviews where order_id = '00000000-0000-0000-0000-0000000000f1') <> 'شكرا لك' then raise exception 'FAIL user edited reply'; end if;
+end $$;
+
 -- 10. support ticket + admin channel
 select open_support_ticket('مشكلة دفع', 'لم يصلني التفسير');
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
