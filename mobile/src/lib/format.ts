@@ -1,4 +1,4 @@
-import { getLocale } from "./i18n";
+import { getLocale, t } from "./i18n";
 
 export function money(cents: number, currency = "SAR"): string {
   try {
@@ -41,4 +41,9 @@ export function dateTime(iso: string): string {
 /** "١٢" / "۱۲" → "12" so number inputs accept Arabic-Indic digits. */
 export function toLatinDigits(s: string): string {
   return s.replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660)).replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0));
+}
+
+/** "12 min" / "3 h" label for an average response time. */
+export function responseLabel(minutes: number): string {
+  return minutes < 60 ? t("minutesShort", { n: Math.max(1, minutes) }) : t("hoursShort", { n: Math.round(minutes / 60) });
 }

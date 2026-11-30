@@ -4,7 +4,7 @@ import { Alert, View } from "react-native";
 import { Avatar, Badge, Button, Card, Empty, Row, Screen, Stars, Txt, Verified } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { useFeatures } from "@/lib/features";
-import { money, timeAgo } from "@/lib/format";
+import { money, responseLabel, timeAgo } from "@/lib/format";
 import { serviceKindLabel, t } from "@/lib/i18n";
 import { supabase } from "@/lib/supabase";
 import { space, useTheme } from "@/lib/theme";
@@ -75,6 +75,7 @@ export default function MofaserProfile() {
         <Stars value={Number(p.rating_avg)} count={p.rating_count} />
         <Row>
           <Badge text={p.is_available ? t("availableNow") : t("unavailable")} tone={p.is_available ? "success" : "muted"} />
+          {p.avg_response_minutes != null ? <Badge text={t("repliesWithin", { t: responseLabel(p.avg_response_minutes) })} tone="accent" /> : null}
           <Txt muted size={13}>{p.followers_count} {t("followers")} · {p.completed_orders} {t("completed")}</Txt>
         </Row>
         {!isSelf && me?.role === "user" && (features.follows || following) ? (

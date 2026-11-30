@@ -5,7 +5,7 @@ import { FlatList, Pressable, View } from "react-native";
 import { Avatar, Badge, Button, Card, Chip, Empty, Hero, Input, Row, Stars, Stat, Txt, Verified } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { useFeatures } from "@/lib/features";
-import { dateTime, money } from "@/lib/format";
+import { dateTime, money, responseLabel } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import { supabase } from "@/lib/supabase";
 import { space, useTheme } from "@/lib/theme";
@@ -13,10 +13,6 @@ import type { Profile, Service } from "@/lib/types";
 
 type MofaserRow = Profile & { services: Pick<Service, "price_cents" | "kind">[] };
 type Sort = "rating" | "price" | "orders";
-
-function responseLabel(minutes: number): string {
-  return minutes < 60 ? t("minutesShort", { n: Math.max(1, minutes) }) : t("hoursShort", { n: Math.round(minutes / 60) });
-}
 
 function Discover() {
   const c = useTheme();

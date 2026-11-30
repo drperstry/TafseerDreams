@@ -411,6 +411,21 @@ do $$ begin
   if exists (select 1 from suggest_mofasers(3)) then raise exception 'FAIL unavailable suggested'; end if;
   raise notice 'ok 16: interpreter matching';
 end $$;
+-- 17. nightly response time: computed by SQL, not editable by the interpreter
+reset role;
+select set_config('request.jwt.claim.sub', '', false), set_config('request.jwt.claim.role', '', false); -- like pg_cron: no JWT
+select refresh_response_times();
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+do $$ begin
+  if (select avg_response_minutes from profiles where id = auth.uid()) is null then raise exception 'FAIL response time not computed'; end if;
+  begin
+    update profiles set avg_response_minutes = 1 where id = auth.uid();
+    raise exception 'FAIL mofaser changed response time';
+  exception when others then
+    if sqlerrm like 'FAIL%' then raise; end if;
+  end;
+  raise notice 'ok 17: nightly response time';
+end $$;
 reset role;
 select housekeeping();
 \echo ALL FLOW TESTS PASSED
