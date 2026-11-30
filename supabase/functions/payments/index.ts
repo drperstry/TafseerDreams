@@ -66,6 +66,8 @@ serve(async (req, body) => {
         call_minutes: service.call_minutes,
         payment_method: free ? "free" : method,
       }).select("id").single();
+      // SQL trigger orders_free_quota caps free requests per interpreter per Makkah day.
+      if (error?.message?.includes("free_quota_reached")) throw new HttpError(409, "free_quota_reached");
       if (error) throw error;
 
       if (free) {

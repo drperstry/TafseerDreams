@@ -24,6 +24,7 @@ export default function MofaserProfile() {
   const [offer, setOffer] = useState<any>(null);
   const [following, setFollowing] = useState(false);
   const [stories, setStories] = useState<Story[]>([]);
+  const [freeLeft, setFreeLeft] = useState<number | null>(null);
   const { features } = useFeatures();
 
   const load = useCallback(async () => {
@@ -46,6 +47,12 @@ export default function MofaserProfile() {
     setOffer(o && o.discount_percent && (!o.expires_at || new Date(o.expires_at) > new Date()) ? o : null);
   }, [id, me, offerId]);
   useEffect(() => { load(); }, [load]);
+  // Only when the interpreter caps free requests and offers a free service: one RPC per visit.
+  const hasFree = p?.daily_free_quota != null && services.some((s) => s.price_cents === 0);
+  useEffect(() => {
+    if (!hasFree) return setFreeLeft(null);
+    supabase.rpc("free_quota_left", { mofaser: id }).then(({ data }) => setFreeLeft(typeof data === "number" ? data : null));
+  }, [hasFree, id]);
   // One cheap call per visit; SQL dedupes per viewer per day and ignores self-views.
   useEffect(() => { if (me && me.id !== id) supabase.rpc("record_profile_view", { mofaser: id }).then(() => {}); }, [id, me]);
 
@@ -135,13 +142,16 @@ export default function MofaserProfile() {
               {serviceKindLabel(s.kind)} · {t("withinHours", { h: s.sla_hours })}{s.kind === "voice_call" && s.call_minutes ? ` · ${t("minutes", { m: s.call_minutes })}` : ""}
             </Txt>
             {s.description ? <Txt size={14}>{s.description}</Txt> : null}
+            {s.price_cents === 0 && freeLeft != null ? (
+              <Badge text={freeLeft > 0 ? t("freeLeftToday", { n: freeLeft }) : t("freeQuotaFull")} tone={freeLeft > 0 ? "accent" : "muted"} />
+            ) : null}
             <Row style={{ justifyContent: "space-between" }}>
               <Row>
                 {discounted != null ? <Txt muted style={{ textDecorationLine: "line-through" }}>{money(s.price_cents)}</Txt> : null}
                 <Txt bold size={18}>{s.price_cents === 0 ? t("free") : money(discounted ?? s.price_cents)}</Txt>
               </Row>
               {!isSelf && me?.role === "user" ? (
-                <Button title={t("request")} disabled={!p.is_available || !features.new_orders}
+                <Button title={t("request")} disabled={!p.is_available || !features.new_orders || (s.price_cents === 0 && freeLeft === 0)}
                   onPress={() => router.push({ pathname: "/order/new", params: { serviceId: s.id, offerId: discounted != null ? offer.id : "" } })} />
               ) : null}
             </Row>

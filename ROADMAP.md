@@ -46,7 +46,7 @@ The scheduled improvement routine (every 3 hours) picks the **top unchecked item
 - [ ] Store assets: icon, splash, screenshots, privacy policy page
 - [ ] Web payments: Stripe Payment Element for paid requests on the web build (currently mobile-only)
 - [ ] Web push notifications (VAPID) for the web build
-- [ ] Daily free interpretation quota per interpreter (resets at midnight Makkah time), like "رؤياي"
+- [x] Daily free interpretation quota per interpreter (resets at midnight Makkah time), like "رؤياي"
 - [ ] Opt-in public feed of anonymized interpreted dreams (free browsing; drives discovery)
 - [ ] Speed tiers per service (6h / 24h / 48h) with the full price shown up front; auto-refund/reassign if unanswered
 - [ ] Dream-symbols dictionary (رموز الأحلام): searchable A–Z symbol glossary, admin-curated, free (common in Arabic tafsir apps; fits the «رموز الرؤى» brand)
@@ -73,3 +73,4 @@ The scheduled improvement routine (every 3 hours) picks the **top unchecked item
 - 2026-11-30 — Complaint SLA: hourly pg_cron `escalate_stale_complaints()` (pure SQL) flags complaints whose latest user message has no admin reply for 24h and notifies admins once; an admin reply clears it; admin complaints screen shows stats from one `complaint_stats()` RPC (open, overdue, new/closed in 30 days, avg first reply) and an "Overdue" badge; SQL flow test 20.
 - 2026-11-30 — Notifications in the user's language: `notifications_localize` BEFORE INSERT trigger translates all system notification texts (SQL + Edge Functions, incl. numbered complaint texts) for `profiles.locale = 'en'`; user-written text untouched; app syncs `profiles.locale` with the app language on sign-in; SQL flow test 21.
 - 2026-11-30 — Docs: `docs/TECHNICAL.md` (architecture, data model, flows, cron jobs, functions, deployment, testing, conventions) and `docs/KEYS_SETUP.md` (every key/secret with where to get and set it, checklist, rotation); README updated (no voice notes, links to docs). All branches merged into `main`.
+- 2026-11-30 — Daily free quota: interpreters set `profiles.daily_free_quota` in Profile; `orders_free_quota` SQL trigger (advisory lock, also binds the service role) blocks free orders past the cap until midnight Makkah time; `free_quota_left()` RPC shows "N free left today" on the interpreter page and disables the request button when full; SQL flow test 22.

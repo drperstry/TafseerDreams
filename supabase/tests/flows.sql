@@ -552,6 +552,48 @@ do $$ declare cid uuid; n record; begin
   delete from notifications where user_id = '00000000-0000-0000-0000-00000000000c' and data = '{}' and created_at > now() - interval '1 minute';
   raise notice 'ok 21: notification language';
 end $$;
+-- 22. daily free quota: cap enforced (also for service role), counts reset at Makkah midnight
+reset role;
+do $$ declare mid uuid; sid uuid; i int; begin
+  select mofaser_id, id into mid, sid from services where kind = 'text' limit 1;
+  update profiles set daily_free_quota = 2 where id = mid;
+  perform set_config('test.fq', mid::text, false);
+  delete from orders where mofaser_id = mid and payment_method = 'free' and created_at >= makkah_day_start();
+  if free_quota_left(mid) <> 2 then raise exception 'FAIL quota left start'; end if;
+  for i in 1..2 loop
+    insert into orders (user_id, mofaser_id, service_id, service_kind, dream_text, price_cents, currency, commission_percent, commission_cents, mofaser_earnings_cents, payment_method)
+    values ('00000000-0000-0000-0000-00000000000c', mid, sid, 'text', 'رأيت أني أطير فوق البحر', 0, 'SAR', 20, 0, 0, 'free');
+  end loop;
+  if free_quota_left(mid) <> 0 then raise exception 'FAIL quota left after 2'; end if;
+  begin
+    insert into orders (user_id, mofaser_id, service_id, service_kind, dream_text, price_cents, currency, commission_percent, commission_cents, mofaser_earnings_cents, payment_method)
+    values ('00000000-0000-0000-0000-00000000000c', mid, sid, 'text', 'رأيت أني أطير فوق البحر', 0, 'SAR', 20, 0, 0, 'free');
+    raise exception 'FAIL free order over quota';
+  exception when others then if sqlerrm like 'FAIL%' then raise; end if;
+    if sqlerrm <> 'free_quota_reached' then raise exception 'FAIL wrong quota error %', sqlerrm; end if;
+  end;
+  -- yesterday's free orders do not count
+  update orders set created_at = makkah_day_start() - interval '1 minute' where mofaser_id = mid and payment_method = 'free' and created_at >= makkah_day_start();
+  if free_quota_left(mid) <> 2 then raise exception 'FAIL quota did not reset'; end if;
+  if makkah_day_start() > now() or makkah_day_start() <= now() - interval '1 day' then raise exception 'FAIL makkah day start'; end if;
+  update profiles set daily_free_quota = null where id = mid;
+  if free_quota_left(mid) is not null then raise exception 'FAIL unlimited quota'; end if;
+  if has_function_privilege('anon', 'public.free_quota_left(uuid)', 'execute')
+     or has_function_privilege('authenticated', 'public.free_orders_today(uuid)', 'execute') then
+    raise exception 'FAIL quota functions exposed';
+  end if;
+end $$;
+set role authenticated;
+select pg_temp.as_user(current_setting('test.fq'));
+do $$ begin
+  update profiles set daily_free_quota = 5 where id = auth.uid();
+  if (select daily_free_quota from profiles where id = auth.uid()) <> 5 then raise exception 'FAIL interpreter set quota'; end if;
+  begin update profiles set daily_free_quota = 0 where id = auth.uid(); raise exception 'FAIL quota 0 allowed';
+  exception when others then if sqlerrm like 'FAIL%' then raise; end if; end;
+  if free_quota_left(auth.uid()) <> 5 then raise exception 'FAIL rpc as user'; end if;
+  update profiles set daily_free_quota = null where id = auth.uid();
+  raise notice 'ok 22: daily free quota';
+end $$;
 reset role;
 select housekeeping();
 \echo ALL FLOW TESTS PASSED

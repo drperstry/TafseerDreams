@@ -25,6 +25,7 @@ export interface Profile {
   locale: string;
   years_experience: number | null;
   contact_hours: string | null;
+  daily_free_quota: number | null;
   fulfilled_count: number;
   profile_views: number;
 }

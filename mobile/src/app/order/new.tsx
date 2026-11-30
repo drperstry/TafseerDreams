@@ -71,7 +71,7 @@ export default function NewOrder() {
       Alert.alert(t("paymentDone"));
       router.replace("/orders");
     } catch (e: any) {
-      Alert.alert(t("error"), e.message);
+      Alert.alert(t("error"), e.message === "free_quota_reached" ? t("freeQuotaReached") : e.message);
     } finally {
       setBusy(false);
     }

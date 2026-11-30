@@ -17,12 +17,14 @@ export default function ProfileTab() {
   const [bio, setBio] = useState(profile?.bio ?? "");
   const [years, setYears] = useState(profile?.years_experience?.toString() ?? "");
   const [hours, setHours] = useState(profile?.contact_hours ?? "");
+  const [freeQuota, setFreeQuota] = useState(profile?.daily_free_quota?.toString() ?? "");
   const [application, setApplication] = useState<{ status: string } | null>(null);
   const fontScale = useFontScaleKey();
 
   useEffect(() => {
     setName(profile?.display_name ?? ""); setBio(profile?.bio ?? "");
     setYears(profile?.years_experience?.toString() ?? ""); setHours(profile?.contact_hours ?? "");
+    setFreeQuota(profile?.daily_free_quota?.toString() ?? "");
     if (profile?.role === "user") {
       supabase.from("mofaser_applications").select("status").eq("user_id", profile.id).order("created_at", { ascending: false }).limit(1)
         .then(({ data }) => setApplication(data?.[0] ?? null));
@@ -33,6 +35,8 @@ export default function ProfileTab() {
     const extra = profile?.role === "user" ? {} : {
       years_experience: years.trim() ? Math.min(80, Math.max(0, parseInt(toLatinDigits(years), 10) || 0)) : null,
       contact_hours: hours.trim() || null,
+      // empty or 0 = no daily cap on free requests
+      daily_free_quota: Math.min(500, parseInt(toLatinDigits(freeQuota), 10) || 0) || null,
     };
     const { error } = await supabase.from("profiles").update({ display_name: name.trim(), bio: bio.trim() || null, ...extra }).eq("id", profile!.id);
     if (error) return Alert.alert(t("error"), error.message);
@@ -82,6 +86,7 @@ export default function ProfileTab() {
           <Input label={t("aboutMofaser")} value={bio} onChangeText={setBio} multiline placeholder={t("bioPlaceholder")} />
           <Input label={t("yearsExperience")} value={years} onChangeText={setYears} keyboardType="number-pad" maxLength={2} />
           <Input label={t("contactHours")} value={hours} onChangeText={setHours} placeholder={t("contactHoursExample")} maxLength={200} />
+          <Input label={t("dailyFreeQuota")} value={freeQuota} onChangeText={setFreeQuota} keyboardType="number-pad" maxLength={3} placeholder={t("dailyFreeQuotaHint")} />
         </>
       ) : null}
       <Button title={t("save")} onPress={save} />
