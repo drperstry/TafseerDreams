@@ -232,6 +232,35 @@ do $$ begin
   if not feature_enabled('follows') then raise exception 'FAIL re-enable'; end if;
   raise notice 'ok 11: feature switches';
 end $$;
+
+-- 12. interpreter profile details: own fields editable, counters server-only,
+--     dream fulfilled once per order, profile views once per viewer per day
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+update profiles set years_experience = 12, contact_hours = 'يوميًا ٨م–١٢ص' where id = auth.uid();
+do $$ begin
+  begin update profiles set fulfilled_count = 99 where id = auth.uid(); raise exception 'FAIL mofaser set fulfilled_count';
+  exception when others then if sqlerrm like 'FAIL%' then raise; end if; end;
+  begin update profiles set profile_views = 99 where id = auth.uid(); raise exception 'FAIL mofaser set profile_views';
+  exception when others then if sqlerrm like 'FAIL%' then raise; end if; end;
+  perform record_profile_view(auth.uid()); -- own views don't count
+end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+select record_profile_view('00000000-0000-0000-0000-00000000000b');
+select record_profile_view('00000000-0000-0000-0000-00000000000b');
+select mark_dream_fulfilled('00000000-0000-0000-0000-0000000000f1');
+do $$ begin
+  begin perform mark_dream_fulfilled('00000000-0000-0000-0000-0000000000f1'); raise exception 'FAIL fulfilled twice';
+  exception when others then if sqlerrm like 'FAIL%' then raise; end if; end;
+  if (select fulfilled_count from profiles where id = '00000000-0000-0000-0000-00000000000b') <> 1 then raise exception 'FAIL fulfilled_count'; end if;
+  if (select profile_views from profiles where id = '00000000-0000-0000-0000-00000000000b') <> 1 then raise exception 'FAIL profile_views %', (select profile_views from profiles where id = '00000000-0000-0000-0000-00000000000b'); end if;
+  if (select years_experience from profiles where id = '00000000-0000-0000-0000-00000000000b') <> 12 then raise exception 'FAIL years_experience'; end if;
+  raise notice 'ok 12: profile details + achievements';
+end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000d');
+do $$ begin
+  begin perform mark_dream_fulfilled('00000000-0000-0000-0000-0000000000f1'); raise exception 'FAIL outsider marked fulfilled';
+  exception when others then if sqlerrm like 'FAIL%' then raise; end if; end;
+end $$;
 reset role;
 select housekeeping();
 \echo ALL FLOW TESTS PASSED

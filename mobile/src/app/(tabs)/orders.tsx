@@ -73,6 +73,9 @@ export default function Orders() {
             {!isMofaser && o.status === "answered" && !o.reviews && features.reviews ? <Button title={t("rate")} onPress={() => setReviewing(o.id)} /> : null}
             {!isMofaser && o.status === "answered" && !o.reviews && !features.reviews ? <Button title={t("confirmComplete")} onPress={() => rpc("complete_order", o.id)} /> : null}
             {!isMofaser && o.status === "answered" && o.reviews ? <Button title={t("confirmComplete")} onPress={() => rpc("complete_order", o.id)} /> : null}
+            {!isMofaser && ["answered", "completed"].includes(o.status) ? (o.dream_fulfilled_at
+              ? <Badge text={`🌟 ${t("dreamFulfilled")}`} tone="success" />
+              : <Button title={`🌟 ${t("markDreamFulfilled")}`} variant="secondary" onPress={() => rpc("mark_dream_fulfilled", o.id)} />) : null}
           </Row>
           {reviewing === o.id ? (
             <View style={{ gap: space(2) }}>

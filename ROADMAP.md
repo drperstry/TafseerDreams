@@ -19,6 +19,8 @@ The scheduled improvement routine (every 3 hours) picks the **top unchecked item
 - [x] Unit tests, SQL flow tests, Deno type-check
 
 ## 🔜 Next (top = highest priority)
+- [x] Interpreter profile: about, years of experience, contact hours, achievements (dreams came true, views, favorites); specialties removed
+- [x] Google sign-in (Supabase OAuth, admin switch `feature_google_signin`)
 - [x] CI: GitHub Action running unit tests + typecheck + deno check + SQL tests
 - [x] Mofaser reply to reviews UI
 - [x] Unread badge on Chats tab + notifications bell count
@@ -39,6 +41,9 @@ The scheduled improvement routine (every 3 hours) picks the **top unchecked item
 - [ ] Store assets: icon, splash, screenshots, privacy policy page
 - [ ] Web payments: Stripe Payment Element for paid requests on the web build (currently mobile-only)
 - [ ] Web push notifications (VAPID) for the web build
+- [ ] Daily free interpretation quota per interpreter (resets at midnight Makkah time), like "رؤياي"
+- [ ] Opt-in public feed of anonymized interpreted dreams (free browsing; drives discovery)
+- [ ] Speed tiers per service (6h / 24h / 48h) with the full price shown up front; auto-refund/reassign if unanswered
 
 ## Changelog
 - 2026-11-30 — v0.1 initial platform.
@@ -50,3 +55,4 @@ The scheduled improvement routine (every 3 hours) picks the **top unchecked item
 - 2026-11-30 — Admin feature switches: 10 `feature_*` columns on `app_settings`, toggled in Admin → Settings, enforced by SQL triggers (also for Edge Functions) and hidden in the app; SQL flow test 11.
 - 2026-11-30 — Web + Vercel: `vercel.json`, `npm run build:web`, web versions of payments (mobile-only notice), calls (livekit-client), passkeys (WebAuthn), push (no-op), Alert, and RTL; CI builds the web export.
 - 2026-11-30 — Follow-up limit: `orders.followups_used` + SQL trigger caps dreamer messages after "answered" at `services.max_followups`; chat shows follow-ups left; SQL flow test 9a.
+- 2026-11-30 — Interpreter profile details: years of experience, contact hours, achievements card (dreams came true via "تحققت رؤياي", profile views deduped per viewer/day, favorites, interpretations); specialties removed from the UI; Google sign-in with an admin switch; SQL flow test 12.

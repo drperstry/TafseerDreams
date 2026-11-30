@@ -5,7 +5,7 @@ import { supabase } from "./supabase";
 /** Admin feature switches (app_settings.feature_*). SQL enforces them; the app only hides what is off. */
 export const FEATURE_KEYS = [
   "new_orders", "text_orders", "voice_calls", "express", "offers",
-  "follows", "reviews", "mofaser_applications", "support_tickets", "passkeys",
+  "follows", "reviews", "mofaser_applications", "support_tickets", "passkeys", "google_signin",
 ] as const;
 export type FeatureKey = (typeof FEATURE_KEYS)[number];
 export type Features = Record<FeatureKey, boolean>;

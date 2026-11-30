@@ -37,3 +37,8 @@ export function dateTime(iso: string): string {
     weekday: "short", hour: "2-digit", minute: "2-digit", day: "numeric", month: "short",
   });
 }
+
+/** "١٢" / "۱۲" → "12" so number inputs accept Arabic-Indic digits. */
+export function toLatinDigits(s: string): string {
+  return s.replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660)).replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0));
+}

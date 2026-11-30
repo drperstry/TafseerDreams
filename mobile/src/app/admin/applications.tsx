@@ -29,7 +29,6 @@ export default function Applications() {
           <Txt muted size={12}>{timeAgo(a.created_at)}</Txt>
           <Txt>{a.bio}</Txt>
           {a.experience ? <Txt muted>{a.experience}</Txt> : null}
-          <Txt muted size={13}>{(a.specialties ?? []).join(" · ")}</Txt>
           <Row>
             <Button title={t("approve")} onPress={() => review(a.id, true)} style={{ flex: 1 }} />
             <Button title={t("reject")} variant="danger" onPress={() => review(a.id, false)} style={{ flex: 1 }} />

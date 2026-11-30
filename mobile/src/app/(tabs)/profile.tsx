@@ -5,6 +5,7 @@ import { Avatar, Badge, Button, Card, Input, Row, Screen, Txt } from "@/componen
 import { useAuth } from "@/lib/auth";
 import { useFeatures } from "@/lib/features";
 import { getLocale, setLocale, t } from "@/lib/i18n";
+import { toLatinDigits } from "@/lib/format";
 import { registerPasskey } from "@/lib/passkey";
 import { callFn, supabase } from "@/lib/supabase";
 
@@ -13,10 +14,13 @@ export default function ProfileTab() {
   const { features } = useFeatures();
   const [name, setName] = useState(profile?.display_name ?? "");
   const [bio, setBio] = useState(profile?.bio ?? "");
+  const [years, setYears] = useState(profile?.years_experience?.toString() ?? "");
+  const [hours, setHours] = useState(profile?.contact_hours ?? "");
   const [application, setApplication] = useState<{ status: string } | null>(null);
 
   useEffect(() => {
     setName(profile?.display_name ?? ""); setBio(profile?.bio ?? "");
+    setYears(profile?.years_experience?.toString() ?? ""); setHours(profile?.contact_hours ?? "");
     if (profile?.role === "user") {
       supabase.from("mofaser_applications").select("status").eq("user_id", profile.id).order("created_at", { ascending: false }).limit(1)
         .then(({ data }) => setApplication(data?.[0] ?? null));
@@ -24,7 +28,11 @@ export default function ProfileTab() {
   }, [profile]);
 
   async function save() {
-    const { error } = await supabase.from("profiles").update({ display_name: name.trim(), bio: bio.trim() || null }).eq("id", profile!.id);
+    const extra = profile?.role === "user" ? {} : {
+      years_experience: years.trim() ? Math.min(80, Math.max(0, parseInt(toLatinDigits(years), 10) || 0)) : null,
+      contact_hours: hours.trim() || null,
+    };
+    const { error } = await supabase.from("profiles").update({ display_name: name.trim(), bio: bio.trim() || null, ...extra }).eq("id", profile!.id);
     if (error) return Alert.alert(t("error"), error.message);
     await refreshProfile();
     Alert.alert(t("saved"));
@@ -67,7 +75,13 @@ export default function ProfileTab() {
         </Row>
       </Card>
       <Input label={t("displayName")} value={name} onChangeText={setName} />
-      {profile?.role !== "user" ? <Input label={t("bio")} value={bio} onChangeText={setBio} multiline /> : null}
+      {profile?.role !== "user" ? (
+        <>
+          <Input label={t("aboutMofaser")} value={bio} onChangeText={setBio} multiline placeholder={t("bioPlaceholder")} />
+          <Input label={t("yearsExperience")} value={years} onChangeText={setYears} keyboardType="number-pad" maxLength={2} />
+          <Input label={t("contactHours")} value={hours} onChangeText={setHours} placeholder={t("contactHoursExample")} maxLength={200} />
+        </>
+      ) : null}
       <Button title={t("save")} onPress={save} />
 
       {profile?.role === "user" && (features.mofaser_applications || application?.status === "pending") ? (

@@ -23,7 +23,7 @@ function Discover() {
   const load = useCallback(async () => {
     setRefreshing(true);
     const { data } = await supabase.from("profiles")
-      .select("id, display_name, avatar_url, bio, specialties, is_available, is_verified, rating_avg, rating_count, followers_count, completed_orders, services(price_cents, kind)")
+      .select("id, display_name, avatar_url, bio, years_experience, fulfilled_count, is_available, is_verified, rating_avg, rating_count, followers_count, completed_orders, services(price_cents, kind)")
       .eq("role", "mofaser").eq("is_suspended", false).eq("services.active", true)
       .order("rating_avg", { ascending: false }).limit(100);
     setRows((data as any) ?? []);
@@ -36,7 +36,7 @@ function Discover() {
     const minPrice = (r: MofaserRow) => Math.min(...(r.services.length ? r.services.map((s) => s.price_cents) : [Infinity]));
     return rows
       .filter((r) => !onlyAvailable || r.is_available)
-      .filter((r) => !needle || r.display_name.toLowerCase().includes(needle) || r.specialties.some((s) => s.toLowerCase().includes(needle)) || (r.bio ?? "").toLowerCase().includes(needle))
+      .filter((r) => !needle || r.display_name.toLowerCase().includes(needle) || (r.bio ?? "").toLowerCase().includes(needle))
       .sort((a, b) => sort === "price" ? minPrice(a) - minPrice(b) : sort === "orders" ? b.completed_orders - a.completed_orders
         : (b.is_available ? 1 : 0) - (a.is_available ? 1 : 0) || b.rating_avg - a.rating_avg);
   }, [rows, q, sort, onlyAvailable]);
@@ -73,7 +73,7 @@ function Discover() {
                   {item.is_verified ? <Txt size={14}>✅</Txt> : null}
                 </Row>
                 <Stars value={Number(item.rating_avg)} count={item.rating_count} />
-                <Txt muted size={13} numberOfLines={1}>{item.specialties.join(" · ")}</Txt>
+                <Txt muted size={13} numberOfLines={1}>{[item.years_experience ? t("yearsExperienceShort", { n: item.years_experience }) : null, item.fulfilled_count ? t("fulfilledShort", { n: item.fulfilled_count }) : null].filter(Boolean).join(" · ") || item.bio || ""}</Txt>
               </View>
               <View style={{ alignItems: "flex-end", gap: 6 }}>
                 <Badge text={item.is_available ? t("availableNow") : t("unavailable")} tone={item.is_available ? "success" : "muted"} />

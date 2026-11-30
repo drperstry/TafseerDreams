@@ -23,6 +23,10 @@ export interface Profile {
   completed_orders: number;
   avg_response_minutes: number | null;
   locale: string;
+  years_experience: number | null;
+  contact_hours: string | null;
+  fulfilled_count: number;
+  profile_views: number;
 }
 
 export interface Service {

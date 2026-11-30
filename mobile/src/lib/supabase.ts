@@ -31,7 +31,8 @@ export const supabase = createClient(SUPABASE_URL || "http://localhost:54321", S
     storage: Platform.OS === "web" ? AsyncStorage : secureStorage,
     autoRefreshToken: true,
     persistSession: true,
-    detectSessionInUrl: false,
+    // Web: Google sign-in returns the session in the URL.
+    detectSessionInUrl: Platform.OS === "web",
   },
 });
 

@@ -39,6 +39,8 @@ export default function MofaserProfile() {
     setOffer(o && o.discount_percent && (!o.expires_at || new Date(o.expires_at) > new Date()) ? o : null);
   }, [id, me, offerId]);
   useEffect(() => { load(); }, [load]);
+  // One cheap call per visit; SQL dedupes per viewer per day and ignores self-views.
+  useEffect(() => { if (me && me.id !== id) supabase.rpc("record_profile_view", { mofaser: id }).then(() => {}); }, [id, me]);
 
   async function toggleFollow() {
     if (following) await supabase.from("follows").delete().eq("mofaser_id", id).eq("follower_id", me!.id);
@@ -69,8 +71,27 @@ export default function MofaserProfile() {
           <Button title={following ? `✓ ${t("following")}` : `+ ${t("follow")}`} variant={following ? "secondary" : "primary"} onPress={toggleFollow} style={{ minWidth: 160 }} />
         ) : null}
       </View>
-      {p.bio ? <Card><Txt>{p.bio}</Txt></Card> : null}
-      {p.specialties.length ? <Row style={{ flexWrap: "wrap" }}>{p.specialties.map((s) => <Badge key={s} text={s} />)}</Row> : null}
+      {p.bio ? (
+        <Card>
+          <Txt bold>{t("aboutMofaser")}</Txt>
+          <Txt>{p.bio}</Txt>
+        </Card>
+      ) : null}
+
+      {p.years_experience != null || p.contact_hours ? (
+        <Card>
+          {p.years_experience != null ? <InfoRow icon="🎓" label={t("yearsExperience")} value={t("yearsCount", { n: p.years_experience })} /> : null}
+          {p.contact_hours ? <InfoRow icon="🕰️" label={t("contactHours")} value={p.contact_hours} /> : null}
+        </Card>
+      ) : null}
+
+      <Txt bold size={18}>{t("achievements")}</Txt>
+      <Row style={{ flexWrap: "wrap" }}>
+        <Stat icon="🌟" value={p.fulfilled_count} label={t("fulfilledDreams")} />
+        <Stat icon="📜" value={p.completed_orders} label={t("interpretations")} />
+        <Stat icon="👁️" value={p.profile_views} label={t("profileViews")} />
+        <Stat icon="❤️" value={p.followers_count} label={t("favorites")} />
+      </Row>
 
       {offer ? (
         <Card style={{ borderColor: c.accent, borderWidth: 1.5 }}>
@@ -116,5 +137,24 @@ export default function MofaserProfile() {
         </Card>
       ))}
     </Screen>
+  );
+}
+
+function InfoRow({ icon, label, value }: { icon: string; label: string; value: string }) {
+  return (
+    <Row style={{ justifyContent: "space-between" }}>
+      <Txt muted>{icon} {label}</Txt>
+      <Txt bold style={{ flexShrink: 1 }}>{value}</Txt>
+    </Row>
+  );
+}
+
+function Stat({ icon, value, label }: { icon: string; value: number; label: string }) {
+  return (
+    <Card style={{ flexBasis: "47%", flexGrow: 1, alignItems: "center", gap: 2 }}>
+      <Txt size={20}>{icon}</Txt>
+      <Txt bold size={20}>{value}</Txt>
+      <Txt muted size={12}>{label}</Txt>
+    </Card>
   );
 }
