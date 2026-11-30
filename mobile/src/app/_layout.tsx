@@ -7,6 +7,7 @@ import { Loading } from "@/components/ui";
 import { AuthProvider, useAuth } from "@/lib/auth";
 import { FeaturesProvider } from "@/lib/features";
 import { fontAssets, FONT } from "@/lib/fonts";
+import { initFontScale } from "@/lib/fontScale";
 import { initLocale, t } from "@/lib/i18n";
 import { PayProvider } from "@/lib/pay";
 import { registerForPush, useNotificationRouting } from "@/lib/push";
@@ -67,7 +68,7 @@ function RootStack() {
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts(fontAssets);
   const [localeReady, setLocaleReady] = useState(false);
-  useEffect(() => { initLocale().finally(() => setLocaleReady(true)); }, []);
+  useEffect(() => { Promise.all([initLocale(), initFontScale()]).finally(() => setLocaleReady(true)); }, []);
   if ((!fontsLoaded && !fontError) || !localeReady) return null; // splash screen stays visible
 
   return (

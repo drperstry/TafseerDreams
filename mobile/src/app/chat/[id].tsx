@@ -6,6 +6,7 @@ import { Badge, Button, Row, Txt } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { clock } from "@/lib/format";
 import { FONT } from "@/lib/fonts";
+import { useFontScale } from "@/lib/fontScale";
 import { isRTL, t } from "@/lib/i18n";
 import { supabase } from "@/lib/supabase";
 import { radius, softShadow, space, useTheme } from "@/lib/theme";
@@ -19,6 +20,7 @@ export default function Chat() {
   const { profile } = useAuth();
   const c = useTheme();
   const insets = useSafeAreaInsets();
+  const k = useFontScale();
   const [messages, setMessages] = useState<Message[]>([]);
   const [conv, setConv] = useState<{ kind: string; is_open: boolean; subject: string | null } | null>(null);
   const [order, setOrder] = useState<any>(null);
@@ -157,8 +159,8 @@ export default function Chat() {
               backgroundColor: mine ? c.bubbleMine : c.bubbleOther, borderRadius: radius, padding: space(3.5), gap: 4,
               ...(mine ? { borderBottomRightRadius: isRTL() ? radius : 6, borderBottomLeftRadius: isRTL() ? 6 : radius } : { borderBottomLeftRadius: isRTL() ? radius : 6, borderBottomRightRadius: isRTL() ? 6 : radius, ...softShadow(c) }),
             }}>
-              <Text style={{ color: fg, fontSize: 16, fontFamily: FONT.regular, writingDirection: "auto" }}>{m.kind === "voice" ? `🎤 ${t("voiceNoteUnavailable")}` : m.body}</Text>
-              <Text style={{ color: fg, opacity: 0.6, fontSize: 11, alignSelf: "flex-end" }}>{clock(m.created_at)}</Text>
+              <Text style={{ color: fg, fontSize: 16 * k, fontFamily: FONT.regular, writingDirection: "auto" }}>{m.kind === "voice" ? `🎤 ${t("voiceNoteUnavailable")}` : m.body}</Text>
+              <Text style={{ color: fg, opacity: 0.6, fontSize: 11 * k, alignSelf: "flex-end" }}>{clock(m.created_at)}</Text>
             </Pressable>
           );
         }}
@@ -175,7 +177,7 @@ export default function Chat() {
             placeholderTextColor={c.muted}
             multiline
             maxLength={4000}
-            style={{ flex: 1, color: c.text, backgroundColor: c.card, borderRadius: 24, ...softShadow(c), paddingHorizontal: space(4), paddingVertical: space(2.5), maxHeight: 120, fontSize: 16, fontFamily: FONT.regular, textAlign: isRTL() ? "right" : "left" }}
+            style={{ flex: 1, color: c.text, backgroundColor: c.card, borderRadius: 24, ...softShadow(c), paddingHorizontal: space(4), paddingVertical: space(2.5), maxHeight: 120, fontSize: 16 * k, fontFamily: FONT.regular, textAlign: isRTL() ? "right" : "left" }}
           />
           <Pressable onPress={send} disabled={!text.trim()} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: c.primary, alignItems: "center", justifyContent: "center", opacity: text.trim() ? 1 : 0.4 }}>
             <Ionicons name="send" size={18} color={c.primaryText} style={{ transform: [{ scaleX: isRTL() ? -1 : 1 }] }} />

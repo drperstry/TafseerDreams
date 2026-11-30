@@ -1,53 +1,54 @@
 import { useColorScheme } from "react-native";
 
-// Soft, warm palette: blush cream background, plum primary, peach accent.
+// Brand palette from the «رموز الرؤى» logo: teal-cyan (#48A8C0) and steel blue (#6090A8).
+// Calm and neutral (works for women and men alike), modern and clean.
 const light = {
-  bg: "#FBF6F5",
+  bg: "#F4F8FA",
   card: "#FFFFFF",
-  text: "#2E2233",
-  muted: "#8F8293",
-  border: "#F1E5EA",
-  primary: "#9C5B8F",
+  text: "#1C2B36",
+  muted: "#6B7E8B",
+  border: "#E1EAEF",
+  primary: "#237F9C",       // deeper logo teal: readable with white text
   primaryText: "#FFFFFF",
-  primarySoft: "#F6E8F1",
-  accent: "#E59A7A",
-  accentSoft: "#FCEDE6",
-  star: "#F2B04E",
-  danger: "#D6616B",
-  dangerSoft: "#FBE7E9",
-  success: "#3E9E82",
-  successSoft: "#E3F4EE",
-  shadow: "#9C5B8F",
-  gradient: ["#F7E3EE", "#FCEDE6"] as [string, string],
-  heroText: "#5E2F56",
-  bubbleMine: "#9C5B8F",
+  primarySoft: "#E2F2F7",
+  accent: "#5B87A1",        // logo steel blue
+  accentSoft: "#E7EFF5",
+  star: "#E9A23B",
+  danger: "#D0545E",
+  dangerSoft: "#FBE8EA",
+  success: "#2E9A7A",
+  successSoft: "#E1F3EC",
+  shadow: "#237F9C",
+  gradient: ["#D9EFF6", "#E5EDF4"] as [string, string],
+  heroText: "#174A5E",
+  bubbleMine: "#237F9C",
   bubbleMineText: "#FFFFFF",
   bubbleOther: "#FFFFFF",
-  bubbleOtherText: "#2E2233",
+  bubbleOtherText: "#1C2B36",
 };
 const dark: typeof light = {
-  bg: "#19131E",
-  card: "#251C2C",
-  text: "#F6EDF3",
-  muted: "#B2A3B6",
-  border: "#362A3F",
-  primary: "#E0A9D3",
-  primaryText: "#2A1630",
-  primarySoft: "#36253D",
-  accent: "#F2B39A",
-  accentSoft: "#3B2A2A",
-  star: "#F5BF66",
-  danger: "#F08A92",
-  dangerSoft: "#3E2229",
-  success: "#6CCBAE",
-  successSoft: "#1E3430",
+  bg: "#0E161C",
+  card: "#16222B",
+  text: "#E9F2F6",
+  muted: "#91A5B2",
+  border: "#24343F",
+  primary: "#5CC2DD",
+  primaryText: "#08202A",
+  primarySoft: "#14323E",
+  accent: "#8DB2C9",
+  accentSoft: "#1B2B37",
+  star: "#F2B655",
+  danger: "#EE8C94",
+  dangerSoft: "#3A2026",
+  success: "#5FCBA8",
+  successSoft: "#15322B",
   shadow: "#000000",
-  gradient: ["#3A2541", "#3B2A2E"] as [string, string],
-  heroText: "#F6DDEE",
-  bubbleMine: "#E0A9D3",
-  bubbleMineText: "#2A1630",
-  bubbleOther: "#2E2336",
-  bubbleOtherText: "#F6EDF3",
+  gradient: ["#123341", "#1A2A37"] as [string, string],
+  heroText: "#D3EEF6",
+  bubbleMine: "#5CC2DD",
+  bubbleMineText: "#08202A",
+  bubbleOther: "#1C2A34",
+  bubbleOtherText: "#E9F2F6",
 };
 export type Theme = typeof light;
 export function useTheme(): Theme {
@@ -63,8 +64,8 @@ export const softShadow = (c: Theme) => ({
 
 /** Pastel avatar colours, picked by name so each person keeps the same colour. */
 const AVATAR_COLORS = [
-  ["#F7D9E3", "#8A3B5C"], ["#E6DDF7", "#5A3F8F"], ["#FCE3D3", "#9A4E2B"],
-  ["#D8EFE6", "#2F6F5A"], ["#DCEAF8", "#2E5A86"], ["#F6E7C8", "#7A5A17"],
+  ["#D9EFF6", "#1D6B84"], ["#E3EAF2", "#3F5F78"], ["#E2F2EC", "#2D6E5A"],
+  ["#F3ECDD", "#7A6130"], ["#E8E6F3", "#4E4880"], ["#F4E6E2", "#8A4E40"],
 ] as const;
 export function avatarColors(name: string): readonly [string, string] {
   let h = 0;

@@ -10,6 +10,7 @@ import { passkeySupported, signInWithPasskey } from "@/lib/passkey";
 import { normalizePhone } from "@/lib/phone";
 import { supabase } from "@/lib/supabase";
 import { softShadow, space, useTheme } from "@/lib/theme";
+import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 
 export default function SignIn() {
@@ -62,10 +63,10 @@ export default function SignIn() {
       <Screen>
         <LinearGradient colors={c.gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
           style={{ alignItems: "center", marginTop: space(10), marginBottom: space(4), gap: space(2), borderRadius: 32, paddingVertical: space(8), paddingHorizontal: space(5) }}>
-          <View style={{ width: 88, height: 88, borderRadius: 44, backgroundColor: c.card, alignItems: "center", justifyContent: "center", ...softShadow(c) }}>
-            <Txt size={44}>🌙</Txt>
+          <View style={{ width: 148, height: 128, borderRadius: 28, backgroundColor: "#FFFFFF", alignItems: "center", justifyContent: "center", overflow: "hidden", ...softShadow(c) }}>
+            <Image source={require("../../../assets/logo.jpg")} style={{ width: 132, height: 114 }} contentFit="contain"
+              accessibilityLabel={APP_NAME} />
           </View>
-          <Txt size={30} bold style={{ color: c.heroText }}>{APP_NAME}</Txt>
           <Txt style={{ color: c.heroText, textAlign: "center", opacity: 0.85 }}>{t("signInWelcome")}</Txt>
         </LinearGradient>
         {features.phone_signin ? (

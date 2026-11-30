@@ -3,6 +3,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { Platform, Pressable, Text, View, type ColorValue } from "react-native";
 import { useAuth } from "@/lib/auth";
 import { FONT } from "@/lib/fonts";
+import { useFontScale } from "@/lib/fontScale";
 import { t } from "@/lib/i18n";
 import { useTheme } from "@/lib/theme";
 import { badgeText, useUnreadCounts } from "@/lib/unread";
@@ -15,6 +16,7 @@ const icon = (name: string) => ({ focused, color }: { focused: boolean; color: C
 export default function TabsLayout() {
   const { profile } = useAuth();
   const c = useTheme();
+  const k = useFontScale();
   const role = profile?.role ?? "user";
   const unread = useUnreadCounts(!!profile);
   const bellCount = badgeText(unread.notifications);
@@ -45,12 +47,12 @@ export default function TabsLayout() {
         tabBarStyle: {
           backgroundColor: c.card, borderTopWidth: 0, shadowColor: c.shadow, shadowOpacity: 0.08, shadowRadius: 20, shadowOffset: { width: 0, height: -4 }, elevation: 12,
           // web has no safe-area inset: give labels room so they aren't clipped
-          ...(Platform.OS === "web" ? { height: 68, paddingTop: 6, paddingBottom: 10 } : { paddingTop: 6 }),
+          ...(Platform.OS === "web" ? { height: 56 + 12 * k, paddingTop: 6, paddingBottom: 10 } : { paddingTop: 6 }),
         },
         tabBarActiveTintColor: c.primary,
         tabBarInactiveTintColor: c.muted,
-        tabBarLabelStyle: { fontFamily: FONT.bold, fontSize: 11, lineHeight: 16 },
-        headerTitleStyle: { fontFamily: FONT.bold, fontSize: 22 },
+        tabBarLabelStyle: { fontFamily: FONT.bold, fontSize: 11 * k, lineHeight: 16 * k },
+        headerTitleStyle: { fontFamily: FONT.bold, fontSize: 22 * k },
         headerTitleAlign: "left",
         headerRight: bell,
       }}

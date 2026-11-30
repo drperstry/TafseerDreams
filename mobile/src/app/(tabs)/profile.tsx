@@ -1,7 +1,8 @@
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import { Alert } from "react-native";
-import { Avatar, Badge, Button, Card, Input, Row, Screen, Txt } from "@/components/ui";
+import { Avatar, Badge, Button, Card, Chip, Input, Row, Screen, Txt } from "@/components/ui";
+import { FONT_SCALES, setFontScale, useFontScaleKey, type FontScaleKey } from "@/lib/fontScale";
 import { useAuth } from "@/lib/auth";
 import { useFeatures } from "@/lib/features";
 import { getLocale, setLocale, t } from "@/lib/i18n";
@@ -17,6 +18,7 @@ export default function ProfileTab() {
   const [years, setYears] = useState(profile?.years_experience?.toString() ?? "");
   const [hours, setHours] = useState(profile?.contact_hours ?? "");
   const [application, setApplication] = useState<{ status: string } | null>(null);
+  const fontScale = useFontScaleKey();
 
   useEffect(() => {
     setName(profile?.display_name ?? ""); setBio(profile?.bio ?? "");
@@ -93,6 +95,15 @@ export default function ProfileTab() {
       <Button title={t("support")} icon="🛟" variant="secondary" onPress={() => router.push("/support")} />
       {features.complaints ? <Button title={t("complaints")} icon="📮" variant="secondary" onPress={() => router.push("/complaints")} /> : null}
       {features.passkeys ? <Button title={t("addPasskey")} icon="🔑" variant="secondary" onPress={addPasskey} /> : null}
+      <Card>
+        <Txt bold>{t("textSize")}</Txt>
+        <Row style={{ flexWrap: "wrap" }}>
+          {(Object.keys(FONT_SCALES) as FontScaleKey[]).map((k) => (
+            <Chip key={k} text={t(`textSize_${k}`)} selected={fontScale === k} onPress={() => setFontScale(k)} />
+          ))}
+        </Row>
+        <Txt muted>{t("textSizePreview")}</Txt>
+      </Card>
       <Button title={`🌐 ${t("language")}`} variant="secondary" onPress={toggleLanguage} />
       <Button title={t("signOut")} variant="ghost" onPress={() => supabase.auth.signOut()} />
       <Button title={t("deleteAccount")} variant="ghost" onPress={deleteAccount} />

@@ -8,6 +8,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { FONT } from "@/lib/fonts";
+import { useFontScale } from "@/lib/fontScale";
 import { isRTL, t } from "@/lib/i18n";
 import { avatarColors, radius, softShadow, space, useTheme } from "@/lib/theme";
 
@@ -37,8 +38,9 @@ export function Txt({ children, muted, size = 15, bold, style, numberOfLines, se
   children: ReactNode; muted?: boolean; size?: number; bold?: boolean; style?: TextStyle; numberOfLines?: number; selectable?: boolean;
 }) {
   const c = useTheme();
+  const k = useFontScale();
   return (
-    <Text numberOfLines={numberOfLines} selectable={selectable} style={[{ color: muted ? c.muted : c.text, fontSize: size, fontFamily: bold ? FONT.bold : FONT.regular, textAlign: "auto", writingDirection: isRTL() ? "rtl" : "ltr" }, style]}>
+    <Text numberOfLines={numberOfLines} selectable={selectable} style={[{ color: muted ? c.muted : c.text, fontSize: size * k, fontFamily: bold ? FONT.bold : FONT.regular, textAlign: "auto", writingDirection: isRTL() ? "rtl" : "ltr" }, style]}>
       {children}
     </Text>
   );
@@ -55,6 +57,7 @@ export function Button({ title, onPress, variant = "primary", loading, disabled,
   const c = useTheme();
   const bg = variant === "primary" ? c.primary : variant === "danger" ? c.dangerSoft : variant === "secondary" ? c.primarySoft : "transparent";
   const fg = variant === "primary" ? c.primaryText : variant === "danger" ? c.danger : c.primary;
+  const k = useFontScale();
   return (
     <Pressable
       accessibilityRole="button"
@@ -68,7 +71,7 @@ export function Button({ title, onPress, variant = "primary", loading, disabled,
       }, variant === "primary" && !disabled ? { shadowColor: c.primary, shadowOpacity: 0.25, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 3 } : null, style]}
     >
       {loading ? <ActivityIndicator color={fg} /> : (
-        <Text style={{ color: fg, fontFamily: FONT.bold, fontSize: 16 }}>{icon ? `${icon}  ` : ""}{title}</Text>
+        <Text style={{ color: fg, fontFamily: FONT.bold, fontSize: 16 * k }}>{icon ? `${icon}  ` : ""}{title}</Text>
       )}
     </Pressable>
   );
@@ -77,6 +80,7 @@ export function Button({ title, onPress, variant = "primary", loading, disabled,
 export function Input({ label, ...props }: TextInputProps & { label?: string }) {
   const c = useTheme();
   const [focused, setFocused] = useState(false);
+  const k = useFontScale();
   return (
     <View style={{ gap: space(1.5) }}>
       {label ? <Txt muted size={13} style={{ paddingHorizontal: space(1) }}>{label}</Txt> : null}
@@ -88,7 +92,7 @@ export function Input({ label, ...props }: TextInputProps & { label?: string }) 
         onBlur={(e) => { setFocused(false); props.onBlur?.(e); }}
         style={[{
           backgroundColor: c.card, color: c.text, borderColor: focused ? c.primary : c.border, borderWidth: 1.5, borderRadius: 16,
-          paddingHorizontal: space(4), paddingVertical: space(3.5), fontSize: 16, fontFamily: FONT.regular,
+          paddingHorizontal: space(4), paddingVertical: space(3.5), fontSize: 16 * k, fontFamily: FONT.regular,
           textAlign: isRTL() ? "right" : "left", writingDirection: isRTL() ? "rtl" : "ltr",
           minHeight: props.multiline ? 120 : undefined, textAlignVertical: props.multiline ? "top" : "center",
         }, props.style]}
@@ -153,7 +157,7 @@ export function Avatar({ uri, name, size = 48 }: { uri?: string | null; name?: s
 export function Stars({ value, count }: { value: number; count?: number }) {
   const c = useTheme();
   return (
-    <Text style={{ color: c.star, fontSize: 13 }} accessibilityLabel={`${Number(value).toFixed(1)} / 5`}>
+    <Text style={{ color: c.star, fontSize: 13 * useFontScale() }} accessibilityLabel={`${Number(value).toFixed(1)} / 5`}>
       {"★".repeat(Math.round(value))}{"☆".repeat(5 - Math.round(value))}
       <Text style={{ color: c.muted }}> {Number(value).toFixed(1)}{count != null ? ` (${count})` : ""}</Text>
     </Text>
@@ -177,22 +181,24 @@ export function Badge({ text, tone = "muted" }: { text: string; tone?: "muted" |
   const c = useTheme();
   const [color, bg] = tone === "success" ? [c.success, c.successSoft] : tone === "danger" ? [c.danger, c.dangerSoft]
     : tone === "accent" ? [c.primary, c.primarySoft] : [c.muted, c.border];
+  const k = useFontScale();
   return (
     <View style={{ backgroundColor: bg, borderRadius: 999, paddingHorizontal: space(3), paddingVertical: space(1) }}>
-      <Text style={{ color, fontSize: 12, fontFamily: FONT.bold }}>{text}</Text>
+      <Text style={{ color, fontSize: 12 * k, fontFamily: FONT.bold }}>{text}</Text>
     </View>
   );
 }
 
 export function Chip({ text, selected, onPress }: { text: string; selected?: boolean; onPress?: () => void }) {
   const c = useTheme();
+  const k = useFontScale();
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: !!selected }} style={({ pressed }) => ({
       paddingHorizontal: space(4), paddingVertical: space(2.5), borderRadius: 999,
       backgroundColor: selected ? c.primary : c.card, borderWidth: 1.5, borderColor: selected ? c.primary : c.border,
       transform: [{ scale: pressed ? 0.97 : 1 }],
     })}>
-      <Text style={{ color: selected ? c.primaryText : c.text, fontFamily: FONT.bold, fontSize: 14 }}>{text}</Text>
+      <Text style={{ color: selected ? c.primaryText : c.text, fontFamily: FONT.bold, fontSize: 14 * k }}>{text}</Text>
     </Pressable>
   );
 }
