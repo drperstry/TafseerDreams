@@ -140,6 +140,19 @@ end $$;
 -- 9. answered -> review -> rating; complete closes conversation
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
 select mark_order_answered('00000000-0000-0000-0000-0000000000f1');
+-- 9a. follow-up limit: after answered, dreamer may send services.max_followups (2) messages
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+insert into messages (conversation_id, body) values ('00000000-0000-0000-0000-0000000000c1', 'سؤال متابعة 1');
+insert into messages (conversation_id, body) values ('00000000-0000-0000-0000-0000000000c1', 'سؤال متابعة 2');
+do $$ begin
+  begin insert into messages (conversation_id, body) values ('00000000-0000-0000-0000-0000000000c1', 'سؤال متابعة 3'); raise exception 'FAIL third follow-up allowed';
+  exception when others then if sqlerrm like 'FAIL%' then raise; end if;
+    if sqlerrm <> 'followup_limit_reached' then raise exception 'FAIL wrong error %', sqlerrm; end if; end;
+  if (select followups_used from orders) <> 2 then raise exception 'FAIL followups_used'; end if;
+end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+insert into messages (conversation_id, body) values ('00000000-0000-0000-0000-0000000000c1', 'رد المفسر لا يُحتسب');
+do $$ begin raise notice 'ok 9a: follow-up limit'; end $$;
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
 insert into reviews (order_id, user_id, mofaser_id, rating, comment) values ('00000000-0000-0000-0000-0000000000f1', auth.uid(), '00000000-0000-0000-0000-00000000000b', 5, 'ممتاز');
 select complete_order('00000000-0000-0000-0000-0000000000f1');

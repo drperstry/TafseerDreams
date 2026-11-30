@@ -24,7 +24,7 @@ The scheduled improvement routine (every 3 hours) picks the **top unchecked item
 - [x] Unread badge on Chats tab + notifications bell count
 - [x] Admin feature switches (Settings → Features), enforced in SQL
 - [x] Web build + Vercel deployment (`vercel.json`)
-- [ ] Follow-up limit per order (`services.max_followups`) enforced in SQL
+- [x] Follow-up limit per order (`services.max_followups`) enforced in SQL
 - [ ] Interpreter matching: suggest best mofaser by specialty + rating + response time (like "تفسير رؤياي")
 - [ ] Compute `avg_response_minutes` from `orders.first_response_at` (nightly SQL)
 - [ ] Scheduled call slots (booking calendar) for voice_call services
@@ -49,3 +49,4 @@ The scheduled improvement routine (every 3 hours) picks the **top unchecked item
 - 2026-11-30 — Unread badges: `my_unread_counts()` SQL RPC (one call, no polling) drives the Chats tab badge and a header notifications bell with count; SQL flow test 7d.
 - 2026-11-30 — Admin feature switches: 10 `feature_*` columns on `app_settings`, toggled in Admin → Settings, enforced by SQL triggers (also for Edge Functions) and hidden in the app; SQL flow test 11.
 - 2026-11-30 — Web + Vercel: `vercel.json`, `npm run build:web`, web versions of payments (mobile-only notice), calls (livekit-client), passkeys (WebAuthn), push (no-op), Alert, and RTL; CI builds the web export.
+- 2026-11-30 — Follow-up limit: `orders.followups_used` + SQL trigger caps dreamer messages after "answered" at `services.max_followups`; chat shows follow-ups left; SQL flow test 9a.

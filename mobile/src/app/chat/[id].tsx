@@ -34,7 +34,7 @@ export default function Chat() {
   const loadMeta = useCallback(async () => {
     const [cv, ord, members] = await Promise.all([
       supabase.from("conversations").select("kind, is_open, subject").eq("id", id).single(),
-      supabase.from("orders").select("id, status, service_kind, user_id, mofaser_id, is_anonymous").eq("conversation_id", id).maybeSingle(),
+      supabase.from("orders").select("id, status, service_kind, user_id, mofaser_id, is_anonymous, followups_used, services(max_followups)").eq("conversation_id", id).maybeSingle(),
       supabase.from("conversation_members").select("user_id, profiles(display_name, role)").eq("conversation_id", id).neq("user_id", profile!.id),
     ]);
     setConv(cv.data);
@@ -77,7 +77,8 @@ export default function Chat() {
     if (!body) return;
     setText("");
     const { data, error } = await supabase.from("messages").insert({ conversation_id: id, kind: "text", body }).select("*").single();
-    if (error) { setText(body); return Alert.alert(t("error"), error.message); }
+    if (error) { setText(body); return Alert.alert(t("error"), error.message.includes("followup_limit_reached") ? t("followupLimitReached") : error.message); }
+    if (order && order.user_id === profile!.id && order.status === "answered") loadMeta();
     setMessages((prev) => (prev.some((x) => x.id === data.id) ? prev : [data as Message, ...prev]));
   }
 
@@ -125,6 +126,9 @@ export default function Chat() {
             {isMofaserHere && ["paid", "in_progress"].includes(order.status) ? <Button title={t("markAnswered")} onPress={() => orderAction("mark_order_answered")} style={{ paddingVertical: 8 }} /> : null}
             {!isMofaserHere && order.status === "answered" ? <Button title={t("confirmComplete")} onPress={() => orderAction("complete_order")} style={{ paddingVertical: 8 }} /> : null}
           </Row>
+          {!isMofaserHere && order.status === "answered" && order.services ? (
+            <Txt muted>{t("followupsLeft", { n: Math.max(0, order.services.max_followups - order.followups_used) })}</Txt>
+          ) : null}
         </View>
       ) : null}
 
