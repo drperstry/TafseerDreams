@@ -40,7 +40,6 @@ const config: ExpoConfig = {
     ["expo-audio", { microphonePermission: "Allow $(PRODUCT_NAME) to record voice notes and calls." }],
     ["expo-localization", { supportsRTL: true }],
     "expo-image",
-    ["expo-image-picker", { photosPermission: "Allow $(PRODUCT_NAME) to choose a profile photo.", cameraPermission: false }],
     ["expo-notifications", { color: "#D4AF37" }],
     [
       "@stripe/stripe-react-native",

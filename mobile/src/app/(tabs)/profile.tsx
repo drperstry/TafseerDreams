@@ -1,9 +1,8 @@
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
-import { Alert, Pressable } from "react-native";
+import { Alert } from "react-native";
 import { Avatar, Badge, Button, Card, Input, Row, Screen, Txt } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
-import { pickAndUploadAvatar } from "@/lib/avatar";
 import { getLocale, setLocale, t } from "@/lib/i18n";
 import { registerPasskey } from "@/lib/passkey";
 import { callFn, supabase } from "@/lib/supabase";
@@ -12,7 +11,6 @@ export default function ProfileTab() {
   const { profile, session, refreshProfile } = useAuth();
   const [name, setName] = useState(profile?.display_name ?? "");
   const [bio, setBio] = useState(profile?.bio ?? "");
-  const [uploading, setUploading] = useState(false);
   const [application, setApplication] = useState<{ status: string } | null>(null);
 
   useEffect(() => {
@@ -28,13 +26,6 @@ export default function ProfileTab() {
     if (error) return Alert.alert(t("error"), error.message);
     await refreshProfile();
     Alert.alert(t("saved"));
-  }
-
-  async function changePhoto() {
-    setUploading(true);
-    try { if (await pickAndUploadAvatar(profile!.id)) await refreshProfile(); }
-    catch (e: any) { Alert.alert(t("error"), e.message); }
-    finally { setUploading(false); }
   }
 
   async function addPasskey() {
@@ -68,10 +59,7 @@ export default function ProfileTab() {
     <Screen>
       <Card>
         <Row gap={3}>
-          <Pressable onPress={changePhoto} disabled={uploading} accessibilityRole="button" accessibilityLabel={t("changePhoto")}>
-            <Avatar uri={profile?.avatar_url} name={profile?.display_name} size={64} />
-            <Txt size={11} muted style={{ textAlign: "center" }}>{uploading ? "…" : t("changePhoto")}</Txt>
-          </Pressable>
+          <Avatar uri={profile?.avatar_url} name={profile?.display_name} size={64} />
           <Txt size={13} muted style={{ flex: 1 }}>{session?.user.email}</Txt>
           <Badge text={t((profile?.role ?? "user") as any)} tone="accent" />
         </Row>
