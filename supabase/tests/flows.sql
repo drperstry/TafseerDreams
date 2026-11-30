@@ -536,6 +536,22 @@ do $$ declare s jsonb; begin
   if (complaint_stats()->>'avg_first_reply_hours') is null then raise exception 'FAIL avg first reply'; end if;
   raise notice 'ok 20: complaint SLA + stats';
 end $$;
+-- 21. notification language: English users get system texts in English; user text untouched
+reset role;
+do $$ declare cid uuid; n record; begin
+  update profiles set locale = 'en' where id = '00000000-0000-0000-0000-00000000000c';
+  insert into notifications (user_id, title, body) values ('00000000-0000-0000-0000-00000000000c', 'وصل تفسير رؤياك', 'اضغط لقراءة التفسير') returning title, body into n;
+  if n.title <> 'Your dream interpretation arrived' or n.body <> 'Tap to read the interpretation' then raise exception 'FAIL en fixed %', n; end if;
+  insert into notifications (user_id, title, body) values ('00000000-0000-0000-0000-00000000000c', 'الشكوى #42', E'حالة الشكوى #42: تم الحل\nشكرًا') returning title, body into n;
+  if n.title <> 'Complaint #42' or n.body <> E'Complaint #42 status: resolved\nشكرًا' then raise exception 'FAIL en complaint %', n; end if;
+  insert into notifications (user_id, title, body) values ('00000000-0000-0000-0000-00000000000c', 'أحمد', 'وصل تفسير رؤياك يا صديقي') returning title, body into n;
+  if n.title <> 'أحمد' or n.body <> 'وصل تفسير رؤياك يا صديقي' then raise exception 'FAIL user text changed %', n; end if;
+  update profiles set locale = 'ar' where id = '00000000-0000-0000-0000-00000000000c';
+  insert into notifications (user_id, title, body) values ('00000000-0000-0000-0000-00000000000c', 'وصل تفسير رؤياك', '') returning title, body into n;
+  if n.title <> 'وصل تفسير رؤياك' then raise exception 'FAIL ar changed %', n; end if;
+  delete from notifications where user_id = '00000000-0000-0000-0000-00000000000c' and data = '{}' and created_at > now() - interval '1 minute';
+  raise notice 'ok 21: notification language';
+end $$;
 reset role;
 select housekeeping();
 \echo ALL FLOW TESTS PASSED

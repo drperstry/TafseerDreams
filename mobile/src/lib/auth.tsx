@@ -1,5 +1,6 @@
 import type { Session } from "@supabase/supabase-js";
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import { getLocale } from "./i18n";
 import { supabase } from "./supabase";
 import type { Profile } from "./types";
 
@@ -20,7 +21,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const loadProfile = useCallback(async (uid: string | undefined) => {
     if (!uid) return setProfile(null);
     const { data } = await supabase.from("profiles").select("*").eq("id", uid).single();
-    setProfile(data as Profile | null);
+    const p = data as Profile | null;
+    // Keep profiles.locale in step with the app language (server-side notifications use it).
+    // One write only when they differ, e.g. a new account on an English device.
+    const lang = getLocale();
+    if (p && p.locale !== lang) {
+      const { error } = await supabase.from("profiles").update({ locale: lang }).eq("id", uid);
+      if (!error) p.locale = lang;
+    }
+    setProfile(p);
   }, []);
 
   useEffect(() => {
