@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   evaluateInvoice, parseMoyasarEvent, refundableAmount, safeEqual, safeReturnUrl, toMoyasarAmount, withParams,
-  type MoyasarInvoice,
+  type MoyasarInvoice, callbackToken,
 } from "../supabase/functions/_shared/moyasar-core";
 
 const order = { id: "o1", price_cents: 5000, currency: "SAR", provider_payment_id: "inv1" };
@@ -91,5 +91,16 @@ describe("return urls", () => {
   it("appends params", () => {
     expect(withParams("tafseer://orders", { a: "1" })).toBe("tafseer://orders?a=1");
     expect(withParams("https://x/o?b=2#h", { a: "1" })).toBe("https://x/o?b=2&a=1#h");
+  });
+});
+
+describe("callbackToken", () => {
+  it("is deterministic per order and differs between orders and secrets", async () => {
+    const a = await callbackToken("secret", "order-1");
+    expect(a).toMatch(/^[0-9a-f]{64}$/);
+    expect(await callbackToken("secret", "order-1")).toBe(a);
+    expect(await callbackToken("secret", "order-2")).not.toBe(a);
+    expect(await callbackToken("other", "order-1")).not.toBe(a);
+    expect(a).not.toContain("secret");
   });
 });

@@ -4,7 +4,7 @@ import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { HttpError } from "./http.ts";
 import { activateOrder } from "./orders.ts";
 import {
-  evaluateInvoice, type MoyasarInvoice, type MoyasarPayment, refundableAmount, safeReturnUrl, toMoyasarAmount, withParams,
+  callbackToken, evaluateInvoice, type MoyasarInvoice, type MoyasarPayment, refundableAmount, safeReturnUrl, toMoyasarAmount, withParams,
 } from "./moyasar-core.ts";
 
 const API = "https://api.moyasar.com/v1";
@@ -41,7 +41,7 @@ export async function createMoyasarCheckout(
   }
   const back = safeReturnUrl(returnUrl, `${Deno.env.get("APP_LINK_BASE") ?? "tafseer://"}orders`);
   const secret = Deno.env.get("MOYASAR_WEBHOOK_SECRET") ?? "";
-  const callback = withParams(`${Deno.env.get("SUPABASE_URL")}/functions/v1/moyasar-webhook`, { token: secret });
+  const callback = withParams(`${Deno.env.get("SUPABASE_URL")}/functions/v1/moyasar-webhook`, { order: order.id, token: await callbackToken(secret, order.id) });
   const invoice = await moyasar<MoyasarInvoice & { url: string }>("POST", "/invoices", {
     amount,
     currency: "SAR",
@@ -89,11 +89,13 @@ export async function settleMoyasarOrder(db: Db, order: Order): Promise<string> 
   if (verdict.kind === "unpaid") return order.status;
   const payment = verdict.payment;
 
-  if (order.status === "pending_payment" && payment.status !== "refunded") {
-    await activateOrder(db, order.id);
-    return "paid";
+  let status = order.status;
+  if (status === "pending_payment" && payment.status !== "refunded") {
+    // Activation can lose a race with a cancel: refund below if it ended cancelled.
+    status = await activateOrder(db, order.id);
+    if (status !== "cancelled") return status;
   }
-  if (order.status === "cancelled") {
+  if (status === "cancelled") {
     // Paid after the order expired or was cancelled: never keep money without delivering.
     const amount = refundableAmount(payment, order.price_cents);
     if (amount > 0) {
@@ -105,7 +107,7 @@ export async function settleMoyasarOrder(db: Db, order: Order): Promise<string> 
       });
     }
   }
-  return order.status;
+  return status;
 }
 
 export async function refundMoyasarPayment(paymentId: string, amount: number): Promise<void> {

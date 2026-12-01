@@ -30,9 +30,9 @@ Deno.serve(async (req) => {
         await notifyAdmins(db, "⚠️ دفعة لا تطابق الطلب", `${pi.id} → ${orderId}`, { type: "payment_mismatch", order_id: orderId });
         break;
       }
-      if (order.status === "pending_payment") {
-        await activateOrder(db, orderId);
-      } else if (order.status === "cancelled") {
+      // Activation can lose a race with a cancel: re-check the status it ended with.
+      const status = order.status === "pending_payment" ? await activateOrder(db, orderId) : order.status;
+      if (status === "cancelled") {
         // Paid after the order expired or was cancelled: never keep money without delivering.
         await stripe.refunds.create(
           { payment_intent: pi.id, reverse_transfer: !!pi.transfer_data, refund_application_fee: !!pi.application_fee_amount, metadata: { reason: "late_payment" } },

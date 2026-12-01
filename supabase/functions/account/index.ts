@@ -16,6 +16,8 @@ serve(async (req, body) => {
         .eq("id", caller.user.id);
       await db.from("push_tokens").delete().eq("user_id", caller.user.id);
       await db.from("passkey_credentials").delete().eq("user_id", caller.user.id); // no passkey sign-in after deletion
+      await db.from("web_push_subscriptions").delete().eq("user_id", caller.user.id);
+      await db.from("public_dreams").delete().eq("user_id", caller.user.id); // published dream text leaves /feed and the sitemap
       await db.from("services").update({ active: false }).eq("mofaser_id", caller.user.id);
       // Sign in with Apple: revoke the user's Apple tokens (App Store requirement).
       const { data: apple } = await db.from("apple_tokens").select("refresh_token").eq("user_id", caller.user.id).maybeSingle();

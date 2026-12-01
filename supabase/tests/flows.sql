@@ -1402,6 +1402,29 @@ do $$ begin
   exception when insufficient_privilege then null; end;
   raise notice 'ok 35: apple tokens server-only';
 end $$;
+-- 36. security follow-ups: blocking ends following, push hosts allowlisted, Terms date not public
+reset role;
+insert into follows (follower_id, mofaser_id) values ('00000000-0000-0000-0000-00000000000c', '00000000-0000-0000-0000-00000000000b')
+  on conflict do nothing;
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+select block_user('00000000-0000-0000-0000-00000000000b');
+select claim_web_push('https://evil.example/push/1', 'B' || repeat('a', 86), repeat('b', 22));
+select claim_web_push('https://web.push.apple.com/QWxsb3dlZA', 'B' || repeat('a', 86), repeat('b', 22));
+reset role;
+do $$ begin
+  if exists (select 1 from follows where follower_id = '00000000-0000-0000-0000-00000000000c' and mofaser_id = '00000000-0000-0000-0000-00000000000b') then
+    raise exception 'FAIL follow kept after block'; end if;
+  if exists (select 1 from web_push_subscriptions where endpoint like 'https://evil.example/%') then raise exception 'FAIL foreign push host accepted'; end if;
+  if not exists (select 1 from web_push_subscriptions where endpoint like 'https://web.push.apple.com/%') then raise exception 'FAIL apple push host rejected'; end if;
+  if has_column_privilege('anon', 'public.profiles', 'terms_accepted_at', 'select') then raise exception 'FAIL terms date readable by anon'; end if;
+end $$;
+delete from web_push_subscriptions;
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+select unblock_user('00000000-0000-0000-0000-00000000000b');
+reset role;
+do $$ begin raise notice 'ok 36: security follow-ups'; end $$;
 reset role;
 select housekeeping();
 \echo ALL FLOW TESTS PASSED

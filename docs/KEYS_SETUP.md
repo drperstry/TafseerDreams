@@ -89,12 +89,12 @@ Then turn on **Admin → Settings → Features → «الدفع بمدى وال�
 
 How it is secured / assumptions (from Moyasar's API docs; re-check if Moyasar changes them):
 - API: `https://api.moyasar.com/v1`, HTTP Basic auth with the secret key as the username and an empty password. Invoices: `POST /invoices` (`amount` in halalas, `currency`, `description`, `callback_url`, `success_url`, `back_url`, `expired_at`, `metadata[order_id]`), `GET /invoices/{id}`, `PUT /invoices/{id}/cancel`; refunds: `POST /payments/{id}/refund` with an optional `amount` (partial).
-- Account webhooks carry `secret_token` in the JSON body; the invoice `callback_url` posts the invoice object without it, so the app adds `?token=<MOYASAR_WEBHOOK_SECRET>` to that URL (stored only on Moyasar's side). Either must equal `MOYASAR_WEBHOOK_SECRET` (constant-time compare).
+- Account webhooks carry `secret_token` in the JSON body; the invoice `callback_url` posts the invoice object without it, so the app adds `?order=<order id>&token=<HMAC-SHA256 of the order id with MOYASAR_WEBHOOK_SECRET>` to that URL: the raw secret never appears in a URL, and a token is only valid for its own order. Both are compared in constant time.
 - Nothing in the webhook body is trusted except the invoice id: the function re-fetches the invoice with the secret key and activates the order only if it is the invoice stored on the order, for the full amount in SAR, `metadata.order_id` matches, and it has a paid payment. A payment on an order that was already cancelled is refunded automatically.
 - If Moyasar asks to verify the webhook (`webhook_verification` event with a code), read the code from Moyasar's webhook attempts list in the dashboard; the function just answers 200.
 - Moyasar has no automatic split to interpreters (unlike Stripe Connect): interpreter payouts for mada orders are made by hand, like bank transfers. Refunds (SLA / admin, incl. prorated bundles) go back through Moyasar automatically.
 
-**Rotating** `MOYASAR_WEBHOOK_SECRET`: set the new value in Moyasar and in Supabase at the same time. Invoices created before the change carry the old token in their callback URL, but the account webhook (`payment_paid`) still reaches the function with the new secret, so those payments are not lost.
+**Rotating** `MOYASAR_WEBHOOK_SECRET`: set the new value in Moyasar and in Supabase at the same time. Invoices created before the change carry a callback token made with the old secret, but the account webhook (`payment_paid`) still reaches the function with the new secret, so those payments are not lost.
 
 ---
 

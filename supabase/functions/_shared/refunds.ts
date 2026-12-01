@@ -13,27 +13,38 @@ export async function refundOrder(db: SupabaseClient, orderId: string, reason: s
   const amount = Math.max(0, Math.min(order.price_cents, Number(cents ?? order.price_cents)));
   const partial = amount < order.price_cents;
 
+  // Claim first, so a concurrent call (cron + admin, double click) can't pay out twice.
+  const staleBefore = new Date(Date.now() - 15 * 60_000).toISOString();
+  const { data: claim } = await db.from("orders").update({ refund_started_at: new Date().toISOString() })
+    .eq("id", orderId).not("status", "in", "(refunded,cancelled,pending_payment)")
+    .or(`refund_started_at.is.null,refund_started_at.lt.${staleBefore}`).select("id");
+  if (!claim?.length) return;
+
   // Bank transfers have no card processor: an admin must send the money back by hand.
   const moyasar = order.payment_provider === "moyasar" && !!order.provider_payment_id;
   const manual = amount > 0 && !order.payment_intent_id && !moyasar;
-  if (amount > 0 && moyasar) {
-    // Mada / Moyasar: refunds only what is still unrefunded, so a retry is safe.
-    await refundMoyasarOrder(order.provider_payment_id, amount);
-  } else if (amount > 0 && order.payment_intent_id) {
-    // Idempotent at Stripe, so a retry after a failure below is safe.
-    await stripe.refunds.create(
-      {
-        payment_intent: order.payment_intent_id,
-        ...(partial ? { amount } : {}),
-        reverse_transfer: true, refund_application_fee: true, metadata: { reason },
-      },
-      { idempotencyKey: `refund-${orderId}` },
-    );
+  try {
+    if (amount > 0 && moyasar) {
+      // Mada / Moyasar: refunds only what is still unrefunded, so a retry is safe.
+      await refundMoyasarOrder(order.provider_payment_id, amount);
+    } else if (amount > 0 && order.payment_intent_id) {
+      // Idempotent at Stripe, so a retry is safe.
+      await stripe.refunds.create(
+        {
+          payment_intent: order.payment_intent_id,
+          ...(partial ? { amount } : {}),
+          reverse_transfer: true, refund_application_fee: true, metadata: { reason },
+        },
+        { idempotencyKey: `refund-${orderId}` },
+      );
+    }
+  } catch (e) {
+    // Release the claim and queue it for the maintenance retry.
+    await db.from("orders").update({ refund_started_at: null, status: "refund_pending" }).eq("id", orderId);
+    throw e;
   }
-  // Claim the order so a concurrent call (cron + admin) can't book the refund twice.
-  const { data: claimed } = await db.from("orders").update({ status: "refunded" })
-    .eq("id", orderId).eq("status", order.status).select("id");
-  if (!claimed?.length) return;
+  // Money is back: book it whatever the status moved to meanwhile (e.g. paid -> in_progress).
+  await db.from("orders").update({ status: "refunded" }).eq("id", orderId);
 
   if (amount > 0) {
     const earnings = partial

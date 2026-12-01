@@ -14,6 +14,14 @@ export function toMoyasarAmount(priceCents: number, currency: string): number | 
 }
 
 /** Constant-time string comparison (length leaks only). */
+/** Per-order token for the invoice callback URL (HMAC-SHA256 of the order id with the webhook
+ *  secret), so the raw secret never appears in a URL that Moyasar stores or a gateway logs. */
+export async function callbackToken(secret: string, orderId: string): Promise<string> {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const sig = new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(`moyasar-callback:${orderId}`)));
+  return Array.from(sig, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
 export function safeEqual(a: string, b: string): boolean {
   const enc = new TextEncoder();
   const x = enc.encode(a);
