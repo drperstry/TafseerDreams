@@ -46,7 +46,7 @@ External: Stripe (Connect, Apple/Google Pay) · Expo Push (APNs/FCM) · LiveKit 
 | `profiles` | One row per auth user: role (`user`/`mofaser`/`admin`), `locale`, rating, counters, availability, `avg_response_minutes` |
 | `mofaser_applications` | Requests to become an interpreter (admin reviews) |
 | `services` | Interpreter offerings: kind (text / voice_call), price, SLA hours, express, `max_followups` |
-| `orders` | Purchased request: status, payment method, SLA deadline, `first_response_at`, follow-ups, `dream_fulfilled_at` |
+| `orders` | Purchased request: status, payment method, SLA deadline, `first_response_at`, follow-ups, `dream_fulfilled_at`, opt-in `ai_summary` |
 | `conversations`, `conversation_members`, `messages` | Text chat (order, support, admin channel). Contact info masked by trigger |
 | `ledger_entries` | Earnings/commission ledger |
 | `follows`, `reviews`, `offers`, `broadcasts` | Social, ratings (with interpreter reply), offers to followers, admin broadcasts |
@@ -66,6 +66,8 @@ External: Stripe (Connect, Apple/Google Pay) · Expo Push (APNs/FCM) · LiveKit 
 - **Feature switches:** `app_settings.feature_*`, `require_feature()` and guard triggers on inserts. The app hides switched-off features through `useFeatures()`.
 - **Complaints:** `open_complaint` / `add_complaint_message` / `set_complaint_status`. A trigger then notifies the user and calls `whatsapp` to send the message. Inbound WhatsApp goes through the `whatsapp` webhook to `whatsapp_inbound()`.
 - **Calls:** `calls` issues a LiveKit token scoped to one room, with a TTL equal to the purchased minutes.
+- **AI summary (opt-in, `feature_ai_summary`, off by default):** the dreamer can tick «ملخص آلي للمفسر» on the request screen; `payments` stores `orders.ai_summary_opt_in`. The `orders_ai_summary` trigger (AFTER UPDATE OF status → `paid`, switch on, no summary yet) makes one pg_net call to `ai-summary`, which sends the dream text to the Anthropic Messages API (cheapest current model, low effort, 500 max tokens, 20s timeout) and stores a short structured summary (symbols, emotions, people, setting; not an interpretation) in the dreamer's language in `orders.ai_summary` / `ai_summary_at`, only if still empty (idempotent). Readable through `orders_read` (dreamer, interpreter, admins; accepted: it is the dreamer's own text); the app shows it only to the interpreter/admin as a collapsible card in the chat. The dream text is never logged.
+- **Admin analytics:** `admin_analytics(days)` (admins only, one call per screen load) returns totals for the last N Makkah days (orders by status, GMV, net revenue, commission, refunds, new users/interpreters, active interpreters, avg first reply, open/overdue complaints) and a daily series of paid orders + gross sales; uses `orders_created_idx`. Screen: Manage → Analytics (7/30/90 days, pull to refresh, bar chart from plain Views).
 - **Language:** the app stores its language in AsyncStorage and keeps `profiles.locale` in sync on sign-in and when the user switches language.
 
 ## 5. Scheduled jobs (pg_cron, pure SQL)
@@ -89,11 +91,12 @@ External: Stripe (Connect, Apple/Google Pay) · Expo Push (APNs/FCM) · LiveKit 
 | `account` | yes | Account deletion |
 | `maintenance` | service | SLA refunds, cleanup |
 | `whatsapp` | **no** (Meta signature-verified) | Complaint bridge |
+| `ai-summary` | service | Opt-in AI dream summary (woken by the `orders_ai_summary` trigger) |
 
 Deploy:
 ```bash
 supabase functions deploy payments push passkey calls account maintenance
-supabase functions deploy stripe-webhook whatsapp --no-verify-jwt
+supabase functions deploy stripe-webhook whatsapp ai-summary --no-verify-jwt
 ```
 
 ## 7. Deployment

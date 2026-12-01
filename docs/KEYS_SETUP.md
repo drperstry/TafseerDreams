@@ -118,6 +118,16 @@ Set the webhook URL to `https://<ref>.supabase.co/functions/v1/whatsapp` and sub
 
 ---
 
+## 8b. AI dream summary: Anthropic API (Feature: `feature_ai_summary`, off by default)
+
+| Value | Where to get it | Where to set it |
+|---|---|---|
+| `ANTHROPIC_API_KEY` (**secret**) | console.anthropic.com → API keys (set a monthly spend limit there) | Function secret (used only by `ai-summary`) |
+
+Deploy with `supabase functions deploy ai-summary --no-verify-jwt` (it accepts only the service-role key, sent by the `orders_ai_summary` SQL trigger through Vault), then turn on **Settings → Features → AI dream summary**. Only orders whose dreamer turned on the opt-in switch are sent; the dream text is never logged. Without the key the function returns 503 and no summary is shown.
+
+---
+
 ## 9. App build & branding (EAS / Vercel)
 
 | Variable | Purpose | Default |
@@ -138,7 +148,8 @@ supabase secrets set \
   LIVEKIT_URL=wss://<x>.livekit.cloud LIVEKIT_API_KEY=... LIVEKIT_API_SECRET=... \
   PASSKEY_RP_ID=tafseer.app PASSKEY_RP_NAME=Tafseer PASSKEY_ORIGINS="https://tafseer.app" \
   EXPO_ACCESS_TOKEN=... \
-  WHATSAPP_TOKEN=... WHATSAPP_PHONE_NUMBER_ID=... WHATSAPP_VERIFY_TOKEN=... WHATSAPP_APP_SECRET=...
+  WHATSAPP_TOKEN=... WHATSAPP_PHONE_NUMBER_ID=... WHATSAPP_VERIFY_TOKEN=... WHATSAPP_APP_SECRET=... \
+  ANTHROPIC_API_KEY=...
 ```
 
 ## Checklist
@@ -152,6 +163,7 @@ supabase secrets set \
 - [ ] Google OAuth (or turn off `feature_google_signin`)
 - [ ] Twilio WhatsApp sender (or turn off `feature_phone_signin`)
 - [ ] Meta WhatsApp Cloud API (optional; complaints still work in-app)
+- [ ] Anthropic API key (optional; only if you turn on `feature_ai_summary`)
 
 ## Key rotation
 - Rotate a function secret with `supabase secrets set NAME=new`. Functions pick it up on the next invocation.

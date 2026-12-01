@@ -8,19 +8,22 @@ import { money } from "@/lib/format";
 import { serviceKindLabel, t } from "@/lib/i18n";
 import { usePay } from "@/lib/pay";
 import { callFn, supabase } from "@/lib/supabase";
-import { space } from "@/lib/theme";
+import { space, useTheme } from "@/lib/theme";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import type { Service } from "@/lib/types";
 
 export default function NewOrder() {
   const { serviceId, offerId } = useLocalSearchParams<{ serviceId: string; offerId?: string }>();
   const pay = usePay();
   const { features } = useFeatures();
+  const c = useTheme();
   const [service, setService] = useState<(Service & { profiles: { display_name: string } }) | null>(null);
   const [dream, setDream] = useState("");
   const [gender, setGender] = useState<string>("");
   const [marital, setMarital] = useState<string>("");
   const [when, setWhen] = useState<string>("");
   const [anonymous, setAnonymous] = useState(true);
+  const [aiSummary, setAiSummary] = useState(false);
   const [payReady, setPayReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [discount, setDiscount] = useState(0);
@@ -60,6 +63,7 @@ export default function NewOrder() {
         offer_id: offerId || null,
         dream_text: dream,
         is_anonymous: anonymous,
+        ai_summary_opt_in: features.ai_summary && aiSummary,
         dreamer_context: { [t("dreamerGender")]: gender, [t("maritalStatus")]: marital, [t("dreamTime")]: when },
       });
       if (!res.free && chosen === "bank_transfer") {
@@ -110,6 +114,18 @@ export default function NewOrder() {
         <Txt>{t("anonymous")}</Txt>
         <Switch value={anonymous} onValueChange={setAnonymous} />
       </Row>
+      {features.ai_summary ? (
+        <View style={{ gap: space(1) }}>
+          <Row style={{ justifyContent: "space-between" }}>
+            <Row style={{ flex: 1 }}>
+              <Ionicons name="sparkles-outline" size={18} color={c.primary} accessibilityElementsHidden importantForAccessibility="no" />
+              <Txt style={{ flex: 1 }}>{t("aiSummaryOptIn")}</Txt>
+            </Row>
+            <Switch value={aiSummary} onValueChange={setAiSummary} accessibilityLabel={t("aiSummaryOptIn")} accessibilityHint={t("aiSummaryPrivacy")} />
+          </Row>
+          <Txt muted size={12}>{t("aiSummaryPrivacy")}</Txt>
+        </View>
+      ) : null}
       <Txt muted size={12}>{t("disclaimer")}</Txt>
       {features.bundles && credits > 0 ? (
         <Row style={{ justifyContent: "space-between" }}>

@@ -43,3 +43,6 @@ verify_jwt = false
 
 [functions.whatsapp]
 verify_jwt = false
+
+[functions.ai-summary]
+verify_jwt = false

@@ -37,7 +37,7 @@ export default function Chat() {
   const loadMeta = useCallback(async () => {
     const [cv, ord, members] = await Promise.all([
       supabase.from("conversations").select("kind, is_open, subject").eq("id", id).single(),
-      supabase.from("orders").select("id, status, service_kind, user_id, mofaser_id, is_anonymous, followups_used, services(max_followups), call_slots(starts_at)").eq("conversation_id", id).maybeSingle(),
+      supabase.from("orders").select("id, status, service_kind, user_id, mofaser_id, is_anonymous, followups_used, ai_summary_opt_in, ai_summary, services(max_followups), call_slots(starts_at)").eq("conversation_id", id).maybeSingle(),
       supabase.from("conversation_members").select("user_id, profiles(display_name, role)").eq("conversation_id", id).neq("user_id", profile!.id),
     ]);
     setConv(cv.data);
@@ -134,6 +134,8 @@ export default function Chat() {
     || (order?.service_kind === "voice_call" && ["paid", "in_progress", "answered"].includes(order?.status)));
   const isMofaserHere = order?.mofaser_id === profile?.id;
   const isAdmin = profile?.role === "admin";
+  const [summaryOpen, setSummaryOpen] = useState(false);
+  const showSummary = (isMofaserHere || isAdmin) && order?.ai_summary_opt_in && order.status !== "pending_payment";
 
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: c.bg }} behavior={Platform.OS === "ios" ? "padding" : undefined} keyboardVerticalOffset={90}>
@@ -156,6 +158,26 @@ export default function Chat() {
           </Row>
           {!isMofaserHere && order.status === "answered" && order.services ? (
             <Txt muted>{t("followupsLeft", { n: Math.max(0, order.services.max_followups - order.followups_used) })}</Txt>
+          ) : null}
+          {showSummary ? (
+            <View style={{ borderTopWidth: 1, borderTopColor: c.border, paddingTop: space(2), gap: space(1.5) }}>
+              <Pressable onPress={() => { if (!summaryOpen && !order.ai_summary) loadMeta(); setSummaryOpen((v) => !v); }} accessibilityRole="button" accessibilityLabel={t("aiSummary")}
+                accessibilityState={{ expanded: summaryOpen }} hitSlop={6}>
+                <Row style={{ justifyContent: "space-between" }}>
+                  <Row>
+                    <Ionicons name="sparkles" size={16} color={c.primary} />
+                    <Txt bold>{t("aiSummary")}</Txt>
+                  </Row>
+                  <Ionicons name={summaryOpen ? "chevron-up" : "chevron-down"} size={18} color={c.muted} />
+                </Row>
+              </Pressable>
+              {summaryOpen ? (
+                <>
+                  {order.ai_summary ? <Txt selectable>{order.ai_summary}</Txt> : <Txt muted>{t("aiSummaryPending")}</Txt>}
+                  <Txt muted size={12}>{t("aiSummaryNote")}</Txt>
+                </>
+              ) : null}
+            </View>
           ) : null}
           {slot?.starts_at ? <Txt bold>{t("callScheduledAt", { when: dateTime(slot.starts_at) })}</Txt> : null}
           {bookable && !isMofaserHere ? (

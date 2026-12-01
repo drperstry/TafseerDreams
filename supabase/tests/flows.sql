@@ -716,6 +716,81 @@ do $$ declare sid uuid := current_setting('test.bu')::uuid; oid uuid; begin
   if (select status from orders where id = '00000000-0000-0000-0000-0000000000f1') <> 'refund_pending' then raise exception 'FAIL in-progress SLA'; end if;
   raise notice 'ok 24: release audit';
 end $$;
+-- 28a. AI summary: an opted-in order that becomes paid wakes the ai-summary
+--      function once (only with the switch on); not for opted-out orders.
+reset role;
+create table public._test_http (url text, body jsonb);
+create or replace function net.http_post(url text, headers jsonb, body jsonb) returns bigint
+language sql as $$ insert into public._test_http values (url, body) returning 1::bigint $$;
+create or replace view vault.decrypted_secrets as
+  select 'project_url'::text as name, 'https://proj.example'::text as decrypted_secret
+  union all select 'service_role_key', 'srk';
+do $$ declare sid uuid; mid uuid; o1 uuid; o2 uuid; o3 uuid; u uuid := '00000000-0000-0000-0000-00000000000c'; begin
+  if (select feature_ai_summary from app_settings where id = 1) then raise exception 'FAIL ai summary should default off'; end if;
+  select id, mofaser_id into sid, mid from services where kind = 'text' and coalesce(bundle_size, 1) = 1 and price_cents > 0 limit 1;
+  perform set_config('request.jwt.claim.role', 'service_role', false);
+  insert into orders (user_id, mofaser_id, service_id, service_kind, dream_text, price_cents, currency, commission_percent, commission_cents, mofaser_earnings_cents, payment_method, ai_summary_opt_in)
+  values (u, mid, sid, 'text', 'رأيت أني أطير فوق البحر', 3000, 'SAR', 20, 600, 2400, 'card', true) returning id into o1;
+  insert into orders (user_id, mofaser_id, service_id, service_kind, dream_text, price_cents, currency, commission_percent, commission_cents, mofaser_earnings_cents, payment_method, ai_summary_opt_in)
+  values (u, mid, sid, 'text', 'رأيت أني أطير فوق البحر', 3000, 'SAR', 20, 600, 2400, 'card', false) returning id into o2;
+  insert into orders (user_id, mofaser_id, service_id, service_kind, dream_text, price_cents, currency, commission_percent, commission_cents, mofaser_earnings_cents, payment_method, ai_summary_opt_in)
+  values (u, mid, sid, 'text', 'رأيت أني أطير فوق البحر', 3000, 'SAR', 20, 600, 2400, 'card', true) returning id into o3;
+  -- switch off: no call
+  update orders set status = 'paid', paid_at = now() where id = o3;
+  if exists (select 1 from _test_http) then raise exception 'FAIL ai summary called with switch off'; end if;
+  update app_settings set feature_ai_summary = true where id = 1;
+  update orders set status = 'paid', paid_at = now() where id in (o1, o2);
+  if (select count(*) from _test_http) <> 1
+     or (select body ->> 'order_id' from _test_http) <> o1::text
+     or (select url from _test_http) <> 'https://proj.example/functions/v1/ai-summary' then
+    raise exception 'FAIL ai summary call %', (select jsonb_agg(to_jsonb(h)) from _test_http h); end if;
+  -- moving on (in_progress) and other updates don't call again
+  update orders set status = 'in_progress' where id = o1;
+  update orders set ai_summary = '- رموز: البحر', ai_summary_at = now() where id = o1;
+  if (select count(*) from _test_http) <> 1 then raise exception 'FAIL ai summary called twice'; end if;
+  update app_settings set feature_ai_summary = false where id = 1;
+  perform set_config('test.ai', o1::text, false);
+  perform set_config('request.jwt.claim.role', 'authenticated', false);
+end $$;
+-- the interpreter can read it, a stranger cannot; clients can't write it
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+set role authenticated;
+do $$ begin
+  if (select ai_summary from orders where id = current_setting('test.ai')::uuid) is null then raise exception 'FAIL interpreter cannot read summary'; end if;
+  update orders set ai_summary = 'x' where id = current_setting('test.ai')::uuid;
+end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000d');
+do $$ begin
+  if exists (select 1 from orders where id = current_setting('test.ai')::uuid) then raise exception 'FAIL stranger reads summary'; end if;
+end $$;
+reset role;
+do $$ begin
+  if (select ai_summary from orders where id = current_setting('test.ai')::uuid) <> '- رموز: البحر' then raise exception 'FAIL client changed summary'; end if;
+  raise notice 'ok 28a: ai summary opt-in trigger';
+end $$;
+drop table public._test_http;
+create or replace function net.http_post(url text, headers jsonb, body jsonb) returns bigint language sql as $$ select 1::bigint $$;
+create or replace view vault.decrypted_secrets as select 'x'::text as name, 'y'::text as decrypted_secret where false;
+-- 28b. admin analytics: admins only, totals + one series row per day
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+set role authenticated;
+do $$ begin
+  perform admin_analytics(7);
+  raise exception 'FAIL non-admin analytics';
+exception when others then if sqlerrm like 'FAIL%' then raise; end if;
+end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+do $$ declare r jsonb; begin
+  r := admin_analytics(7);
+  if jsonb_array_length(r -> 'series') <> 7 then raise exception 'FAIL series length %', r -> 'series'; end if;
+  if (r ->> 'paid_orders')::int < 2 or (r ->> 'gmv_cents')::int < 6000 then raise exception 'FAIL totals %', r; end if;
+  if (select sum((d ->> 'orders')::int) from jsonb_array_elements(r -> 'series') d) <> (r ->> 'paid_orders')::int then
+    raise exception 'FAIL series sum %', r; end if;
+  if (r ->> 'revenue_cents')::bigint <> (r ->> 'gmv_cents')::bigint - (r ->> 'refunds_cents')::bigint then raise exception 'FAIL revenue'; end if;
+  if (r -> 'orders_by_status' ->> 'paid') is null or r ->> 'currency' is null or (r ->> 'new_users')::int < 3 then raise exception 'FAIL fields %', r; end if;
+  if jsonb_array_length(admin_analytics(1000) -> 'series') <> 366 then raise exception 'FAIL days clamp'; end if;
+  raise notice 'ok 28b: admin analytics';
+end $$;
 reset role;
 select housekeeping();
 \echo ALL FLOW TESTS PASSED

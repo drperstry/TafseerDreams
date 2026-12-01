@@ -61,6 +61,8 @@ serve(async (req, body) => {
         dream_text: dream_text.trim().slice(0, 6000),
         dreamer_context: context,
         is_anonymous: is_anonymous !== false,
+        // Dreamer agreed to send the dream text to an AI provider for a summary (SQL trigger orders_ai_summary).
+        ai_summary_opt_in: body.ai_summary_opt_in === true,
         price_cents: free ? 0 : c.priceCents,
         currency: settings.currency,
         commission_percent: c.commissionPercent,
