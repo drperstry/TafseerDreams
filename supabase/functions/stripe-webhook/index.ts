@@ -9,32 +9,63 @@ Deno.serve(async (req) => {
   let event;
   try {
     event = await stripe.webhooks.constructEventAsync(
-      raw, sig!, Deno.env.get("STRIPE_WEBHOOK_SECRET")!, undefined, cryptoProvider,
+      raw, sig ?? "", Deno.env.get("STRIPE_WEBHOOK_SECRET")!, undefined, cryptoProvider,
     );
-  } catch (e) {
-    return new Response(`bad signature: ${(e as Error).message}`, { status: 400 });
+  } catch {
+    return new Response("bad signature", { status: 400 });
   }
   const db = admin();
 
   switch (event.type) {
     case "payment_intent.succeeded": {
-      const orderId = (event.data.object as any).metadata?.order_id;
-      if (orderId) await activateOrder(db, orderId);
+      const pi = event.data.object as any;
+      const orderId = pi.metadata?.order_id;
+      if (!orderId) break;
+      const { data: order } = await db.from("orders")
+        .select("id, status, user_id, price_cents, currency, payment_intent_id").eq("id", orderId).maybeSingle();
+      // Only the PaymentIntent we created for this order, for the full amount, can activate it.
+      if (!order || order.payment_intent_id !== pi.id
+        || pi.amount_received < order.price_cents
+        || String(pi.currency).toLowerCase() !== String(order.currency).toLowerCase()) {
+        await notifyAdmins(db, "⚠️ دفعة لا تطابق الطلب", `${pi.id} → ${orderId}`, { type: "payment_mismatch", order_id: orderId });
+        break;
+      }
+      if (order.status === "pending_payment") {
+        await activateOrder(db, orderId);
+      } else if (order.status === "cancelled") {
+        // Paid after the order expired or was cancelled: never keep money without delivering.
+        await stripe.refunds.create(
+          { payment_intent: pi.id, reverse_transfer: !!pi.transfer_data, refund_application_fee: !!pi.application_fee_amount, metadata: { reason: "late_payment" } },
+          { idempotencyKey: `late-refund-${pi.id}` },
+        );
+        await db.from("notifications").insert({
+          user_id: order.user_id, title: "تم استرداد المبلغ",
+          body: "انتهت صلاحية الطلب قبل اكتمال الدفع، وأعدنا لك المبلغ كاملاً",
+          data: { type: "order", order_id: orderId },
+        });
+      }
       break;
     }
-    case "payment_intent.payment_failed": {
-      const orderId = (event.data.object as any).metadata?.order_id;
-      if (orderId) await db.from("orders").update({ status: "cancelled" }).eq("id", orderId).eq("status", "pending_payment");
+    case "payment_intent.canceled": {
+      // A failed attempt is not final (the user can retry); only a cancelled intent ends the order.
+      const pi = event.data.object as any;
+      const orderId = pi.metadata?.order_id;
+      if (orderId) {
+        await db.from("orders").update({ status: "cancelled" })
+          .eq("id", orderId).eq("payment_intent_id", pi.id).eq("status", "pending_payment");
+      }
       break;
     }
     case "charge.dispute.created": {
       const pi = (event.data.object as any).payment_intent;
-      const { data: admins } = await db.from("profiles").select("id").eq("role", "admin");
-      await db.from("notifications").insert((admins ?? []).map((a) => ({
-        user_id: a.id, title: "⚠️ اعتراض على عملية دفع", body: String(pi), data: { type: "dispute" },
-      })));
+      await notifyAdmins(db, "⚠️ اعتراض على عملية دفع", String(pi), { type: "dispute" });
       break;
     }
   }
   return new Response(JSON.stringify({ received: true }), { headers: { "Content-Type": "application/json" } });
 });
+
+async function notifyAdmins(db: ReturnType<typeof admin>, title: string, body: string, data: Record<string, unknown>) {
+  const { data: admins } = await db.from("profiles").select("id").eq("role", "admin");
+  if (admins?.length) await db.from("notifications").insert(admins.map((a) => ({ user_id: a.id, title, body, data })));
+}

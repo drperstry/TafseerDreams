@@ -94,7 +94,7 @@ After that, admins assign every other role inside the app.
 ### 2. Stripe (Apple Pay / Google Pay / card)
 - Create an Apple Merchant ID and upload the Stripe CSR in the Stripe Dashboard (Apple Pay settings).
 - Turn on Connect (Express) so mofasers get paid out automatically.
-- Add a webhook to `https://<ref>.supabase.co/functions/v1/stripe-webhook` for these events: `payment_intent.succeeded`, `payment_intent.payment_failed`, `charge.dispute.created`.
+- Add a webhook to `https://<ref>.supabase.co/functions/v1/stripe-webhook` for these events: `payment_intent.succeeded`, `payment_intent.canceled`, `charge.dispute.created`.
 - App Store: consultations are *real-time person-to-person services* (guideline 3.1.3(d)), so Apple Pay can be used instead of In-App Purchase.
 - Saudi alternative: Moyasar or HyperPay also support Apple Pay and mada. Only `payments/index.ts` and `stripe-webhook` would need swapping.
 

@@ -167,8 +167,11 @@ serve(async (req, body) => {
     }
 
     case "cancel_pending": {
-      await db.from("orders").update({ status: "cancelled" })
-        .eq("id", body.order_id).eq("user_id", caller.user.id).eq("status", "pending_payment");
+      const { data: rows } = await db.from("orders").update({ status: "cancelled" })
+        .eq("id", body.order_id).eq("user_id", caller.user.id).eq("status", "pending_payment").select("payment_intent_id");
+      const pi = rows?.[0]?.payment_intent_id;
+      // Stop the intent too, so it can't be paid after the order is gone (a late payment is refunded by the webhook).
+      if (pi) await stripe.paymentIntents.cancel(pi).catch(() => {});
       return json({ ok: true });
     }
 

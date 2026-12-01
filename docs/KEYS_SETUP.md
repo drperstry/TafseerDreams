@@ -53,7 +53,7 @@ Server-side notification texts follow `profiles.locale` (ar/en) automatically.
 |---|---|---|
 | Publishable key `pk_...` | Stripe → Developers → API keys | `EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY` |
 | Secret key `sk_...` (**secret**) | Stripe → Developers → API keys | `supabase secrets set STRIPE_SECRET_KEY=...` |
-| Webhook signing secret `whsec_...` (**secret**) | Stripe → Webhooks → add endpoint `https://<ref>.supabase.co/functions/v1/stripe-webhook` with events `payment_intent.succeeded`, `payment_intent.payment_failed`, `charge.dispute.created` | `supabase secrets set STRIPE_WEBHOOK_SECRET=...` |
+| Webhook signing secret `whsec_...` (**secret**) | Stripe → Webhooks → add endpoint `https://<ref>.supabase.co/functions/v1/stripe-webhook` with events `payment_intent.succeeded`, `payment_intent.canceled`, `charge.dispute.created` | `supabase secrets set STRIPE_WEBHOOK_SECRET=...` |
 | Apple Merchant ID, e.g. `merchant.app.tafseer` | Apple Developer → Identifiers → Merchant IDs; upload Stripe's CSR in Stripe → Settings → Apple Pay | `EXPO_PUBLIC_APPLE_MERCHANT_ID` |
 | Connect (Express) | Stripe → Connect → enable | Nothing to set; interpreters onboard from the app |
 | `APP_LINK_BASE` | Your app scheme, default `tafseer://` | `supabase secrets set APP_LINK_BASE=tafseer://` (Connect return links) |
