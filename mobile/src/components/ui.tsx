@@ -1,12 +1,15 @@
 import { Image } from "expo-image";
-import { useState, type ReactNode } from "react";
+import { Link, type Href } from "expo-router";
+import { useContext, useState, type ReactNode } from "react";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { LinearGradient } from "expo-linear-gradient";
 import {
   ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, Text, TextInput, View,
   type SwitchProps, type TextInputProps, type TextStyle, type ViewStyle,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, type Edge } from "react-native-safe-area-context";
+import { HeaderShownContext } from "expo-router/react-navigation";
+import { BottomTabBarHeightContext } from "expo-router/tabs";
 import { FONT } from "@/lib/fonts";
 import { useFontScale } from "@/lib/fontScale";
 import { isRTL, t } from "@/lib/i18n";
@@ -16,9 +19,17 @@ export function Screen({ children, scroll = true, onRefresh, refreshing = false,
   children: ReactNode; scroll?: boolean; onRefresh?: () => void; refreshing?: boolean; padded?: boolean;
 }) {
   const c = useTheme();
-  const style = { padding: padded ? space(4) : 0, gap: space(3) };
+  // Keep content out of the notch / Dynamic Island / home indicator: pad the top only when
+  // no navigation header does it, and the bottom only when no tab bar does it.
+  const headerShown = useContext(HeaderShownContext);
+  const inTabs = useContext(BottomTabBarHeightContext) !== undefined;
+  const edges: Edge[] = ["left", "right"];
+  if (!headerShown) edges.push("top");
+  if (!inTabs) edges.push("bottom");
+  // Comfortable reading width on iPad and desktop web.
+  const style: ViewStyle = { padding: padded ? space(4) : 0, gap: space(3), width: "100%", maxWidth: 760, alignSelf: "center" };
   return (
-    <SafeAreaView edges={["bottom"]} style={{ flex: 1, backgroundColor: c.bg }}>
+    <SafeAreaView edges={edges} style={{ flex: 1, backgroundColor: c.bg }}>
       {scroll ? (
         <ScrollView
           contentContainerStyle={style}
@@ -103,9 +114,22 @@ export function Input({ label, ...props }: TextInputProps & { label?: string }) 
   );
 }
 
-export function Card({ children, onPress, style, accessibilityLabel }: { children: ReactNode; onPress?: () => void; style?: ViewStyle; accessibilityLabel?: string }) {
+/** `href` makes the card a real link (<a> on the web, crawlable); `onPress` a button. */
+export function Card({ children, onPress, href, style, accessibilityLabel }: {
+  children: ReactNode; onPress?: () => void; href?: Href; style?: ViewStyle; accessibilityLabel?: string;
+}) {
   const c = useTheme();
   const base: ViewStyle = { backgroundColor: c.card, borderRadius: radius, padding: space(4), gap: space(2), ...softShadow(c) };
+  if (href) {
+    return (
+      <Link href={href} asChild>
+        {/* Link's Slot passes only plain styles through (no pressed-state function). */}
+        <Pressable accessibilityLabel={accessibilityLabel} style={StyleSheet.flatten([base, style])}>
+          {children}
+        </Pressable>
+      </Link>
+    );
+  }
   if (!onPress) return <View style={[base, style]}>{children}</View>;
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel} onPress={onPress}

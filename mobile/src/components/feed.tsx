@@ -1,5 +1,5 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { router, useFocusEffect } from "expo-router";
+import { useFocusEffect } from "expo-router";
 import { useCallback, useRef, useState } from "react";
 import { FlatList, View } from "react-native";
 import { Avatar, Badge, Card, Empty, Hero, Row, Txt, Verified } from "@/components/ui";
@@ -12,7 +12,7 @@ import { space, useTheme } from "@/lib/theme";
 export function FeedCard({ p }: { p: FeedPost }) {
   const c = useTheme();
   return (
-    <Card onPress={() => router.push(`/feed/${p.id}`)}>
+    <Card href={`/feed/${p.id}`}>
       <Row style={{ justifyContent: "space-between" }}>
         <Row style={{ flex: 1 }}>
           <Avatar uri={p.mofaser?.avatar_url} name={p.mofaser?.display_name} size={32} />

@@ -4,6 +4,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { Room, RoomEvent, Track, type RemoteParticipant } from "livekit-client";
 import { useEffect, useRef, useState } from "react";
 import { Alert, View } from "react-native";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { Avatar, Button, Row, Txt } from "@/components/ui";
 import { duration } from "@/lib/format";
 import { t } from "@/lib/i18n";
@@ -75,8 +76,8 @@ export default function Call() {
       <View style={{ alignItems: "center", gap: space(3) }}>
         <Avatar name={name ?? "…"} size={120} />
         <Txt size={24} bold>{name ?? t("connecting")}</Txt>
-        <Txt muted>{other ? `${duration(elapsed)} / ${maxMinutes}:00` : "📞"}</Txt>
-        {speaking ? <Txt>🔊</Txt> : null}
+        {other ? <Txt muted>{`${duration(elapsed)} / ${maxMinutes}:00`}</Txt> : <Ionicons name="call-outline" size={22} color={c.muted} accessibilityLabel={t("connecting")} />}
+        {speaking ? <Ionicons name="volume-high-outline" size={24} color={c.primary} accessibilityLabel={t("speaking")} /> : null}
       </View>
       <Row gap={4}>
         <Button title={micOn ? t("mute") : t("unmute")} variant="secondary" onPress={toggleMic} style={{ minWidth: 120 }} />

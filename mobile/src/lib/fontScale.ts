@@ -12,7 +12,10 @@ const listeners = new Set<() => void>();
 export async function initFontScale(): Promise<void> {
   try {
     const saved = await AsyncStorage.getItem(KEY);
-    if (saved && saved in FONT_SCALES) current = saved as FontScaleKey;
+    if (saved && saved in FONT_SCALES && saved !== current) {
+      current = saved as FontScaleKey;
+      listeners.forEach((l) => l()); // web reads it after the first render
+    }
   } catch {}
 }
 
@@ -25,7 +28,8 @@ export async function setFontScale(k: FontScaleKey): Promise<void> {
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
 
 export function useFontScaleKey(): FontScaleKey {
-  return useSyncExternalStore(subscribe, () => current, () => current);
+  // Server snapshot = the prerendered web pages (normal size); the saved size applies after hydration.
+  return useSyncExternalStore(subscribe, () => current, () => "normal");
 }
 
 /** Multiplier for font sizes; components re-render when the user changes it. */

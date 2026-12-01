@@ -1,4 +1,5 @@
 import { useColorScheme } from "react-native";
+import { useHydrated } from "./hydrated";
 
 // Brand palette of the «رموز الرؤى» mark (assets/brand/mark.svg): teal and steel blue, with a moon-gold highlight.
 // Calm and neutral (works for women and men alike), modern and clean.
@@ -6,7 +7,7 @@ const light = {
   bg: "#F4F8FA",
   card: "#FFFFFF",
   text: "#1C2B36",
-  muted: "#6B7E8B",
+  muted: "#5C6E7B",         // 4.5:1+ on bg, card and primarySoft (WCAG AA)
   border: "#E1EAEF",
   primary: "#237F9C",       // deeper logo teal: readable with white text
   primaryText: "#FFFFFF",
@@ -51,8 +52,11 @@ const dark: typeof light = {
   bubbleOtherText: "#E9F2F6",
 };
 export type Theme = typeof light;
+export const themes = { light, dark };
 export function useTheme(): Theme {
-  return useColorScheme() === "dark" ? dark : light;
+  const scheme = useColorScheme();
+  // Web pages are prerendered in light mode; dark applies right after hydration (no mismatch).
+  return useHydrated() && scheme === "dark" ? dark : light;
 }
 export const radius = 20;
 export const space = (n: number) => n * 4;

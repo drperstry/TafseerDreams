@@ -4,7 +4,9 @@
 // Native builds use pay.tsx (Stripe React Native); neither file imports the other's packages.
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Elements, PaymentElement, useElements, useStripe } from "@stripe/react-stripe-js";
-import { loadStripe, type Appearance, type Stripe } from "@stripe/stripe-js";
+// "/pure": Stripe.js is fetched only when a payment starts (not on every page load).
+import type { Appearance, Stripe } from "@stripe/stripe-js";
+import { loadStripe } from "@stripe/stripe-js/pure";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { Alert, Modal, Pressable, ScrollView, useColorScheme, View } from "react-native";
 import { Button, Card, Txt } from "@/components/ui";

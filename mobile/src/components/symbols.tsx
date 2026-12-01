@@ -12,10 +12,10 @@ import { space, useTheme } from "@/lib/theme";
  * Searchable A–Z list of dream symbols (one RPC per page; search is debounced).
  * `admin` shows drafts too (RLS lets admins see them) and opens the editor.
  */
-export function SymbolsList({ admin, header }: { admin?: boolean; header?: ReactNode }) {
+export function SymbolsList({ admin, header, initialQuery = "" }: { admin?: boolean; header?: ReactNode; initialQuery?: string }) {
   const c = useTheme();
-  const [q, setQ] = useState("");
-  const [query, setQuery] = useState("");
+  const [q, setQ] = useState(initialQuery);
+  const [query, setQuery] = useState(initialQuery.trim());
   const [letter, setLetter] = useState<string | null>(null);
   const [rows, setRows] = useState<DreamSymbol[]>([]);
   const [refreshing, setRefreshing] = useState(false);
@@ -91,7 +91,7 @@ export function SymbolsList({ admin, header }: { admin?: boolean; header?: React
         const { name, meaning } = symbolText(item);
         return (
           <Card accessibilityLabel={name}
-            onPress={() => router.push(admin ? { pathname: "/admin/symbol", params: { id: item.id } } : `/symbols/${item.id}`)}>
+            {...(admin ? { onPress: () => router.push({ pathname: "/admin/symbol", params: { id: item.id } }) } : { href: `/symbols/${item.id}` as const })}>
             <Row style={{ justifyContent: "space-between" }}>
               <Row style={{ flex: 1 }}>
                 <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: c.primarySoft, alignItems: "center", justifyContent: "center" }}>

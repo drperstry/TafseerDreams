@@ -28,21 +28,26 @@ const secureStorage = {
   },
 };
 
+// Web static rendering (Node, at build time) has no window/localStorage: no session there.
+const isServer = Platform.OS === "web" && typeof window === "undefined";
+
 export const supabase = createClient(SUPABASE_URL || "http://localhost:54321", SUPABASE_ANON_KEY || "anon", {
   auth: {
     storage: Platform.OS === "web" ? AsyncStorage : secureStorage,
-    autoRefreshToken: true,
-    persistSession: true,
+    autoRefreshToken: !isServer,
+    persistSession: !isServer,
     // Web: Google sign-in returns the session in the URL.
     detectSessionInUrl: Platform.OS === "web",
   },
 });
 
 // Only refresh tokens while foregrounded (saves battery + auth requests).
-AppState.addEventListener("change", (state) => {
-  if (state === "active") supabase.auth.startAutoRefresh();
-  else supabase.auth.stopAutoRefresh();
-});
+if (!isServer) {
+  AppState.addEventListener("change", (state) => {
+    if (state === "active") supabase.auth.startAutoRefresh();
+    else supabase.auth.stopAutoRefresh();
+  });
+}
 
 /** Call an Edge Function and surface its `{error}` message. */
 export async function callFn<T = any>(name: string, body: Record<string, unknown>): Promise<T> {

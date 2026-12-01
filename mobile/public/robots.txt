@@ -1,0 +1,23 @@
+# Public: landing, dream symbols, interpreted dreams, interpreter profiles, help and legal pages.
+# Everything else needs an account (and is also marked noindex).
+User-agent: *
+Allow: /
+Disallow: /sign-in
+Disallow: /verify
+Disallow: /auth-callback
+Disallow: /orders
+Disallow: /order/
+Disallow: /inbox
+Disallow: /chat/
+Disallow: /call/
+Disallow: /profile
+Disallow: /manage
+Disallow: /admin/
+Disallow: /notifications
+Disallow: /support
+Disallow: /apply
+Disallow: /complaints
+Disallow: /stories
+
+# Replaced with EXPO_PUBLIC_SITE_URL at build time (scripts/seo/build-sitemap.mjs).
+Sitemap: https://rumooz.app/sitemap.xml

@@ -2,17 +2,19 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { Alert, Pressable, Share, View } from "react-native";
+import { Seo } from "@/components/Seo";
 import { Avatar, Badge, Button, Card, Empty, Row, Screen, Txt, Verified } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { FEED_COLS, type FeedPost } from "@/lib/feed";
 import { dateTime } from "@/lib/format";
 import { isRTL, t } from "@/lib/i18n";
+import { absUrl, breadcrumbLd, clip, SITE_NAME } from "@/lib/seo";
 import { supabase } from "@/lib/supabase";
 import { useTheme } from "@/lib/theme";
 
 export default function FeedPostScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { profile } = useAuth();
+  const { session, profile } = useAuth();
   const c = useTheme();
   const isAdmin = profile?.role === "admin";
   const [p, setP] = useState<FeedPost | null>(null);
@@ -53,10 +55,39 @@ export default function FeedPostScreen() {
     ]);
   }
 
-  if (!p) return <Screen>{loaded ? <Empty text={t("feedEmpty")} /> : <Txt muted>…</Txt>}</Screen>;
+  if (!p) {
+    return (
+      <Screen>
+        <Seo title={t("feedTitle")} description={t("seoFeedDesc")} noindex={loaded} />
+        {loaded ? <Empty text={t("feedEmpty")} /> : <Txt muted>…</Txt>}
+      </Screen>
+    );
+  }
+  const path = `/feed/${p.id}`;
 
   return (
     <Screen onRefresh={load}>
+      <Seo
+        title={t("seoFeedPostTitle", { text: clip(p.dream_text, 50) })}
+        description={clip(`${t("theDream")}: ${p.dream_text}`)}
+        path={path}
+        type="article"
+        noindex={p.status !== "approved"}
+        jsonLd={[
+          {
+            "@context": "https://schema.org",
+            "@type": "Article",
+            headline: clip(p.dream_text, 110),
+            articleBody: `${p.dream_text}\n\n${p.interpretation}`,
+            inLanguage: "ar",
+            url: absUrl(path),
+            ...(p.published_at ? { datePublished: p.published_at } : {}),
+            ...(p.mofaser ? { author: { "@type": "Person", name: p.mofaser.display_name, url: absUrl(`/mofaser/${p.mofaser.id}`) } } : {}),
+            publisher: { "@id": absUrl("/") + "#organization" },
+          },
+          breadcrumbLd([{ name: SITE_NAME, path: "/" }, { name: t("feedTitle"), path: "/feed" }, { name: clip(p.dream_text, 50), path }]),
+        ]}
+      />
       {p.status !== "approved" ? <Badge text={t(`feedStatus_${p.status}`)} tone={p.status === "rejected" ? "danger" : "accent"} /> : null}
 
       <Card>
@@ -85,7 +116,7 @@ export default function FeedPostScreen() {
       ) : null}
 
       {p.mofaser ? (
-        <Card onPress={() => router.push(`/mofaser/${p.mofaser!.id}`)} accessibilityLabel={p.mofaser.display_name}>
+        <Card href={`/mofaser/${p.mofaser.id}`} accessibilityLabel={p.mofaser.display_name}>
           <Txt muted size={12}>{t("interpretedBy")}</Txt>
           <Row gap={3}>
             <Avatar uri={p.mofaser.avatar_url} name={p.mofaser.display_name} size={48} />
@@ -99,6 +130,7 @@ export default function FeedPostScreen() {
       ) : null}
 
       {mine ? <Button title={t("feedWithdraw")} variant="danger" onPress={withdraw} /> : null}
+      {!session ? <Button title={t("signInToAsk")} onPress={() => router.navigate("/sign-in")} /> : null}
       {isAdmin && p.status === "pending" ? (
         <Row>
           <Button title={t("publish")} style={{ flex: 1 }} onPress={() => review(true)} loading={busy} />

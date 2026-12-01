@@ -111,7 +111,7 @@ const config: ExpoConfig = {
     ],
   },
   plugins: [
-    "expo-router",
+    ["expo-router", { sitemap: false }], // no /_sitemap debug page in the web export
     ["expo-secure-store", { faceIDPermission: false }], // no Face ID use: no generic purpose string
     // expo-audio: microphone permission only; no background playback service (no Play foreground-service declaration).
     ["expo-audio", { microphonePermission: MIC_USAGE, recordAudioAndroid: true, enableBackgroundPlayback: false }],
@@ -141,8 +141,9 @@ const config: ExpoConfig = {
     supportsRTL: true,
     eas: { projectId: process.env.EAS_PROJECT_ID },
   },
-  // Web build (Vercel): single-page app exported to dist/ by `expo export -p web`.
-  web: { bundler: "metro", output: "single", favicon: "./assets/favicon.png" },
+  // Web build (Vercel): `expo export -p web` prerenders every route to its own HTML (static output) in dist/.
+  // Favicons, manifest, robots.txt and sitemap.xml live in public/ (see store/SEO.md).
+  web: { bundler: "metro", output: "static" },
   experiments: { typedRoutes: false },
 };
 
