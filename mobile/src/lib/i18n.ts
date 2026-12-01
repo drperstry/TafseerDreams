@@ -400,6 +400,11 @@ const ar = {
   payWebFailed: "تعذّر إتمام الدفع. لم يتم خصم أي مبلغ، حاول مرة أخرى.",
   payWebUnavailable: "الدفع بالبطاقة غير متاح حالياً على الموقع. جرّب التحويل البنكي أو تطبيق الجوال.",
   payWebProcessing: "جارٍ تأكيد الدفع… ستصلك رسالة عند تفعيل الطلب.",
+  // Store assets: privacy policy & terms
+  privacyPolicy: "سياسة الخصوصية",
+  termsOfUse: "شروط الاستخدام",
+  legalAgree: "بالمتابعة فإنك توافق على شروط الاستخدام وسياسة الخصوصية",
+  legalQuestions: "لديك سؤال؟ تواصل معنا عبر الدعم الفني داخل التطبيق.",
 };
 type Dict = typeof ar;
 export type TKey = keyof Dict;
@@ -801,6 +806,11 @@ const en: Dict = {
   payWebFailed: "The payment could not be completed. You were not charged — please try again.",
   payWebUnavailable: "Card payment is not available on the website right now. Try bank transfer or the mobile app.",
   payWebProcessing: "Confirming your payment… you will be notified when the request is active.",
+  // Store assets: privacy policy & terms
+  privacyPolicy: "Privacy policy",
+  termsOfUse: "Terms of use",
+  legalAgree: "By continuing you agree to the Terms of use and Privacy policy",
+  legalQuestions: "Questions? Contact us through Support in the app.",
 };
 const dicts = { ar, en };
 export type Locale = keyof typeof dicts;

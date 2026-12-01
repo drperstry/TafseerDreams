@@ -38,6 +38,9 @@ function RootStack() {
       <Stack.Protected guard={!session}>
         <Stack.Screen name="(auth)" options={{ headerShown: false }} />
       </Stack.Protected>
+      {/* Public pages (signed in or not): store listings and the web link to them. */}
+      <Stack.Screen name="privacy" options={{ title: t("privacyPolicy") }} />
+      <Stack.Screen name="terms" options={{ title: t("termsOfUse") }} />
       <Stack.Protected guard={!!session}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="mofaser/[id]" options={{ title: "" }} />

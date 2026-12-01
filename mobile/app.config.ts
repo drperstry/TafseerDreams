@@ -11,7 +11,7 @@ const config: ExpoConfig = {
   scheme: "tafseer",
   version: "1.0.0",
   orientation: "portrait",
-  icon: "./assets/icon.png",
+  icon: "./assets/icon.png", // 1024x1024, no transparency (App Store); regenerate from assets/logo.jpg
   userInterfaceStyle: "automatic",
   ios: {
     supportsTablet: false,
@@ -19,7 +19,7 @@ const config: ExpoConfig = {
     // Passkeys require an apple-app-site-association file on this domain.
     associatedDomains: [`webcredentials:${PASSKEY_DOMAIN}`],
     infoPlist: {
-      NSMicrophoneUsageDescription: "Used to record your dream as a voice note and for voice consultations.",
+      NSMicrophoneUsageDescription: "Used for live voice consultations with your interpreter (calls are not recorded).",
       UIBackgroundModes: ["audio", "voip", "remote-notification"],
       ITSAppUsesNonExemptEncryption: false,
     },
@@ -27,7 +27,7 @@ const config: ExpoConfig = {
   android: {
     package: BUNDLE_ID,
     adaptiveIcon: {
-      backgroundColor: "#0B1026",
+      backgroundColor: "#FFFFFF", // logo background
       foregroundImage: "./assets/android-icon-foreground.png",
       backgroundImage: "./assets/android-icon-background.png",
       monochromeImage: "./assets/android-icon-monochrome.png",
@@ -40,7 +40,18 @@ const config: ExpoConfig = {
     ["expo-audio", { microphonePermission: "Allow $(PRODUCT_NAME) to use the microphone during voice calls." }],
     ["expo-localization", { supportsRTL: true }],
     "expo-image",
-    ["expo-notifications", { color: "#D4AF37" }],
+    ["expo-notifications", { color: "#237F9C" }], // theme light.primary
+    [
+      // Splash: logo card on the theme background (light.bg / dark.bg in src/lib/theme.ts).
+      "expo-splash-screen",
+      {
+        image: "./assets/splash-icon.png",
+        imageWidth: 200,
+        resizeMode: "contain",
+        backgroundColor: "#F4F8FA",
+        dark: { image: "./assets/splash-icon.png", backgroundColor: "#0E161C" },
+      },
+    ],
     [
       "@stripe/stripe-react-native",
       { merchantIdentifier: process.env.EXPO_PUBLIC_APPLE_MERCHANT_ID ?? "merchant.app.tafseer", enableGooglePay: true },
