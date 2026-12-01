@@ -16,7 +16,7 @@ Notifications.setNotificationHandler({
 });
 
 export async function registerForPush(userId: string): Promise<void> {
-  if (Platform.OS === "web" || !Device.isDevice) return; // web push not used (no VAPID setup)
+  if (Platform.OS === "web" || !Device.isDevice) return; // web: see push.web.ts
   if (Platform.OS === "android") {
     await Notifications.setNotificationChannelAsync("default", {
       name: "default",

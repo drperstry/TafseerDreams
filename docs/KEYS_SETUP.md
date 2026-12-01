@@ -45,18 +45,30 @@ select vault.create_secret('<service-role-key>', 'service_role_key');
 
 Server-side notification texts follow `profiles.locale` (ar/en) automatically.
 
+**Web push (web build, optional).** Browsers get pushes through the Push API with VAPID keys. Without these keys the website simply doesn't ask for notification permission (the in-app bell still works).
+
+| Value | Where to get it | Where to set it |
+|---|---|---|
+| `VAPID_PUBLIC_KEY` | Generate once: `npx web-push generate-vapid-keys` (prints a base64url public key, 87 chars, and private key, 43 chars) | `supabase secrets set VAPID_PUBLIC_KEY=...` **and** the same value as `EXPO_PUBLIC_VAPID_PUBLIC_KEY` in Vercel / `mobile/.env` |
+| `VAPID_PRIVATE_KEY` (**secret**) | Same command | `supabase secrets set VAPID_PRIVATE_KEY=...` (never in the app) |
+| `VAPID_SUBJECT` | A contact URL for push services: `mailto:you@yourdomain` or `https://yourdomain` | `supabase secrets set VAPID_SUBJECT=mailto:...` |
+
+iPhone/iPad: web push works only when the site is added to the Home Screen (iOS 16.4+). Changing the key pair makes every browser re-subscribe on its next visit.
+
 ---
 
 ## 3. Payments: Stripe (Feature: paid requests, Apple Pay / Google Pay / card)
 
 | Value | Where to get it | Where to set it |
 |---|---|---|
-| Publishable key `pk_...` | Stripe → Developers → API keys | `EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY` |
+| Publishable key `pk_...` | Stripe → Developers → API keys | `EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY` (EAS **and** Vercel: the web build uses it for the Stripe Payment Element) |
 | Secret key `sk_...` (**secret**) | Stripe → Developers → API keys | `supabase secrets set STRIPE_SECRET_KEY=...` |
 | Webhook signing secret `whsec_...` (**secret**) | Stripe → Webhooks → add endpoint `https://<ref>.supabase.co/functions/v1/stripe-webhook` with events `payment_intent.succeeded`, `payment_intent.canceled`, `charge.dispute.created` | `supabase secrets set STRIPE_WEBHOOK_SECRET=...` |
 | Apple Merchant ID, e.g. `merchant.app.tafseer` | Apple Developer → Identifiers → Merchant IDs; upload Stripe's CSR in Stripe → Settings → Apple Pay | `EXPO_PUBLIC_APPLE_MERCHANT_ID` |
 | Connect (Express) | Stripe → Connect → enable | Nothing to set; interpreters onboard from the app |
 | `APP_LINK_BASE` | Your app scheme, default `tafseer://` | `supabase secrets set APP_LINK_BASE=tafseer://` (Connect return links) |
+
+**Web card payments** use the same keys. For Apple Pay inside the browser, register your web domain in Stripe → Settings → Payment methods → Payment method domains.
 
 **Bank transfer** needs no keys. Admins fill in the bank name, account name and IBAN in Manage → Settings.
 
@@ -147,7 +159,7 @@ supabase secrets set \
   STRIPE_SECRET_KEY=sk_... STRIPE_WEBHOOK_SECRET=whsec_... APP_LINK_BASE=tafseer:// \
   LIVEKIT_URL=wss://<x>.livekit.cloud LIVEKIT_API_KEY=... LIVEKIT_API_SECRET=... \
   PASSKEY_RP_ID=tafseer.app PASSKEY_RP_NAME=Tafseer PASSKEY_ORIGINS="https://tafseer.app" \
-  EXPO_ACCESS_TOKEN=... \
+  EXPO_ACCESS_TOKEN=... VAPID_PUBLIC_KEY=... VAPID_PRIVATE_KEY=... VAPID_SUBJECT=mailto:... \
   WHATSAPP_TOKEN=... WHATSAPP_PHONE_NUMBER_ID=... WHATSAPP_VERIFY_TOKEN=... WHATSAPP_APP_SECRET=... \
   ANTHROPIC_API_KEY=...
 ```
@@ -156,7 +168,7 @@ supabase secrets set \
 - [ ] Supabase project, `pg_cron` + `pg_net`, `supabase db push`, Vault `project_url` + `service_role_key`
 - [ ] Email OTP template, redirect URLs, first admin
 - [ ] App `.env` / EAS / Vercel: Supabase URL + anon key, EAS project id
-- [ ] Push credentials (APNs, FCM) via `eas credentials`
+- [ ] Push credentials (APNs, FCM) via `eas credentials`; VAPID keys for web push (optional)
 - [ ] Stripe keys + webhook + Apple Merchant ID (or turn off paid requests and use bank transfer)
 - [ ] LiveKit (or turn off `feature_voice_calls`)
 - [ ] Passkey domain files (or turn off `feature_passkeys`)

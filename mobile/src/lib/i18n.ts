@@ -394,6 +394,12 @@ const ar = {
   dailyRevenue: "المبيعات يومياً",
   chartPeak: "الأعلى: {v}",
   chartDay: "يوم {date}: {v}",
+  // Web payments
+  payWebTitle: "إتمام الدفع",
+  payWebPay: "ادفع {amount}",
+  payWebFailed: "تعذّر إتمام الدفع. لم يتم خصم أي مبلغ، حاول مرة أخرى.",
+  payWebUnavailable: "الدفع بالبطاقة غير متاح حالياً على الموقع. جرّب التحويل البنكي أو تطبيق الجوال.",
+  payWebProcessing: "جارٍ تأكيد الدفع… ستصلك رسالة عند تفعيل الطلب.",
 };
 type Dict = typeof ar;
 export type TKey = keyof Dict;
@@ -789,6 +795,12 @@ const en: Dict = {
   dailyRevenue: "Sales per day",
   chartPeak: "Peak: {v}",
   chartDay: "{date}: {v}",
+  // Web payments
+  payWebTitle: "Complete payment",
+  payWebPay: "Pay {amount}",
+  payWebFailed: "The payment could not be completed. You were not charged — please try again.",
+  payWebUnavailable: "Card payment is not available on the website right now. Try bank transfer or the mobile app.",
+  payWebProcessing: "Confirming your payment… you will be notified when the request is active.",
 };
 const dicts = { ar, en };
 export type Locale = keyof typeof dicts;

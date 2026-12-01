@@ -8,7 +8,7 @@ import { APP_NAME, APPLE_MERCHANT_ID, STRIPE_PUBLISHABLE_KEY } from "./config";
 import { t } from "./i18n";
 
 export type PayResult = { error?: { code: string; message: string } };
-export type PayRequest = { clientSecret: string; label: string; amountCents: number; currency: string };
+export type PayRequest = { clientSecret: string; label: string; amountCents: number; currency: string; orderId?: string };
 
 export function PayProvider({ children }: { children: ReactNode }) {
   return (
