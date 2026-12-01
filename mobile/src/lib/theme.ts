@@ -1,6 +1,6 @@
 import { useColorScheme } from "react-native";
 
-// Brand palette from the «رموز الرؤى» logo: teal-cyan (#48A8C0) and steel blue (#6090A8).
+// Brand palette of the «رموز الرؤى» mark (assets/brand/mark.svg): teal and steel blue, with a moon-gold highlight.
 // Calm and neutral (works for women and men alike), modern and clean.
 const light = {
   bg: "#F4F8FA",

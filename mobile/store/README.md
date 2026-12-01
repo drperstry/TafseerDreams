@@ -9,9 +9,10 @@
 | Splash (expo-splash-screen, light `#F4F8FA` / dark `#0E161C` = theme `bg`) | `assets/splash-icon.png`, config in `app.config.ts` |
 | Web favicon | `assets/favicon.png` |
 
-All icons are generated from `assets/logo.jpg` (white background removed for the
-Android foreground/monochrome, logo on a white card for the splash). If the logo
-changes, regenerate them the same way with Python PIL and keep the sizes above.
+All icons are generated from the vector mark `assets/brand/mark.svg` (an eye whose
+iris is a crescent moon with a star, on the brand teal gradient) by
+`node scripts/brand/render-brand.mjs`, which also writes `assets/logo.png` (used in
+the app and on the posters). Edit the SVG, then re-run the script.
 
 Privacy URL for both stores: `https://<web-domain>/privacy` (the Vercel web build;
 `vercel.json` rewrites every path to the SPA, so the route works on direct visits).

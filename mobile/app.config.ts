@@ -11,7 +11,7 @@ const config: ExpoConfig = {
   scheme: "tafseer",
   version: "1.0.0",
   orientation: "portrait",
-  icon: "./assets/icon.png", // 1024x1024, no transparency (App Store); regenerate from assets/logo.jpg
+  icon: "./assets/icon.png", // 1024x1024, no transparency (App Store); regenerate: node scripts/brand/render-brand.mjs
   userInterfaceStyle: "automatic",
   ios: {
     supportsTablet: false,
@@ -27,7 +27,7 @@ const config: ExpoConfig = {
   android: {
     package: BUNDLE_ID,
     adaptiveIcon: {
-      backgroundColor: "#FFFFFF", // logo background
+      backgroundColor: "#237F9C", // brand teal (behind the gradient layer)
       foregroundImage: "./assets/android-icon-foreground.png",
       backgroundImage: "./assets/android-icon-background.png",
       monochromeImage: "./assets/android-icon-monochrome.png",
@@ -42,7 +42,7 @@ const config: ExpoConfig = {
     "expo-image",
     ["expo-notifications", { color: "#237F9C" }], // theme light.primary
     [
-      // Splash: logo card on the theme background (light.bg / dark.bg in src/lib/theme.ts).
+      // Splash: logo tile on the theme background (light.bg / dark.bg in src/lib/theme.ts).
       "expo-splash-screen",
       {
         image: "./assets/splash-icon.png",

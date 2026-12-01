@@ -39,7 +39,7 @@ External: Stripe (Connect, Apple/Google Pay) · Expo Push (APNs/FCM) · LiveKit 
 | `.github/workflows/` | CI |
 | `mobile/store/` | Store listing text (ar/en) and how to make screenshots (`mobile/scripts/store-screenshots.mjs`, Playwright on the web export) |
 
-**Public pages:** `/privacy` and `/terms` (`mobile/src/app/privacy.tsx`, `terms.tsx`, content in `mobile/src/lib/legal.ts`, ar + en) are registered in the root stack outside both `Stack.Protected` groups, so they open signed in or out (store listings link `https://<web-domain>/privacy`). Update `legal.ts` whenever the data collected, providers or retention rules change. Icons and splash are generated from `mobile/assets/logo.jpg` (see `mobile/store/README.md`).
+**Public pages:** `/privacy` and `/terms` (`mobile/src/app/privacy.tsx`, `terms.tsx`, content in `mobile/src/lib/legal.ts`, ar + en) are registered in the root stack outside both `Stack.Protected` groups, so they open signed in or out (store listings link `https://<web-domain>/privacy`). Update `legal.ts` whenever the data collected, providers or retention rules change. Icons, splash and `assets/logo.png` are rendered from the vector mark `mobile/assets/brand/mark.svg` by `mobile/scripts/brand/render-brand.mjs` (see `mobile/store/README.md`).
 
 ## 3. Data model (main tables)
 

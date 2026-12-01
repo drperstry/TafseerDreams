@@ -30,7 +30,7 @@ const fontCss = `
 @font-face{font-family:Readex;font-weight:600;src:url(data:font/ttf;base64,${b64(path.join(fontDir, "600SemiBold/ReadexPro_600SemiBold.ttf"))})}
 @font-face{font-family:Readex;font-weight:700;src:url(data:font/ttf;base64,${b64(path.join(fontDir, "700Bold/ReadexPro_700Bold.ttf"))})}
 @font-face{font-family:Ion;src:url(data:font/ttf;base64,${b64(path.join(ionDir, "Fonts/Ionicons.ttf"))})}`;
-const logo = `data:image/jpeg;base64,${b64(path.join(mobile, "assets/logo.jpg"))}`;
+const logo = `data:image/png;base64,${b64(path.join(mobile, "assets/logo.png"))}`;
 const icon = (name, size, color) =>
   `<span style="font-family:Ion;font-size:${size}px;color:${color};line-height:1">&#${glyphs[name]};</span>`;
 
@@ -117,7 +117,7 @@ body{font-family:Readex,sans-serif;background:${bg};color:#fff;position:relative
  radial-gradient(2.5px 2.5px at 88% 70%,#ffffff80 50%,transparent 51%),radial-gradient(1.5px 1.5px at 8% 84%,#ffffff70 50%,transparent 51%),
  radial-gradient(2px 2px at 46% 8%,#ffffff80 50%,transparent 51%),radial-gradient(1.5px 1.5px at 92% 40%,#ffffff60 50%,transparent 51%)}
 .glow{position:absolute;border-radius:50%;filter:blur(80px);opacity:.55}
-.logo{background:#fff;border-radius:28px;display:inline-flex;align-items:center;justify-content:center;box-shadow:0 12px 40px #00000040}
+.logo{display:inline-flex;box-shadow:0 12px 40px #00000040;border-radius:22.5%}
 .logo img{display:block}
 .phone{position:absolute;border-radius:64px;background:#0d1418;padding:16px;box-shadow:0 40px 90px #00000070, inset 0 0 0 3px #4a5d68}
 .phone img{display:block;width:100%;height:100%;object-fit:cover;object-position:top;border-radius:50px}
@@ -135,7 +135,7 @@ const phone = (img, x, y, w, extra = "", dark = false) => {
     + `<div style="height:${bar}px"></div><img src="${img}" style="width:100%;height:${sh - bar}px;object-fit:cover;object-position:top;border-radius:0"></div>`
     + `<div class="notch" style="top:${Math.round(pad + w * 0.03)}px;width:${Math.round(w * 0.3)}px;height:${Math.round(w * 0.075)}px;border-radius:${Math.round(w * 0.05)}px"></div></div>`;
 };
-const logoBox = (size) => `<div class="logo" style="width:${size}px;height:${size}px;padding:${size * 0.08}px"><img src="${logo}" style="width:100%;height:100%;object-fit:contain"></div>`;
+const logoBox = (size) => `<div class="logo" style="width:${size}px;height:${size}px"><img src="${logo}" style="width:100%;height:100%"></div>`;
 const side = (t, a, b) => (t.dir === "rtl" ? a : b); // pick by direction
 
 function hero(t, L) {

@@ -3,7 +3,6 @@ import { useEffect, useState } from "react";
 import { Alert, KeyboardAvoidingView, Platform, Pressable, View } from "react-native";
 import { LegalLink } from "@/components/LegalDoc";
 import { Button, Chip, Input, Row, Screen, Txt } from "@/components/ui";
-import { APP_NAME } from "@/lib/config";
 import { useFeatures } from "@/lib/features";
 import { getLocale, setLocale, t } from "@/lib/i18n";
 import { signInWithGoogle } from "@/lib/google";
@@ -64,10 +63,11 @@ export default function SignIn() {
       <Screen>
         <LinearGradient colors={c.gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
           style={{ alignItems: "center", marginTop: space(10), marginBottom: space(4), gap: space(2), borderRadius: 32, paddingVertical: space(8), paddingHorizontal: space(5) }}>
-          <View style={{ width: 148, height: 128, borderRadius: 28, backgroundColor: "#FFFFFF", alignItems: "center", justifyContent: "center", overflow: "hidden", ...softShadow(c) }}>
-            <Image source={require("../../../assets/logo.jpg")} style={{ width: 132, height: 114 }} contentFit="contain"
-              accessibilityLabel={APP_NAME} />
+          <View style={{ borderRadius: 30, ...softShadow(c) }}>
+            <Image source={require("../../../assets/logo.png")} style={{ width: 112, height: 112, borderRadius: 26 }} contentFit="contain"
+              accessibilityElementsHidden importantForAccessibility="no" />
           </View>
+          <Txt bold size={26} accessibilityRole="header" style={{ color: c.heroText, textAlign: "center" }}>{t("brandName")}</Txt>
           <Txt style={{ color: c.heroText, textAlign: "center", opacity: 0.85 }}>{t("signInWelcome")}</Txt>
         </LinearGradient>
         {features.phone_signin ? (
