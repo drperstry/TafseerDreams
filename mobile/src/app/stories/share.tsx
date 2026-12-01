@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import { Alert } from "react-native";
-import { Button, Card, Input, Screen, Txt } from "@/components/ui";
+import { Button, Card, Input, Screen, Txt, IconText } from "@/components/ui";
 import { useFeatures } from "@/lib/features";
 import { t } from "@/lib/i18n";
 import { supabase } from "@/lib/supabase";
@@ -45,12 +45,12 @@ export default function ShareStory() {
   return (
     <Screen>
       <Card style={{ backgroundColor: c.primarySoft }}>
-        <Txt bold style={{ color: c.primary }}>✨ {t("shareStory")}</Txt>
+        <IconText icon="sparkles-outline" bold color={c.primary}>{t("shareStory")}</IconText>
         <Txt size={14}>{t("shareStoryIntro")}</Txt>
       </Card>
-      <Input label={`🌙 ${t("theDream")}`} value={dream} onChangeText={setDream} multiline maxLength={3000} />
-      <Input label={`📖 ${t("whatInterpreterSaid")} (${t("optional")})`} value={interpretation} onChangeText={setInterpretation} multiline maxLength={3000} />
-      <Input label={`✨ ${t("howItCameTrue")}`} value={fulfillment} onChangeText={setFulfillment} multiline maxLength={3000}
+      <Input label={t("theDream")} value={dream} onChangeText={setDream} multiline maxLength={3000} />
+      <Input label={`${t("whatInterpreterSaid")} (${t("optional")})`} value={interpretation} onChangeText={setInterpretation} multiline maxLength={3000} />
+      <Input label={t("howItCameTrue")} value={fulfillment} onChangeText={setFulfillment} multiline maxLength={3000}
         placeholder={t("howItCameTrueHint")} />
       <Txt muted size={12}>{t("storyAnonymousNote")}</Txt>
       {features.fulfilled_stories ? <Button title={t("send")} onPress={submit} loading={busy} /> : <Txt muted>{t("featureOff")}</Txt>}

@@ -52,7 +52,7 @@ export default function Offers() {
       <Input label={t("offerBody")} value={body} onChangeText={setBody} multiline maxLength={300} style={{ minHeight: 80 }} />
       <Input label={t("discount")} value={discount} onChangeText={setDiscount} keyboardType="number-pad" />
       <Row>{[1, 3, 7].map((d) => <Chip key={d} text={t("days", { n: d })} selected={days === d} onPress={() => setDays(d)} />)}</Row>
-      {features.offers ? <Button title={t("sendOffer")} icon="📣" onPress={send} loading={busy} /> : <Txt muted>{t("featureOff")}</Txt>}
+      {features.offers ? <Button title={t("sendOffer")} icon="megaphone-outline" onPress={send} loading={busy} /> : <Txt muted>{t("featureOff")}</Txt>}
       {history.map((o) => (
         <Card key={o.id}>
           <Txt bold>{o.title}{o.discount_percent ? ` · ${o.discount_percent}%` : ""}</Txt>

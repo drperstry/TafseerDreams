@@ -2,7 +2,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { FlatList, View } from "react-native";
-import { Avatar, Badge, Card, Chip, Empty, Hero, Row, Txt, Verified } from "@/components/ui";
+import { Avatar, Badge, Card, Chip, Empty, Hero, Row, Txt, Verified, IconText } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { timeAgo } from "@/lib/format";
 import { t } from "@/lib/i18n";
@@ -23,10 +23,10 @@ export function StoryCard({ s, compact }: { s: Story; compact?: boolean }) {
         {s.status !== "approved" ? <Badge text={t(`storyStatus_${s.status}`)} tone={s.status === "rejected" ? "danger" : "accent"} />
           : <Txt muted size={12}>{timeAgo(s.published_at ?? s.created_at)}</Txt>}
       </Row>
-      <Txt muted size={12}>🌙 {t("theDream")}</Txt>
+      <IconText icon="moon-outline" muted size={12}>{t("theDream")}</IconText>
       <Txt numberOfLines={compact ? 2 : 3}>{s.dream_text}</Txt>
       <View style={{ backgroundColor: c.successSoft, borderRadius: 14, padding: space(3), gap: 2 }}>
-        <Txt size={12} bold style={{ color: c.success }}>✨ {t("howItCameTrue")}</Txt>
+        <IconText icon="sparkles-outline" size={12} bold color={c.success}>{t("howItCameTrue")}</IconText>
         <Txt numberOfLines={compact ? 2 : 3}>{s.fulfillment}</Txt>
       </View>
       <Row gap={4}>
@@ -81,7 +81,7 @@ export function StoriesList({ mofaserId, showHero }: { mofaserId?: string; showH
       onRefresh={load}
       ListHeaderComponent={
         <View style={{ gap: space(3) }}>
-          {showHero ? <Hero title={t("storiesTitle")} subtitle={t("storiesSubtitle")} emoji="✨" /> : null}
+          {showHero ? <Hero title={t("storiesTitle")} subtitle={t("storiesSubtitle")} icon="sparkles" /> : null}
           <Row style={{ flexWrap: "wrap" }}>
             {sorts.map((k) => <Chip key={k} text={t(`storySort_${k}`)} selected={sort === k} onPress={() => setSort(k)} />)}
           </Row>

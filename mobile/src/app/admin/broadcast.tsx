@@ -31,7 +31,7 @@ export default function Broadcast() {
       </Row>
       <Input label={t("title")} value={title} onChangeText={setTitle} />
       <Input label={t("message")} value={message} onChangeText={setMessage} multiline />
-      <Button title={t("sendBroadcast")} icon="📣" onPress={send} loading={busy} />
+      <Button title={t("sendBroadcast")} icon="megaphone-outline" onPress={send} loading={busy} />
     </Screen>
   );
 }

@@ -5,7 +5,8 @@ import { StatusBar } from "expo-status-bar";
 import { useFonts } from "expo-font";
 import { useEffect, useState } from "react";
 import { WebHomeLink } from "@/components/Landing";
-import { Loading } from "@/components/ui";
+import { Button, Loading, Txt } from "@/components/ui";
+import { View } from "react-native";
 import { AuthProvider, useAuth } from "@/lib/auth";
 import { FeaturesProvider } from "@/lib/features";
 import { fontAssets, FONT } from "@/lib/fonts";
@@ -17,7 +18,8 @@ import { isPublicPath } from "@/lib/seo";
 import { useTheme } from "@/lib/theme";
 
 function RootStack() {
-  const { session, loading } = useAuth();
+  const { session, profile, loading, profileLoading, refreshProfile } = useAuth();
+  const [retrying, setRetrying] = useState(false);
   const c = useTheme();
   const pathname = usePathname();
   const segments = useSegments();
@@ -30,7 +32,17 @@ function RootStack() {
   // Web: public pages render at once (and in the prerendered HTML) as signed out;
   // private pages wait for the session so a deep link is not redirected away.
   const publicWeb = Platform.OS === "web" && (isPublicPath(pathname) || segments[0] === "+not-found");
-  if (loading && !publicWeb) {
+  // Signed in but the profile didn't load (offline): private screens need it, so offer a retry
+  // instead of rendering screens that would fail without it.
+  if (!loading && !profileLoading && session && !profile && !publicWeb) {
+    return (
+      <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 16, padding: 24, backgroundColor: c.bg }}>
+        <Txt muted style={{ textAlign: "center" }}>{t("networkError")}</Txt>
+        <Button title={t("retry")} loading={retrying} onPress={async () => { setRetrying(true); try { await refreshProfile(); } finally { setRetrying(false); } }} />
+      </View>
+    );
+  }
+  if ((loading || (session && !profile && profileLoading)) && !publicWeb) {
     return (
       <>
         {Platform.OS === "web" ? <meta name="robots" content="noindex" /> : null}

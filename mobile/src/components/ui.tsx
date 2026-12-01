@@ -11,6 +11,7 @@ import { SafeAreaView, type Edge } from "react-native-safe-area-context";
 import { HeaderShownContext } from "expo-router/react-navigation";
 import { BottomTabBarHeightContext } from "expo-router/tabs";
 import { FONT } from "@/lib/fonts";
+import { useHydrated } from "@/lib/hydrated";
 import { useFontScale } from "@/lib/fontScale";
 import { isRTL, t } from "@/lib/i18n";
 import { avatarColors, radius, softShadow, space, useTheme } from "@/lib/theme";
@@ -64,7 +65,7 @@ export function H({ children }: { children: ReactNode }) {
 
 export function Button({ title, onPress, variant = "primary", loading, disabled, icon, style, accessibilityLabel }: {
   title: string; onPress?: () => void; variant?: "primary" | "secondary" | "danger" | "ghost";
-  loading?: boolean; disabled?: boolean; icon?: string; style?: ViewStyle; accessibilityLabel?: string;
+  loading?: boolean; disabled?: boolean; icon?: IconName; style?: ViewStyle; accessibilityLabel?: string;
 }) {
   const c = useTheme();
   const bg = variant === "primary" ? c.primary : variant === "danger" ? c.dangerSoft : variant === "secondary" ? c.primarySoft : "transparent";
@@ -84,7 +85,7 @@ export function Button({ title, onPress, variant = "primary", loading, disabled,
       }, variant === "primary" && !disabled ? { shadowColor: c.primary, shadowOpacity: 0.25, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 3 } : null, style]}
     >
       {loading ? <ActivityIndicator color={fg} /> : (
-        <Text maxFontSizeMultiplier={1.6} style={{ color: fg, fontFamily: FONT.bold, fontSize: 16 * k }}>{icon ? `${icon}  ` : ""}{title}</Text>
+        <>{icon ? <Icon name={icon} size={18 * Math.min(k, 1.3)} color={fg} /> : null}<Text maxFontSizeMultiplier={1.6} style={{ color: fg, fontFamily: FONT.bold, fontSize: 16 * k }}>{title}</Text></>
       )}
     </Pressable>
   );
@@ -140,7 +141,7 @@ export function Card({ children, onPress, href, style, accessibilityLabel }: {
 }
 
 /** Soft gradient banner used at the top of key screens. */
-export function Hero({ title, subtitle, emoji, children }: { title: string; subtitle?: string; emoji?: string; children?: ReactNode }) {
+export function Hero({ title, subtitle, icon, children }: { title: string; subtitle?: string; icon?: IconName; children?: ReactNode }) {
   const c = useTheme();
   return (
     <LinearGradient colors={c.gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
@@ -150,10 +151,40 @@ export function Hero({ title, subtitle, emoji, children }: { title: string; subt
           <Txt bold size={20} accessibilityRole="header" style={{ color: c.heroText }}>{title}</Txt>
           {subtitle ? <Txt size={14} style={{ color: c.heroText, opacity: 0.8 }}>{subtitle}</Txt> : null}
         </View>
-        {emoji ? <Text accessibilityElementsHidden importantForAccessibility="no" style={{ fontSize: 40 }}>{emoji}</Text> : null}
+        {icon ? (
+          <View style={{ width: 64, height: 64, borderRadius: 22, backgroundColor: c.card, alignItems: "center", justifyContent: "center", ...softShadow(c) }}>
+            <Icon name={icon} size={32} color={c.primary} />
+          </View>
+        ) : null}
       </Row>
       {children}
     </LinearGradient>
+  );
+}
+
+export type IconName = keyof typeof Ionicons.glyphMap;
+
+/** Ionicons glyph. On the web it waits for hydration (the prerendered HTML has no icon font),
+ *  keeping the same box so nothing shifts. Decorative unless `label` is given. */
+export function Icon({ name, size = 18, color, label, style }: { name: IconName; size?: number; color?: string; label?: string; style?: TextStyle }) {
+  const c = useTheme();
+  const hydrated = useHydrated();
+  if (!hydrated) return <View style={{ width: size, height: size }} />;
+  return label
+    ? <Ionicons name={name} size={size} color={color ?? c.text} style={style} accessibilityLabel={label} />
+    : <Ionicons name={name} size={size} color={color ?? c.text} style={style} accessibilityElementsHidden importantForAccessibility="no" />;
+}
+
+/** Small icon + text line (section labels, meta rows). */
+export function IconText({ icon, children, color, size = 15, bold, muted }: { icon: IconName; children: ReactNode; color?: string; size?: number; bold?: boolean; muted?: boolean }) {
+  const c = useTheme();
+  const k = useFontScale();
+  const tint = color ?? (muted ? c.muted : c.text);
+  return (
+    <Row gap={1.5}>
+      <Icon name={icon} size={Math.round(size * 1.1 * k)} color={tint} />
+      <Txt size={size} bold={bold} muted={muted} style={{ color: tint, flexShrink: 1 }}>{children}</Txt>
+    </Row>
   );
 }
 
@@ -182,11 +213,14 @@ export function Avatar({ uri, name, size = 48 }: { uri?: string | null; name?: s
 
 export function Stars({ value, count }: { value: number; count?: number }) {
   const c = useTheme();
+  const k = useFontScale();
   return (
-    <Text style={{ color: c.star, fontSize: 13 * useFontScale() }} accessibilityLabel={`${Number(value).toFixed(1)} / 5`}>
-      {"★".repeat(Math.round(value))}{"☆".repeat(5 - Math.round(value))}
-      <Text style={{ color: c.muted }}> {Number(value).toFixed(1)}{count != null ? ` (${count})` : ""}</Text>
-    </Text>
+    <View accessible accessibilityLabel={`${Number(value).toFixed(1)} / 5`} style={{ flexDirection: "row", alignItems: "center", gap: 2 }}>
+      {[1, 2, 3, 4, 5].map((i) => (
+        <Icon key={i} name={i <= Math.round(value) ? "star" : "star-outline"} size={13 * k} color={c.star} />
+      ))}
+      <Text style={{ color: c.muted, fontSize: 13 * k, fontFamily: FONT.regular }}> {Number(value).toFixed(1)}{count != null ? ` (${count})` : ""}</Text>
+    </View>
   );
 }
 
@@ -197,7 +231,7 @@ export function StarPicker({ value, onChange }: { value: number; onChange: (v: n
       {[1, 2, 3, 4, 5].map((i) => (
         <Pressable key={i} onPress={() => onChange(i)} hitSlop={8} accessibilityRole="button"
           accessibilityLabel={t("a11yStarOf", { n: i })} accessibilityState={{ selected: i === value }}>
-          <Text style={{ fontSize: 34, color: c.star }}>{i <= value ? "★" : "☆"}</Text>
+          <Icon name={i <= value ? "star" : "star-outline"} size={34} color={c.star} />
         </Pressable>
       ))}
     </Row>
@@ -239,7 +273,7 @@ export function Empty({ text }: { text?: string }) {
   return (
     <View style={{ padding: space(10), alignItems: "center", gap: space(3) }}>
       <View style={{ width: 72, height: 72, borderRadius: 36, backgroundColor: c.primarySoft, alignItems: "center", justifyContent: "center" }}>
-        <Text accessibilityElementsHidden importantForAccessibility="no" style={{ fontSize: 32 }}>🌙</Text>
+        <Icon name="moon-outline" size={32} color={c.primary} />
       </View>
       <Txt muted>{text ?? t("empty")}</Txt>
     </View>

@@ -77,7 +77,7 @@ export default function Users() {
           <Txt muted size={12}>{timeAgo(r.created_at)}</Txt>
           <Row>
             <Button title={t("suspend")} variant="danger" onPress={async () => { await update(r.target_user_id, { is_suspended: true }); await supabase.from("reports").update({ resolved: true }).eq("id", r.id); load(); }} />
-            <Button title="✓" variant="secondary" onPress={async () => { await supabase.from("reports").update({ resolved: true }).eq("id", r.id); load(); }} />
+            <Button title={t("resolved")} icon="checkmark" variant="secondary" onPress={async () => { await supabase.from("reports").update({ resolved: true }).eq("id", r.id); load(); }} />
           </Row>
         </Card>
       )) : rows.map((p) => (
@@ -86,7 +86,7 @@ export default function Users() {
             <Avatar uri={p.avatar_url} name={p.display_name} size={40} />
             <Txt bold style={{ flex: 1 }}>{p.display_name}</Txt>
             {p.is_suspended ? <Badge text={t("suspend")} tone="danger" /> : null}
-            {p.role === "mofaser" ? <Badge text={`★ ${Number(p.rating_avg).toFixed(1)}`} tone="accent" /> : null}
+            {p.role === "mofaser" ? <Badge text={`${Number(p.rating_avg).toFixed(1)} / 5`} tone="accent" /> : null}
           </Row>
           {open === p.id ? (
             <>
@@ -101,8 +101,8 @@ export default function Users() {
                 {p.role !== "user" ? <Button title={t("makeUser")} variant="secondary" onPress={() => setRole(p.id, "user")} /> : null}
                 {p.role !== "admin" ? <Button title={t("makeAdmin")} variant="secondary" onPress={() => setRole(p.id, "admin")} /> : null}
                 <Button title={p.is_suspended ? t("unsuspend") : t("suspend")} variant="danger" onPress={() => update(p.id, { is_suspended: !p.is_suspended })} />
-                {p.role === "mofaser" ? <Button title={t("contactAdmin")} icon="💬" variant="secondary" onPress={() => contact(p.id)} /> : null}
-                <Button title="🔔" variant="secondary" onPress={() => notify(p.id)} />
+                {p.role === "mofaser" ? <Button title={t("contactAdmin")} icon="chatbubble-ellipses-outline" variant="secondary" onPress={() => contact(p.id)} /> : null}
+                <Button title={t("notifications")} icon="notifications-outline" variant="secondary" onPress={() => notify(p.id)} />
               </Row>
             </>
           ) : null}

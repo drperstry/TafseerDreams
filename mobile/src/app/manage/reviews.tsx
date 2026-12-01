@@ -59,7 +59,7 @@ export default function MyReviews() {
           ) : (
             <>
               {r.mofaser_reply ? <Txt muted size={13}>↩︎ {r.mofaser_reply}</Txt> : null}
-              <Button title={r.mofaser_reply ? t("editReply") : t("reply")} icon="↩︎" variant="secondary" onPress={() => setEditing(r.order_id)} />
+              <Button title={r.mofaser_reply ? t("editReply") : t("reply")} icon="arrow-undo-outline" variant="secondary" onPress={() => setEditing(r.order_id)} />
             </>
           )}
         </Card>

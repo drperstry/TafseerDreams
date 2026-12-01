@@ -1,16 +1,17 @@
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { FlatList, View } from "react-native";
-import { Avatar, Badge, Card, Empty, Row, Txt } from "@/components/ui";
+import { Avatar, Badge, Card, Empty, Icon, Row, Txt } from "@/components/ui";
 import { timeAgo } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import { supabase } from "@/lib/supabase";
-import { space } from "@/lib/theme";
+import { space, useTheme } from "@/lib/theme";
 import type { ConversationRow } from "@/lib/types";
 
-const kindIcon = { consultation: "🌙", support: "🛟", admin_mofaser: "🛡" } as const;
+const kindIcon = { consultation: "moon-outline", support: "help-buoy-outline", admin_mofaser: "shield-checkmark-outline" } as const;
 
 export default function Inbox() {
+  const c = useTheme();
   const [rows, setRows] = useState<ConversationRow[]>([]);
   const [refreshing, setRefreshing] = useState(false);
   const load = useCallback(async () => {
@@ -32,10 +33,10 @@ export default function Inbox() {
       renderItem={({ item }) => (
         <Card onPress={() => router.push(`/chat/${item.id}`)} style={{ opacity: item.is_open ? 1 : 0.65 }}>
           <Row gap={3}>
-            <Avatar uri={item.other_avatar} name={item.other_name ?? kindIcon[item.kind]} />
+            <Avatar uri={item.other_avatar} name={item.other_name ?? (item.kind === "support" ? t("support") : t("dreamer"))} />
             <View style={{ flex: 1, gap: 2 }}>
               <Row style={{ justifyContent: "space-between" }}>
-                <Txt bold numberOfLines={1}>{kindIcon[item.kind]} {item.kind === "support" ? `${t("support")}: ${item.subject ?? ""}` : item.other_name ?? item.subject}</Txt>
+                <Row gap={1.5} style={{ flexShrink: 1 }}><Icon name={kindIcon[item.kind]} size={16} color={c.primary} /><Txt bold numberOfLines={1} style={{ flexShrink: 1 }}>{item.kind === "support" ? `${t("support")}: ${item.subject ?? ""}` : item.other_name ?? item.subject}</Txt></Row>
                 <Txt muted size={12}>{timeAgo(item.last_message_at)}</Txt>
               </Row>
               <Row style={{ justifyContent: "space-between" }}>

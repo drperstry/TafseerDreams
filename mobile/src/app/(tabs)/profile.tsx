@@ -67,7 +67,7 @@ export default function ProfileTab() {
 
   function toggleLanguage() {
     const next = getLocale() === "ar" ? "en" : "ar";
-    Alert.alert(`🌐 ${t("language")}`, t("languageChanged"), [
+    Alert.alert(t("language"), t("languageChanged"), [
       { text: t("cancel"), style: "cancel" },
       { text: t("ok"), onPress: async () => {
         // saved on the profile so server-side notifications can follow the user's language
@@ -109,13 +109,13 @@ export default function ProfileTab() {
       {profile?.role === "user" && (features.mofaser_applications || application?.status === "pending") ? (
         application?.status === "pending"
           ? <Badge text={t("applicationPending")} tone="accent" />
-          : <Button title={t("becomeMofaser")} icon="✨" variant="secondary" onPress={() => router.push("/apply")} />
+          : <Button title={t("becomeMofaser")} icon="sparkles-outline" variant="secondary" onPress={() => router.push("/apply")} />
       ) : null}
-      <Button title={t("notifications")} icon="🔔" variant="secondary" onPress={() => router.push("/notifications")} />
-      <Button title={t("support")} icon="🛟" variant="secondary" onPress={() => router.push("/support")} />
-      {features.complaints ? <Button title={t("complaints")} icon="📮" variant="secondary" onPress={() => router.push("/complaints")} /> : null}
+      <Button title={t("notifications")} icon="notifications-outline" variant="secondary" onPress={() => router.push("/notifications")} />
+      <Button title={t("support")} icon="help-buoy-outline" variant="secondary" onPress={() => router.push("/support")} />
+      {features.complaints ? <Button title={t("complaints")} icon="mail-unread-outline" variant="secondary" onPress={() => router.push("/complaints")} /> : null}
       <Button title={t("blockedUsers")} variant="secondary" onPress={() => router.push("/blocked")} />
-      {features.passkeys ? <Button title={t("addPasskey")} icon="🔑" variant="secondary" onPress={addPasskey} /> : null}
+      {features.passkeys ? <Button title={t("addPasskey")} icon="key-outline" variant="secondary" onPress={addPasskey} /> : null}
       <Card>
         <Txt bold>{t("textSize")}</Txt>
         <Row style={{ flexWrap: "wrap" }}>
@@ -125,7 +125,7 @@ export default function ProfileTab() {
         </Row>
         <Txt muted>{t("textSizePreview")}</Txt>
       </Card>
-      <Button title={`🌐 ${t("language")}`} variant="secondary" onPress={toggleLanguage} />
+      <Button title={t("language")} icon="globe-outline" variant="secondary" onPress={toggleLanguage} />
       <Button title={t("signOut")} variant="ghost" onPress={async () => { await unregisterPush(); await supabase.auth.signOut(); }} />
       <Button title={t("deleteAccount")} variant="ghost" onPress={deleteAccount} />
       <Row style={{ justifyContent: "center", flexWrap: "wrap", gap: space(4) }}>

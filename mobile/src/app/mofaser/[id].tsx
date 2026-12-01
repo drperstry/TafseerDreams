@@ -2,7 +2,7 @@ import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { Alert, View } from "react-native";
 import { Seo } from "@/components/Seo";
-import { Avatar, Badge, Button, Card, Empty, Row, Screen, Stars, Txt, Verified } from "@/components/ui";
+import { Avatar, Badge, Button, Card, Empty, Row, Screen, Stars, Txt, Verified, IconText } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { useFeatures } from "@/lib/features";
 import { money, responseLabel, timeAgo } from "@/lib/format";
@@ -106,7 +106,7 @@ export default function MofaserProfile() {
           <Txt muted size={13}>{p.followers_count} {t("followers")} · {p.completed_orders} {t("completed")}</Txt>
         </Row>
         {!isSelf && me?.role === "user" && (features.follows || following) ? (
-          <Button title={following ? `✓ ${t("following")}` : `+ ${t("follow")}`} variant={following ? "secondary" : "primary"} onPress={toggleFollow} style={{ minWidth: 160 }} />
+          <Button title={following ? t("following") : t("follow")} icon={following ? "checkmark" : "add"} variant={following ? "secondary" : "primary"} onPress={toggleFollow} style={{ minWidth: 160 }} />
         ) : null}
       </LinearGradient>
       {p.bio ? (
@@ -134,7 +134,7 @@ export default function MofaserProfile() {
       {me && features.fulfilled_stories && stories.length ? (
         <>
           <Row style={{ justifyContent: "space-between" }}>
-            <Txt bold size={18}>✨ {t("storiesTitle")}</Txt>
+            <IconText icon="sparkles-outline" bold size={18}>{t("storiesTitle")}</IconText>
             <Button title={t("seeAll")} variant="ghost" onPress={() => router.push(`/stories/mofaser/${p.id}`)} style={{ paddingVertical: 6 }} />
           </Row>
           {stories.map((s) => <StoryCard key={s.id} s={s} compact />)}
@@ -143,7 +143,7 @@ export default function MofaserProfile() {
 
       {offer ? (
         <Card style={{ backgroundColor: c.accentSoft }}>
-          <Txt bold>🎁 {offer.title} — {offer.discount_percent}%</Txt>
+          <IconText icon="gift-outline" bold>{`${offer.title} — ${offer.discount_percent}%`}</IconText>
           <Txt muted>{offer.body}</Txt>
         </Card>
       ) : null}
@@ -156,7 +156,7 @@ export default function MofaserProfile() {
           <Card key={s.id}>
             <Row style={{ justifyContent: "space-between" }}>
               <Txt bold>{s.title}</Txt>
-              {s.is_express ? <Badge text={`⚡ ${t("express")}`} tone="accent" /> : null}
+              {s.is_express ? <Badge text={t("express")} tone="accent" /> : null}
             </Row>
             {s.bundle_size > 1 ? <Badge text={t("bundleOf", { n: s.bundle_size })} tone="accent" /> : null}
             <Txt muted size={13}>

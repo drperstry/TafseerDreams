@@ -1,7 +1,7 @@
 import { useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { Alert } from "react-native";
-import { Button, Card, Chip, Input, Row, Screen, Txt, Toggle } from "@/components/ui";
+import { Button, Card, Chip, Input, Row, Screen, Txt, Toggle, IconText } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { useFeatures } from "@/lib/features";
 import { money, toLatinDigits } from "@/lib/format";
@@ -127,7 +127,7 @@ export default function Services() {
       {form.kind === "voice_call" ? <Input label={t("callMinutes")} value={form.minutes} onChangeText={(v) => setForm({ ...form, minutes: v })} keyboardType="number-pad" /> : null}
       {features.express || form.express ? (
         <Row style={{ justifyContent: "space-between" }}>
-          <Txt>⚡ {t("express")}</Txt>
+          <IconText icon="flash-outline">{t("express")}</IconText>
           <Toggle value={form.express} onValueChange={(v) => setForm({ ...form, express: v })} accessibilityLabel={t("express")} />
         </Row>
       ) : null}

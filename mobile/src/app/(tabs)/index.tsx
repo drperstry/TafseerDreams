@@ -2,7 +2,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import { FlatList, Pressable, View } from "react-native";
-import { Avatar, Badge, Button, Card, Chip, Empty, Hero, Input, Row, Stars, Stat, Txt, Verified } from "@/components/ui";
+import { Avatar, Badge, Button, Card, Chip, Empty, Hero, Input, Row, Stars, Stat, Txt, Verified, Icon } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { useFeatures } from "@/lib/features";
 import { dateTime, money, responseLabel } from "@/lib/format";
@@ -66,13 +66,13 @@ function Discover() {
       onRefresh={load}
       ListHeaderComponent={
         <View style={{ gap: space(3) }}>
-          <Hero title={t("helloName", { name: profile?.display_name?.split(" ")[0] ?? "" })} subtitle={t("heroSubtitle")} emoji="🌙">
-            <Input placeholder={`🔍  ${t("search")}`} value={q} onChangeText={setQ} />
+          <Hero title={t("helloName", { name: profile?.display_name?.split(" ")[0] ?? "" })} subtitle={t("heroSubtitle")} icon="moon">
+            <Input placeholder={t("search")} value={q} onChangeText={setQ} />
           </Hero>
           {features.fulfilled_stories ? (
             <Card onPress={() => router.push("/stories")} style={{ backgroundColor: c.successSoft, paddingVertical: space(3) }}>
               <Row>
-                <Txt size={22}>✨</Txt>
+                <Icon name="sparkles" size={22} color={c.success} />
                 <View style={{ flex: 1 }}>
                   <Txt bold style={{ color: c.success }}>{t("storiesTitle")}</Txt>
                   <Txt size={13} muted>{t("storiesBanner")}</Txt>
@@ -125,7 +125,7 @@ function Discover() {
             </Card>
           ) : null}
           <Row style={{ flexWrap: "wrap" }}>
-            <Chip text={`★ ${t("topRated")}`} selected={sort === "rating"} onPress={() => setSort("rating")} />
+            <Chip icon="star" text={t("topRated")} selected={sort === "rating"} onPress={() => setSort("rating")} />
             <Chip text={t("price")} selected={sort === "price"} onPress={() => setSort("price")} />
             <Chip text={t("completed")} selected={sort === "orders"} onPress={() => setSort("orders")} />
             <Chip text={t("availableNow")} selected={onlyAvailable} onPress={() => setOnlyAvailable((v) => !v)} />

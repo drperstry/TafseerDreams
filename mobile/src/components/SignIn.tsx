@@ -117,7 +117,7 @@ export function SignIn() {
         {showApple || features.google_signin || (canPasskey && features.passkeys) ? <Txt muted style={{ textAlign: "center" }}>{t("or")}</Txt> : null}
         {showApple ? <AppleSignInButton onPress={() => { if (!busy) apple(); }} /> : null}
         {features.google_signin ? <Button title={t("signInGoogle")} variant="secondary" onPress={google} disabled={busy} /> : null}
-        {canPasskey && features.passkeys ? <Button title={t("signInPasskey")} icon="🔑" variant="secondary" onPress={passkey} disabled={busy} /> : null}
+        {canPasskey && features.passkeys ? <Button title={t("signInPasskey")} icon="key-outline" variant="secondary" onPress={passkey} disabled={busy} /> : null}
         <Row style={{ justifyContent: "center", flexWrap: "wrap", gap: space(4), paddingVertical: space(2) }}>
           <LegalLink icon="globe-outline" text={t("language")} onPress={() => setLocale(getLocale() === "ar" ? "en" : "ar")} />
           {Platform.OS === "web" ? <LegalLink icon="home-outline" text={t("home")} onPress={() => router.navigate("/")} /> : null}

@@ -2,7 +2,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { Alert, Pressable, Share, View } from "react-native";
-import { Avatar, Badge, Button, Card, Row, Screen, Txt, Verified } from "@/components/ui";
+import { Avatar, Badge, Button, Card, Row, Screen, Txt, Verified, IconText } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { useFeatures } from "@/lib/features";
 import { dateTime } from "@/lib/format";
@@ -75,17 +75,17 @@ export default function StoryScreen() {
       {s.status !== "approved" ? <Badge text={t(`storyStatus_${s.status}`)} tone={s.status === "rejected" ? "danger" : "accent"} /> : null}
 
       <Card>
-        <Txt muted size={13}>🌙 {t("theDream")}</Txt>
+        <IconText icon="moon-outline" muted size={13}>{t("theDream")}</IconText>
         <Txt size={17}>{s.dream_text}</Txt>
       </Card>
       {s.interpretation ? (
         <Card style={{ backgroundColor: c.primarySoft }}>
-          <Txt size={13} bold style={{ color: c.primary }}>📖 {t("whatInterpreterSaid")}</Txt>
+          <IconText icon="book-outline" size={13} bold color={c.primary}>{t("whatInterpreterSaid")}</IconText>
           <Txt>{s.interpretation}</Txt>
         </Card>
       ) : null}
       <Card style={{ backgroundColor: c.successSoft }}>
-        <Txt size={13} bold style={{ color: c.success }}>✨ {t("howItCameTrue")}</Txt>
+        <IconText icon="sparkles-outline" size={13} bold color={c.success}>{t("howItCameTrue")}</IconText>
         <Txt size={17}>{s.fulfillment}</Txt>
         {s.published_at ? <Txt muted size={12}>{dateTime(s.published_at)}</Txt> : null}
       </Card>

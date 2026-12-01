@@ -2,7 +2,7 @@ import { router, Stack, useFocusEffect, useLocalSearchParams } from "expo-router
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, FlatList, KeyboardAvoidingView, Platform, Pressable, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Badge, Button, Row, Txt } from "@/components/ui";
+import { Badge, Button, Row, Txt, IconText } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { useFeatures } from "@/lib/features";
 import { shareToFeed } from "@/lib/feed";
@@ -35,32 +35,36 @@ export default function Chat() {
   const [blockedByMe, setBlockedByMe] = useState(false);
   const listRef = useRef<FlatList<Message>>(null);
 
+  // The profile can still be loading (or offline): wait for it instead of crashing.
+  const meId = profile?.id;
   const markRead = useCallback(() => {
+    if (!meId) return;
     supabase.from("conversation_members").update({ last_read_at: new Date().toISOString() })
-      .eq("conversation_id", id).eq("user_id", profile!.id).then(() => {});
-  }, [id, profile]);
+      .eq("conversation_id", id).eq("user_id", meId).then(() => {});
+  }, [id, meId]);
 
   const loadMeta = useCallback(async () => {
+    if (!meId) return;
     const [cv, ord, members] = await Promise.all([
       supabase.from("conversations").select("kind, is_open, subject").eq("id", id).single(),
       supabase.from("orders").select("id, status, service_kind, tier_hours, user_id, mofaser_id, is_anonymous, followups_used, ai_summary_opt_in, ai_summary, services(max_followups), call_slots(starts_at), public_dreams(id, status)").eq("conversation_id", id).maybeSingle(),
-      supabase.from("conversation_members").select("user_id, profiles(display_name, role)").eq("conversation_id", id).neq("user_id", profile!.id),
+      supabase.from("conversation_members").select("user_id, profiles(display_name, role)").eq("conversation_id", id).neq("user_id", meId),
     ]);
     setConv(cv.data);
     setOrder(ord.data);
     const other: any = members.data?.[0]?.profiles;
-    const anonymousToMe = ord.data?.is_anonymous && ord.data.mofaser_id === profile!.id;
+    const anonymousToMe = ord.data?.is_anonymous && ord.data.mofaser_id === meId;
     setTitle(cv.data?.kind === "support" ? `${t("support")}: ${cv.data.subject ?? ""}` : anonymousToMe ? t("dreamer") : other?.display_name ?? "");
     const otherId: string | undefined = members.data?.[0]?.user_id;
     if (cv.data && cv.data.kind !== "support" && otherId && other?.role !== "admin") {
       setOther({ id: otherId, role: other?.role ?? "user" });
       const { count } = await supabase.from("user_blocks").select("blocked_id", { count: "exact", head: true })
-        .eq("blocker_id", profile!.id).eq("blocked_id", otherId);
+        .eq("blocker_id", meId).eq("blocked_id", otherId);
       setBlockedByMe((count ?? 0) > 0);
     } else {
       setOther(null);
     }
-  }, [id, profile]);
+  }, [id, meId]);
 
   const loadingOlder = useRef(false);
   const loadOlder = useCallback(async (before?: string) => {
@@ -112,13 +116,13 @@ export default function Chat() {
       return Alert.alert(t("error"), error.message.includes("followup_limit_reached") ? t("followupLimitReached")
         : error.message.includes("user_blocked") ? t("userBlockedError") : error.message);
     }
-    if (order && order.user_id === profile!.id && order.status === "answered") loadMeta();
+    if (order && order.user_id === meId && order.status === "answered") loadMeta();
     setMessages((prev) => (prev.some((x) => x.id === data.id) ? prev : [data as Message, ...prev]));
   }
 
   /** Report a message (long-press / accessibility action) or the other user (header menu). */
   function report(m?: Message) {
-    if (m && (m.sender_id === profile!.id || m.kind === "system")) return;
+    if (m && (m.sender_id === meId || m.kind === "system")) return;
     const target = m?.sender_id ?? other?.id;
     if (!target) return;
     Alert.alert(t("report"), t("reportReason"), [
@@ -126,7 +130,7 @@ export default function Chat() {
       ...[t("reasonAbuse"), t("reasonFraud"), t("reasonInappropriate")].map((reason) => ({
         text: reason,
         onPress: async () => {
-          const { error } = await supabase.from("reports").insert({ reporter_id: profile!.id, target_user_id: target, message_id: m?.id ?? null, reason });
+          const { error } = await supabase.from("reports").insert({ reporter_id: meId, target_user_id: target, message_id: m?.id ?? null, reason });
           Alert.alert(error ? t("error") : t("reportSent"), error ? error.message : t("reportReviewed"));
         },
       })),
@@ -274,7 +278,7 @@ export default function Chat() {
               backgroundColor: mine ? c.bubbleMine : c.bubbleOther, borderRadius: radius, padding: space(3.5), gap: 4,
               ...(mine ? { borderBottomRightRadius: isRTL() ? radius : 6, borderBottomLeftRadius: isRTL() ? 6 : radius } : { borderBottomLeftRadius: isRTL() ? radius : 6, borderBottomRightRadius: isRTL() ? 6 : radius, ...softShadow(c) }),
             }}>
-              <Text style={{ color: fg, fontSize: 16 * k, fontFamily: FONT.regular, writingDirection: "auto" }}>{m.kind === "voice" ? `🎤 ${t("voiceNoteUnavailable")}` : m.body}</Text>
+              <Text style={{ color: fg, fontSize: 16 * k, fontFamily: FONT.regular, writingDirection: "auto" }}>{m.kind === "voice" ? `${t("voiceNoteUnavailable")}` : m.body}</Text>
               <Text style={{ color: fg, opacity: 0.6, fontSize: 11 * k, alignSelf: "flex-end" }}>{clock(m.created_at)}</Text>
             </Pressable>
           );
@@ -287,7 +291,7 @@ export default function Chat() {
           <Button title={t("unblockUser")} variant="secondary" onPress={toggleBlock} style={{ paddingVertical: 8 }} />
         </View>
       ) : conv?.is_open === false ? (
-        <View style={{ padding: space(4), paddingBottom: insets.bottom + space(2), alignItems: "center" }}><Txt muted>🔒 {t("conversationClosed")}</Txt></View>
+        <View style={{ padding: space(4), paddingBottom: insets.bottom + space(2), alignItems: "center" }}><IconText icon="lock-closed-outline" muted>{t("conversationClosed")}</IconText></View>
       ) : (
         <Row style={{ padding: space(3), paddingBottom: insets.bottom + space(3), backgroundColor: c.bg }}>
           <TextInput

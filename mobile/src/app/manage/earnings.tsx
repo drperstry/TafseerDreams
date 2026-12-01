@@ -40,7 +40,7 @@ export default function Earnings() {
         <Stat label={t("balance")} value={money(sum.balance_cents ?? 0)} />
         <Stat label={t("earned")} value={money(sum.earned_cents ?? 0)} />
       </Row>
-      <Button title={connected ? `✓ ${t("connectPayouts")}` : t("connectPayouts")} variant={connected ? "secondary" : "primary"} onPress={connect} />
+      <Button title={t("connectPayouts")} icon={connected ? "checkmark-circle" : "card-outline"} variant={connected ? "secondary" : "primary"} onPress={connect} />
       {entries.map((e) => (
         <Card key={e.id}>
           <Row style={{ justifyContent: "space-between" }}>

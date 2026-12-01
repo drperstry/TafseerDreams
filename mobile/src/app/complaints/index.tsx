@@ -32,7 +32,7 @@ export default function Complaints() {
 
   return (
     <Screen onRefresh={load}>
-      {!isAdmin && features.complaints ? <Button title={`📮 ${t("fileComplaint")}`} onPress={() => router.push("/complaints/new")} /> : null}
+      {!isAdmin && features.complaints ? <Button title={t("fileComplaint")} icon="mail-unread-outline" onPress={() => router.push("/complaints/new")} /> : null}
       {!isAdmin ? <Txt muted size={13}>{t("complaintsWhatsappHint")}</Txt> : null}
       {isAdmin && stats ? (
         <Row style={{ flexWrap: "wrap" }}>
@@ -60,7 +60,7 @@ export default function Complaints() {
             </Row>
           </Row>
           <Txt numberOfLines={2}>{c.subject}</Txt>
-          <Txt muted size={12}>{c.channel === "whatsapp" ? "🟢 WhatsApp · " : ""}{timeAgo(c.updated_at)}</Txt>
+          <Txt muted size={12}>{c.channel === "whatsapp" ? "WhatsApp · " : ""}{timeAgo(c.updated_at)}</Txt>
         </Card>
       ))}
     </Screen>

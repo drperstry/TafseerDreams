@@ -82,9 +82,9 @@ export default function NewOrder() {
   }, [serviceId, offerId, pay.isSupported]);
 
   const methods: { key: "wallet" | "card" | "bank_transfer" | "mada"; label: string; icon?: keyof typeof Ionicons.glyphMap }[] = [
-    ...(payReady ? [{ key: "wallet" as const, label: Platform.OS === "ios" ? " Apple Pay" : "Google Pay" }] : []),
-    ...(pay.cardSupported ? [{ key: "card" as const, label: `💳 ${t("payCard")}` }] : []),
-    ...(features.bank_transfer ? [{ key: "bank_transfer" as const, label: `🏦 ${t("payBank")}` }] : []),
+    ...(payReady ? [{ key: "wallet" as const, label: Platform.OS === "ios" ? "Apple Pay" : "Google Pay", icon: Platform.OS === "ios" ? "logo-apple" as const : "logo-google" as const }] : []),
+    ...(pay.cardSupported ? [{ key: "card" as const, label: t("payCard"), icon: "card-outline" as const }] : []),
+    ...(features.bank_transfer ? [{ key: "bank_transfer" as const, label: t("payBank"), icon: "business-outline" as const }] : []),
     // Moyasar hosted page: mada, Visa/Mastercard, Apple Pay, STC Pay (same flow on native and web).
     ...(features.mada ? [{ key: "mada" as const, label: t("payMada"), icon: "card-outline" as const }] : []),
   ];
@@ -228,7 +228,7 @@ export default function NewOrder() {
       <View style={{ gap: space(2), marginTop: space(2) }}>
         <Row style={{ justifyContent: "space-between" }}>
           <Txt bold>{t("total")}</Txt>
-          <Txt bold size={18}>{free || withCredit ? "0" : money(total)}{discount && !withCredit ? ` 🎁 -${discount}%` : ""}</Txt>
+          <Txt bold size={18}>{free || withCredit ? "0" : money(total)}{discount && !withCredit ? `  −${discount}%` : ""}</Txt>
         </Row>
         {!features.new_orders ? (
           <Txt muted>{t("newOrdersPaused")}</Txt>

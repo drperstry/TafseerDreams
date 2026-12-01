@@ -54,7 +54,7 @@ export default function AdminOrders() {
             <Txt muted size={13}>{money(o.price_cents, o.currency)} · {t("commission")}: {money(o.commission_cents, o.currency)} · {timeAgo(o.created_at)}</Txt>
             {o.payment_method === "bank_transfer" && o.status === "pending_payment" ? (
               <Card style={{ padding: 12 }}>
-                <Txt size={13}>🏦 {t("bankSenderName")}: <Txt bold size={13}>{o.bank_sender_name ?? "—"}</Txt></Txt>
+                <Txt size={13}>{t("bankSenderName")}: <Txt bold size={13}>{o.bank_sender_name ?? "—"}</Txt></Txt>
                 <Txt size={13}>{t("bankReference")}: <Txt bold size={13}>{o.bank_reference ?? "—"}</Txt></Txt>
                 {!o.bank_submitted_at ? <Txt muted size={12}>{t("bankNotSubmitted")}</Txt> : null}
                 <Row>

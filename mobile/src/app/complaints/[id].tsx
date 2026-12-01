@@ -1,7 +1,7 @@
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { Alert, View } from "react-native";
-import { Badge, Button, Card, Chip, Input, Row, Screen, Txt } from "@/components/ui";
+import { Badge, Button, Card, Chip, Input, Row, Screen, Txt, IconText } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { categoryLabel, COMPLAINT_STATUSES, statusLabel, statusTone } from "@/lib/complaints";
 import { dateTime } from "@/lib/format";
@@ -59,11 +59,11 @@ export default function Complaint() {
           <Badge text={statusLabel(complaint.status)} tone={statusTone(complaint.status)} />
         </Row>
         <Txt muted size={13}>
-          {categoryLabel(complaint.category)}{complaint.channel === "whatsapp" ? " · 🟢 WhatsApp" : ""}
+          {categoryLabel(complaint.category)}{complaint.channel === "whatsapp" ? " · WhatsApp" : ""}
           {isAdmin && complaint.profiles?.display_name ? ` · ${complaint.profiles.display_name}` : ""}
         </Txt>
-        {complaint.whatsapp_phone ? <Txt muted size={13} style={{ writingDirection: "ltr" }}>🟢 {complaint.whatsapp_phone}</Txt> : null}
-        {complaint.resolution ? <Txt size={14}>✔︎ {complaint.resolution}</Txt> : null}
+        {complaint.whatsapp_phone ? <IconText icon="logo-whatsapp" muted size={13}>{complaint.whatsapp_phone}</IconText> : null}
+        {complaint.resolution ? <IconText icon="checkmark-circle-outline" size={14}>{complaint.resolution}</IconText> : null}
         {isAdmin && complaint.orders?.conversation_id ? (
           <Button title={t("openChat")} variant="secondary" onPress={() => router.push(`/chat/${complaint.orders.conversation_id}`)} />
         ) : null}
@@ -82,7 +82,7 @@ export default function Complaint() {
             <Txt style={{ color: mine ? c.bubbleMineText : c.bubbleOtherText }}>{m.body}</Txt>
             <Txt size={11} style={{ color: mine ? c.bubbleMineText : c.muted, opacity: mine ? 0.75 : 1 }}>
               {m.sender === "admin" ? `${t("supportTeam")} · ` : ""}{m.via === "whatsapp" ? "WhatsApp · " : ""}{dateTime(m.created_at)}
-              {isAdmin && m.wa_status === "failed" ? " · ⚠️" : ""}
+              {isAdmin && m.wa_status === "failed" ? ` · ${t("waFailed")}` : ""}
             </Txt>
           </View>
         );
