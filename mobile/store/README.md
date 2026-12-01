@@ -1,0 +1,48 @@
+# Store assets
+
+| What | Where |
+|---|---|
+| Listing text (name, subtitle, promo, description, keywords, category, URLs) | `listing.ar.md`, `listing.en.md` |
+| Privacy policy / terms of use | In the app at `/privacy` and `/terms` (public, no sign-in). Content: `src/lib/legal.ts` |
+| App icon (iOS, 1024x1024, no transparency) | `assets/icon.png` |
+| Android adaptive icon (1024x1024 foreground / background / monochrome) | `assets/android-icon-*.png` |
+| Splash (expo-splash-screen, light `#F4F8FA` / dark `#0E161C` = theme `bg`) | `assets/splash-icon.png`, config in `app.config.ts` |
+| Web favicon | `assets/favicon.png` |
+
+All icons are generated from `assets/logo.jpg` (white background removed for the
+Android foreground/monochrome, logo on a white card for the splash). If the logo
+changes, regenerate them the same way with Python PIL and keep the sizes above.
+
+Privacy URL for both stores: `https://<web-domain>/privacy` (the Vercel web build;
+`vercel.json` rewrites every path to the SPA, so the route works on direct visits).
+When the app's behaviour changes (new data, provider or retention rule), update
+`src/lib/legal.ts` in both languages and the "last updated" date.
+
+## Screenshots
+
+Public screens (sign-in, privacy, terms) in Arabic and English, light and dark:
+
+```bash
+cd mobile
+npm run build:web
+node scripts/store-screenshots.mjs     # needs Playwright + Chromium
+rm -rf dist
+```
+
+Output: `store/screenshots/<device>/<locale>-<theme>-<screen>.png` (git-ignored; 24 PNGs, ~16 MB)
+
+| Device folder | Size | Used for |
+|---|---|---|
+| `ios-6.7` | 1290x2796 (430x932 @3x) | App Store 6.7"/6.9" iPhone (required set) |
+| `android` | 1080x1920 (360x640 @3x) | Google Play phone screenshots |
+
+**Signed-in screens** (interpreter list, request form, chat, orders, stories) need
+a configured backend and test accounts: build the web export with
+`EXPO_PUBLIC_SUPABASE_URL` / `EXPO_PUBLIC_SUPABASE_ANON_KEY` pointing at a
+staging project seeded with demo interpreters, sign in as a test dreamer and
+capture them the same way (e.g. extend `SCREENS` in the script after a scripted
+sign-in), or take them on a simulator/device (`xcrun simctl io booted screenshot`,
+`adb exec-out screencap -p`). Use demo data only; never real users' dreams or names.
+
+Stores want 3 to 10 screenshots per language. Upload the Arabic set to the Arabic
+localization and the English set to the English one.

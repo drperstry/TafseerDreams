@@ -43,7 +43,7 @@ The scheduled improvement routine (every 3 hours) picks the **top unchecked item
 - [ ] Admin web dashboard (read-only analytics) if needed
 - [ ] Accessibility pass (labels, dynamic type)
 - [x] Send server-side push/notification texts in the user's language (`profiles.locale`; currently Arabic only)
-- [ ] Store assets: icon, splash, screenshots, privacy policy page
+- [x] Store assets: icon, splash, screenshots, privacy policy page
 - [ ] Web payments: Stripe Payment Element for paid requests on the web build (currently mobile-only)
 - [ ] Web push notifications (VAPID) for the web build
 - [ ] Daily free interpretation quota per interpreter (resets at midnight Makkah time), like "رؤياي"
@@ -73,3 +73,4 @@ The scheduled improvement routine (every 3 hours) picks the **top unchecked item
 - 2026-11-30 — Complaint SLA: hourly pg_cron `escalate_stale_complaints()` (pure SQL) flags complaints whose latest user message has no admin reply for 24h and notifies admins once; an admin reply clears it; admin complaints screen shows stats from one `complaint_stats()` RPC (open, overdue, new/closed in 30 days, avg first reply) and an "Overdue" badge; SQL flow test 20.
 - 2026-11-30 — Notifications in the user's language: `notifications_localize` BEFORE INSERT trigger translates all system notification texts (SQL + Edge Functions, incl. numbered complaint texts) for `profiles.locale = 'en'`; user-written text untouched; app syncs `profiles.locale` with the app language on sign-in; SQL flow test 21.
 - 2026-11-30 — Docs: `docs/TECHNICAL.md` (architecture, data model, flows, cron jobs, functions, deployment, testing, conventions) and `docs/KEYS_SETUP.md` (every key/secret with where to get and set it, checklist, rotation); README updated (no voice notes, links to docs). All branches merged into `main`.
+- 2026-12-01 — Store assets: public `/privacy` and `/terms` pages (ar/en, `src/lib/legal.ts`, linked from sign-in and Profile); icon, Android adaptive icon and splash (expo-splash-screen, light/dark theme backgrounds) regenerated from the logo; store listing text (`mobile/store/listing.{ar,en}.md`) and a Playwright screenshot script (`mobile/scripts/store-screenshots.mjs`).

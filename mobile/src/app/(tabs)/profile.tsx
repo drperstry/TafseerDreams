@@ -1,6 +1,7 @@
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import { Alert } from "react-native";
+import { LegalLink } from "@/components/LegalDoc";
 import { Avatar, Badge, Button, Card, Chip, Input, Row, Screen, Txt } from "@/components/ui";
 import { FONT_SCALES, setFontScale, useFontScaleKey, type FontScaleKey } from "@/lib/fontScale";
 import { useAuth } from "@/lib/auth";
@@ -9,6 +10,7 @@ import { getLocale, setLocale, t } from "@/lib/i18n";
 import { toLatinDigits } from "@/lib/format";
 import { registerPasskey } from "@/lib/passkey";
 import { callFn, supabase } from "@/lib/supabase";
+import { space } from "@/lib/theme";
 
 export default function ProfileTab() {
   const { profile, session, refreshProfile } = useAuth();
@@ -107,6 +109,10 @@ export default function ProfileTab() {
       <Button title={`🌐 ${t("language")}`} variant="secondary" onPress={toggleLanguage} />
       <Button title={t("signOut")} variant="ghost" onPress={() => supabase.auth.signOut()} />
       <Button title={t("deleteAccount")} variant="ghost" onPress={deleteAccount} />
+      <Row style={{ justifyContent: "center", flexWrap: "wrap", gap: space(4) }}>
+        <LegalLink icon="document-text-outline" text={t("termsOfUse")} onPress={() => router.push("/terms")} />
+        <LegalLink icon="shield-checkmark-outline" text={t("privacyPolicy")} onPress={() => router.push("/privacy")} />
+      </Row>
       <Txt muted size={12} style={{ textAlign: "center" }}>{t("disclaimer")}</Txt>
     </Screen>
   );

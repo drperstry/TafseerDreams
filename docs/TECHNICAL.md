@@ -37,6 +37,9 @@ External: Stripe (Connect, Apple/Google Pay) · Expo Push (APNs/FCM) · LiveKit 
 | `tests/` | Vitest unit tests (pricing, masking, phone, i18n completeness) |
 | `vercel.json` | Web build (`mobile/dist`) |
 | `.github/workflows/` | CI |
+| `mobile/store/` | Store listing text (ar/en) and how to make screenshots (`mobile/scripts/store-screenshots.mjs`, Playwright on the web export) |
+
+**Public pages:** `/privacy` and `/terms` (`mobile/src/app/privacy.tsx`, `terms.tsx`, content in `mobile/src/lib/legal.ts`, ar + en) are registered in the root stack outside both `Stack.Protected` groups, so they open signed in or out (store listings link `https://<web-domain>/privacy`). Update `legal.ts` whenever the data collected, providers or retention rules change. Icons and splash are generated from `mobile/assets/logo.jpg` (see `mobile/store/README.md`).
 
 ## 3. Data model (main tables)
 

@@ -1,6 +1,7 @@
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import { Alert, KeyboardAvoidingView, Platform, Pressable, View } from "react-native";
+import { LegalLink } from "@/components/LegalDoc";
 import { Button, Chip, Input, Row, Screen, Txt } from "@/components/ui";
 import { APP_NAME } from "@/lib/config";
 import { useFeatures } from "@/lib/features";
@@ -96,6 +97,11 @@ export default function SignIn() {
         <Pressable onPress={() => setLocale(getLocale() === "ar" ? "en" : "ar")} style={{ alignSelf: "center", padding: space(4) }}>
           <Txt muted>🌐 {t("language")}</Txt>
         </Pressable>
+        <Txt muted size={12} style={{ textAlign: "center" }}>{t("legalAgree")}</Txt>
+        <Row style={{ justifyContent: "center", flexWrap: "wrap", gap: space(4) }}>
+          <LegalLink icon="document-text-outline" text={t("termsOfUse")} onPress={() => router.push("/terms")} />
+          <LegalLink icon="shield-checkmark-outline" text={t("privacyPolicy")} onPress={() => router.push("/privacy")} />
+        </Row>
       </Screen>
     </KeyboardAvoidingView>
   );

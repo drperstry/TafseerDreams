@@ -351,6 +351,11 @@ const ar = {
   faq3q: "كيف أصبح مفسراً؟",
   faq3a: "من صفحة «حسابي» اختر «انضم كمفسر» وسيراجع المشرف طلبك.",
   languageChanged: "سيتم إعادة تشغيل التطبيق لتطبيق اللغة",
+  // Store assets: privacy policy & terms
+  privacyPolicy: "سياسة الخصوصية",
+  termsOfUse: "شروط الاستخدام",
+  legalAgree: "بالمتابعة فإنك توافق على شروط الاستخدام وسياسة الخصوصية",
+  legalQuestions: "لديك سؤال؟ تواصل معنا عبر الدعم الفني داخل التطبيق.",
 };
 type Dict = typeof ar;
 export type TKey = keyof Dict;
@@ -703,6 +708,11 @@ const en: Dict = {
   faq3q: "How do I become an interpreter?",
   faq3a: "In Profile, choose “Become an interpreter” and an admin will review your application.",
   languageChanged: "The app will restart to apply the language",
+  // Store assets: privacy policy & terms
+  privacyPolicy: "Privacy policy",
+  termsOfUse: "Terms of use",
+  legalAgree: "By continuing you agree to the Terms of use and Privacy policy",
+  legalQuestions: "Questions? Contact us through Support in the app.",
 };
 const dicts = { ar, en };
 export type Locale = keyof typeof dicts;
