@@ -1,7 +1,7 @@
 import * as AppleAuthentication from "expo-apple-authentication";
 import * as Crypto from "expo-crypto";
 import { Platform } from "react-native";
-import { supabase } from "./supabase";
+import { callFn, supabase } from "./supabase";
 
 /**
  * Sign in with Apple (App Store Guideline 4.8: required because Google sign-in is offered).
@@ -31,6 +31,11 @@ export async function signInWithApple(): Promise<boolean> {
   if (!credential.identityToken) throw new Error("Apple sign-in failed");
   const { data, error } = await supabase.auth.signInWithIdToken({ provider: "apple", token: credential.identityToken, nonce: rawNonce });
   if (error) throw error;
+
+  // Keep an Apple refresh token on the server so account deletion can revoke it (App Store rule).
+  if (credential.authorizationCode) {
+    callFn("account", { action: "apple_link", code: credential.authorizationCode }).catch(() => {});
+  }
 
   // Apple shares the name only on the very first sign-in: keep it as the display name.
   const name = [credential.fullName?.givenName, credential.fullName?.familyName].filter(Boolean).join(" ").trim().slice(0, 60);

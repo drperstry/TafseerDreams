@@ -1,5 +1,6 @@
 // Account actions: delete account (App Store requirement), signed audio URLs.
 import { admin, HttpError, json, requireUser, serve } from "../_shared/http.ts";
+import { appleConfigured, exchangeAppleCode, revokeAppleToken } from "../_shared/apple.ts";
 
 serve(async (req, body) => {
   const db = admin();
@@ -16,9 +17,25 @@ serve(async (req, body) => {
       await db.from("push_tokens").delete().eq("user_id", caller.user.id);
       await db.from("passkey_credentials").delete().eq("user_id", caller.user.id); // no passkey sign-in after deletion
       await db.from("services").update({ active: false }).eq("mofaser_id", caller.user.id);
+      // Sign in with Apple: revoke the user's Apple tokens (App Store requirement).
+      const { data: apple } = await db.from("apple_tokens").select("refresh_token").eq("user_id", caller.user.id).maybeSingle();
+      if (apple && appleConfigured()) {
+        try { await revokeAppleToken(apple.refresh_token); } catch (e) { console.error("apple revoke failed", (e as Error).message); }
+      }
+      await db.from("apple_tokens").delete().eq("user_id", caller.user.id);
       const { error } = await db.auth.admin.deleteUser(caller.user.id, true); // soft delete keeps FK integrity
       if (error) throw error;
       return json({ ok: true });
+    }
+    case "apple_link": {
+      // After Sign in with Apple: keep a refresh token so deletion can revoke it.
+      const code = typeof body.code === "string" ? body.code.slice(0, 2000) : "";
+      if (!code || !appleConfigured()) return json({ ok: false });
+      const refresh = await exchangeAppleCode(code);
+      if (refresh) {
+        await db.from("apple_tokens").upsert({ user_id: caller.user.id, refresh_token: refresh, updated_at: new Date().toISOString() });
+      }
+      return json({ ok: !!refresh });
     }
     default:
       throw new HttpError(400, "unknown action");

@@ -1390,6 +1390,18 @@ do $$ begin
   if (select blocked from my_conversations() where id = '00000000-0000-0000-0000-0000000003c1') then raise exception 'FAIL unblock flag'; end if;
   raise notice 'ok 33: store compliance (blocks, reports, terms)';
 end $$;
+-- 35. Apple refresh tokens (for revocation on account deletion) are server-only
+reset role;
+insert into apple_tokens (user_id, refresh_token) values ('00000000-0000-0000-0000-00000000000c', 'r.secret');
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+do $$ begin
+  begin perform 1 from apple_tokens; raise exception 'FAIL apple tokens readable by the client';
+  exception when insufficient_privilege then null; end;
+  begin insert into apple_tokens (user_id, refresh_token) values (auth.uid(), 'x'); raise exception 'FAIL apple token written by the client';
+  exception when insufficient_privilege then null; end;
+  raise notice 'ok 35: apple tokens server-only';
+end $$;
 reset role;
 select housekeeping();
 \echo ALL FLOW TESTS PASSED
