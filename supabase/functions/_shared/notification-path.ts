@@ -20,6 +20,8 @@ export function notificationPath(data: Record<string, unknown> | null | undefine
       return `/order/new?reassign=${data.order_id}`;
     case "bank_transfer":
       return "/admin/orders";
+    case "report":
+      return "/admin/users?tab=reports";
     default:
       return "/notifications";
   }

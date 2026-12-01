@@ -41,7 +41,11 @@ function RootStack() {
       {/* Public pages (signed in or not): store listings and the web link to them. */}
       <Stack.Screen name="privacy" options={{ title: t("privacyPolicy") }} />
       <Stack.Screen name="terms" options={{ title: t("termsOfUse") }} />
+      <Stack.Screen name="help" options={{ title: t("helpTitle") }} />
+      <Stack.Screen name="delete-account" options={{ title: t("deleteAccountTitle") }} />
       <Stack.Protected guard={!!session}>
+        {/* First sign-in: confirm 18+ and the Terms once ((tabs)/_layout redirects here). */}
+        <Stack.Screen name="accept-terms" options={{ headerShown: false, gestureEnabled: false }} />
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="mofaser/[id]" options={{ title: "" }} />
         <Stack.Screen name="order/new" options={{ title: t("request"), presentation: "modal" }} />
@@ -76,6 +80,7 @@ function RootStack() {
         <Stack.Screen name="admin/symbols" options={{ title: t("symbolsTitle") }} />
         <Stack.Screen name="admin/symbol" options={{ title: t("symbolAdd") }} />
         <Stack.Screen name="admin/feed" options={{ title: t("feedReview") }} />
+        <Stack.Screen name="blocked" options={{ title: t("blockedUsers") }} />
       </Stack.Protected>
     </Stack>
   );

@@ -14,18 +14,27 @@ export default function Verify() {
   async function verify(value = code) {
     if (value.length < 6) return;
     setBusy(true);
-    const { error } = phone
-      ? await supabase.auth.verifyOtp({ phone, token: value, type: "sms" })
-      : await supabase.auth.verifyOtp({ email: email!, token: value, type: "email" });
-    setBusy(false);
-    if (error) Alert.alert(t("error"), error.message);
+    try {
+      const { error } = phone
+        ? await supabase.auth.verifyOtp({ phone, token: value, type: "sms" })
+        : await supabase.auth.verifyOtp({ email: email!, token: value, type: "email" });
+      if (error) Alert.alert(t("error"), error.message);
+    } catch {
+      Alert.alert(t("error"), t("networkError"));
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function resend() {
-    const { error } = phone
-      ? await supabase.auth.signInWithOtp({ phone, options: { channel: channel ?? "whatsapp" } })
-      : await supabase.auth.signInWithOtp({ email: email! });
-    Alert.alert(error ? t("error") : t("ok"), error?.message ?? phone ?? email);
+    try {
+      const { error } = phone
+        ? await supabase.auth.signInWithOtp({ phone, options: { channel: channel ?? "whatsapp" } })
+        : await supabase.auth.signInWithOtp({ email: email! });
+      Alert.alert(error ? t("error") : t("ok"), error?.message ?? phone ?? email);
+    } catch {
+      Alert.alert(t("error"), t("networkError"));
+    }
   }
 
   return (

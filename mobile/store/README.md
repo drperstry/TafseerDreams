@@ -4,6 +4,8 @@
 |---|---|
 | Listing text (name, subtitle, promo, description, keywords, category, URLs) | `listing.ar.md`, `listing.en.md` |
 | Privacy policy / terms of use | In the app at `/privacy` and `/terms` (public, no sign-in). Content: `src/lib/legal.ts` |
+| Support URL / account deletion URL | `/help` and `/delete-account` (public, no sign-in) |
+| Store review compliance, App Privacy + Data safety answers, App Review notes | `COMPLIANCE.md` |
 | App icon (iOS, 1024x1024, no transparency) | `assets/icon.png` |
 | Android adaptive icon (1024x1024 foreground / background / monochrome) | `assets/android-icon-*.png` |
 | Splash (expo-splash-screen, light `#F4F8FA` / dark `#0E161C` = theme `bg`) | `assets/splash-icon.png`, config in `app.config.ts` |

@@ -128,6 +128,20 @@ Host `/.well-known/apple-app-site-association` (`webcredentials.apps: ["<TEAMID>
 
 No app-side key is needed: sign-in runs through Supabase OAuth in the browser.
 
+### 6b. Sign in with Apple (Feature: `feature_apple_signin`, iOS only)
+
+App Store Guideline 4.8 requires it because Google sign-in is offered. The iOS app uses the native sheet
+(`expo-apple-authentication`) and passes the identity token to `supabase.auth.signInWithIdToken({ provider: "apple" })`,
+so **no secret key is needed for the native flow**; the Services ID + key below are only needed if you also want
+Apple sign-in on the web (not offered today) and for token revocation.
+
+1. Apple Developer → Certificates, IDs & Profiles → **Identifiers** → your App ID (`app.tafseer.mobile`, or `APP_BUNDLE_ID`) → enable **Sign in with Apple**. EAS picks the capability up from `ios.usesAppleSignIn: true` on the next build (`eas build` syncs capabilities).
+2. Supabase → Auth → Providers → **Apple** → enable, and under **Client IDs** add the bundle id (`app.tafseer.mobile`). That is all the native flow needs.
+3. Optional (web / revocation): create a **Services ID** (e.g. `app.tafseer.web`) with Sign in with Apple, return URL `https://<ref>.supabase.co/auth/v1/callback`, and a **Key** with Sign in with Apple (Key ID + `.p8`). In Supabase → Apple, add the Services ID to Client IDs and generate the secret JWT from Team ID + Key ID + `.p8` (Supabase has a generator; the secret expires every 6 months).
+4. Email relay: if users hide their email, Apple forwards mail from registered domains only. Apple Developer → Services → **Sign in with Apple for Email Communication**: register the sender domain/address used for Supabase auth emails.
+
+Admins can hide the button with Settings → Features → Sign in with Apple (the App Store requires it to stay on while Google sign-in is on).
+
 ---
 
 ## 7. Phone sign-in over WhatsApp/SMS: Twilio (Feature: `feature_phone_signin`)
@@ -199,6 +213,8 @@ supabase secrets set \
 - [ ] LiveKit (or turn off `feature_voice_calls`)
 - [ ] Passkey domain files (or turn off `feature_passkeys`)
 - [ ] Google OAuth (or turn off `feature_google_signin`)
+- [ ] Sign in with Apple capability + Supabase Apple provider with the bundle id (required on iOS while Google sign-in is on)
+- [ ] Public support contacts for `/help` and `/delete-account`: `EXPO_PUBLIC_SUPPORT_WHATSAPP` (digits, e.g. `9665XXXXXXXX`) and/or `EXPO_PUBLIC_SUPPORT_EMAIL` (app `.env` / EAS / Vercel). Stores require a working contact on the support URL.
 - [ ] Twilio WhatsApp sender (or turn off `feature_phone_signin`)
 - [ ] Meta WhatsApp Cloud API (optional; complaints still work in-app)
 - [ ] Anthropic API key (optional; only if you turn on `feature_ai_summary`)

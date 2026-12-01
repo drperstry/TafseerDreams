@@ -11,6 +11,7 @@ const cases: Record<string, unknown>[] = [
   { type: "story", story_id: "s1" },
   { type: "complaint", complaint_id: "k1" },
   { type: "bank_transfer" },
+  { type: "report", report_id: "r1" },
   { type: "reassign", order_id: "o1" },
   { type: "broadcast" },
   {},

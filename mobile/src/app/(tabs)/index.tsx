@@ -27,13 +27,19 @@ function Discover() {
 
   const load = useCallback(async () => {
     setRefreshing(true);
-    supabase.rpc("suggest_mofasers", { lim: 3 }).then(({ data: s }) => setSuggested((s as any) ?? []));
-    const { data } = await supabase.from("profiles")
-      .select("id, display_name, avatar_url, bio, years_experience, fulfilled_count, is_available, is_verified, rating_avg, rating_count, followers_count, completed_orders, services(price_cents, kind)")
-      .eq("role", "mofaser").eq("is_suspended", false).eq("services.active", true)
-      .order("rating_avg", { ascending: false }).limit(100);
-    setRows((data as any) ?? []);
-    setRefreshing(false);
+    // Offline: keep what is on screen (no crash); pull to refresh retries.
+    try {
+      supabase.rpc("suggest_mofasers", { lim: 3 }).then(({ data: s }) => { if (s) setSuggested(s as any); }, () => {});
+      const { data } = await supabase.from("profiles")
+        .select("id, display_name, avatar_url, bio, years_experience, fulfilled_count, is_available, is_verified, rating_avg, rating_count, followers_count, completed_orders, services(price_cents, kind)")
+        .eq("role", "mofaser").eq("is_suspended", false).eq("services.active", true)
+        .order("rating_avg", { ascending: false }).limit(100);
+      if (data) setRows(data as any);
+    } catch {
+      // network failure: nothing to do
+    } finally {
+      setRefreshing(false);
+    }
   }, []);
   useFocusEffect(useCallback(() => { load(); }, [load]));
 

@@ -59,7 +59,7 @@ export default function ProfileTab() {
     Alert.alert(t("deleteAccount"), t("deleteConfirm"), [
       { text: t("cancel"), style: "cancel" },
       { text: t("deleteAccount"), style: "destructive", onPress: async () => {
-        try { await callFn("account", { action: "delete_account" }); await supabase.auth.signOut(); }
+        try { await callFn("account", { action: "delete_account" }); await unregisterPush().catch(() => {}); await supabase.auth.signOut(); }
         catch (e: any) { Alert.alert(t("error"), e.message); }
       } },
     ]);
@@ -114,6 +114,7 @@ export default function ProfileTab() {
       <Button title={t("notifications")} icon="🔔" variant="secondary" onPress={() => router.push("/notifications")} />
       <Button title={t("support")} icon="🛟" variant="secondary" onPress={() => router.push("/support")} />
       {features.complaints ? <Button title={t("complaints")} icon="📮" variant="secondary" onPress={() => router.push("/complaints")} /> : null}
+      <Button title={t("blockedUsers")} variant="secondary" onPress={() => router.push("/blocked")} />
       {features.passkeys ? <Button title={t("addPasskey")} icon="🔑" variant="secondary" onPress={addPasskey} /> : null}
       <Card>
         <Txt bold>{t("textSize")}</Txt>
@@ -130,6 +131,7 @@ export default function ProfileTab() {
       <Row style={{ justifyContent: "center", flexWrap: "wrap", gap: space(4) }}>
         <LegalLink icon="document-text-outline" text={t("termsOfUse")} onPress={() => router.push("/terms")} />
         <LegalLink icon="shield-checkmark-outline" text={t("privacyPolicy")} onPress={() => router.push("/privacy")} />
+        <LegalLink icon="help-circle-outline" text={t("helpTitle")} onPress={() => router.push("/help")} />
       </Row>
       <Txt muted size={12} style={{ textAlign: "center" }}>{t("disclaimer")}</Txt>
     </Screen>

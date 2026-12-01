@@ -35,7 +35,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     supabase.auth.getSession().then(async ({ data }) => {
       setSession(data.session);
-      await loadProfile(data.session?.user.id);
+      try { await loadProfile(data.session?.user.id); } catch { /* offline: the app opens, the profile loads later */ }
       setLoading(false);
     });
     let uid: string | undefined;

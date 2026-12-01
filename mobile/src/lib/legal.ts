@@ -1,6 +1,6 @@
 // Privacy policy and terms of use (long-form, Arabic + English).
 // Keep in sync with how the app actually works (see docs/TECHNICAL.md).
-// Public pages: /privacy and /terms (no sign-in needed, linked from the store listings).
+// Public pages: /privacy, /terms and /delete-account (no sign-in needed, linked from the store listings).
 
 export type LegalDoc = {
   title: string;
@@ -20,7 +20,8 @@ const privacyAr: LegalDoc = {
     {
       h: "البيانات التي نجمعها",
       p: [
-        "• بيانات الحساب: بريدك الإلكتروني أو رقم جوالك الذي تسجّل به (برمز تحقق)، أو حساب Google إن اخترت الدخول به، ومفاتيح المرور (Passkeys) إن فعّلتها. لا نخزّن كلمات مرور.",
+        "• بيانات الحساب: بريدك الإلكتروني أو رقم جوالك الذي تسجّل به (برمز تحقق)، أو حساب Google أو Apple إن اخترت الدخول به (مع Apple يمكنك إخفاء بريدك)، ومفاتيح المرور (Passkeys) إن فعّلتها، ووقت تأكيدك أنك فوق 18 عامًا وموافقتك على الشروط. لا نخزّن كلمات مرور.",
+        "• الأمان: البلاغات وقائمة المستخدمين الذين حظرتهم.",
         "• الملف الشخصي: الاسم الظاهر، ولغة التطبيق، وللمفسّرين: النبذة والتخصصات وسنوات الخبرة وأوقات التواصل والخدمات والأسعار.",
         "• الرؤى والمحادثات: نص الرؤيا وما تختار إضافته من معلومات تساعد على التفسير (مثل الجنس أو الحالة الاجتماعية أو وقت الرؤيا)، ورسائل المحادثة النصية مع المفسّر أو الدعم، والتقييمات والشكاوى والقصص التي تشاركها.",
         "• الطلبات والمدفوعات: تفاصيل الطلب والسعر وحالته. عند الدفع بالبطاقة أو Apple Pay أو Google Pay تُعالج بيانات البطاقة لدى Stripe مباشرة ولا تصل إلينا. عند التحويل البنكي نحفظ اسم المحوِّل ورقم المرجع اللذين تُدخلهما.",
@@ -60,11 +61,13 @@ const privacyAr: LegalDoc = {
         "نستعين بمزوّدين يعالجون البيانات نيابةً عنا وبالقدر اللازم فقط:",
         "• Supabase: قاعدة البيانات وتسجيل الدخول.",
         "• Stripe: معالجة المدفوعات وتحويل أرباح المفسّرين.",
+        "• Moyasar (ميسر): الدفع بمدى والبطاقات السعودية إن اخترته؛ تُدخل بيانات البطاقة في صفحة ميسر ولا تصل إلينا.",
+        "• Anthropic: كتابة ملخص آلي قصير لرؤياك للمفسّر، فقط إذا فعّلت خيار «ملخص آلي» عند الطلب (يُرسل نص الرؤيا والتفاصيل الاختيارية التي أضفتها فقط، دون اسمك أو بيانات تواصلك).",
         "• Twilio: إرسال رمز التحقق إلى جوالك عبر واتساب أو رسالة نصية.",
         "• Meta (WhatsApp Cloud API): استقبال الشكاوى والرد عليها عبر واتساب إن تواصلت معنا من خلاله، بما في ذلك رقمك ونص رسالتك.",
         "• Expo و Apple و Google: إيصال الإشعارات إلى جهازك.",
         "• LiveKit: نقل الصوت في المكالمات المباشرة دون تسجيل.",
-        "• Google: تسجيل الدخول بحساب Google إن اخترته.",
+        "• Google و Apple: تسجيل الدخول بحسابك لديهما إن اخترته.",
       ],
     },
     {
@@ -79,7 +82,7 @@ const privacyAr: LegalDoc = {
     {
       h: "حذف الحساب وحقوقك",
       p: [
-        "• يمكنك حذف حسابك في أي وقت من: الملف الشخصي ← حذف الحساب (بعد إنهاء الطلبات الجارية).",
+        "• يمكنك حذف حسابك في أي وقت من: الملف الشخصي ← حذف الحساب (بعد إنهاء الطلبات الجارية). التفاصيل في صفحة «حذف الحساب» (/delete-account).",
         "• عند الحذف يُزال اسمك ونبذتك ورموز الإشعارات، وتُوقف خدماتك إن كنت مفسّرًا، ويُعطَّل تسجيل الدخول.",
         "• يمكنك تعديل ملفك الشخصي في أي وقت، وطلب نسخة من بياناتك أو تصحيحها عبر الدعم الفني داخل التطبيق.",
       ],
@@ -112,7 +115,8 @@ const privacyEn: LegalDoc = {
     {
       h: "Data we collect",
       p: [
-        "• Account: the email address or mobile number you sign in with (one-time code), your Google account if you choose Google sign-in, and passkeys if you add them. We do not store passwords.",
+        "• Account: the email address or mobile number you sign in with (one-time code), your Google or Apple account if you choose to sign in with it (Apple lets you hide your email), passkeys if you add them, and when you confirmed you are 18+ and accepted the Terms. We do not store passwords.",
+        "• Safety: reports you send and the users you block.",
         "• Profile: display name and app language; for interpreters also bio, specialties, years of experience, contact hours, services and prices.",
         "• Dreams and chats: your dream text and any optional details you add to help the interpretation (such as gender, marital status or time of the dream), text chat messages with your interpreter or support, reviews, complaints and stories you share.",
         "• Orders and payments: order details, price and status. Card, Apple Pay and Google Pay payments are processed by Stripe directly; your card details never reach us. For bank transfers we store the sender name and reference you enter.",
@@ -152,11 +156,13 @@ const privacyEn: LegalDoc = {
         "We use providers that process data on our behalf, only as needed:",
         "• Supabase: database and sign-in.",
         "• Stripe: payment processing and interpreter payouts.",
+        "• Moyasar: mada and Saudi card payments, if you choose them; you enter card details on Moyasar's page and they never reach us.",
+        "• Anthropic: writing a short AI summary of your dream for the interpreter, only if you turn on “AI summary” when ordering (only the dream text and the optional details you added are sent, without your name or contact details).",
         "• Twilio: sending your sign-in code by WhatsApp or SMS.",
         "• Meta (WhatsApp Cloud API): receiving and answering complaints over WhatsApp if you contact us that way, including your number and message.",
         "• Expo, Apple and Google: delivering push notifications.",
         "• LiveKit: carrying audio for live calls, without recording.",
-        "• Google: Google sign-in, if you choose it.",
+        "• Google and Apple: signing in with your account there, if you choose it.",
       ],
     },
     {
@@ -171,7 +177,7 @@ const privacyEn: LegalDoc = {
     {
       h: "Account deletion and your rights",
       p: [
-        "• You can delete your account at any time in Profile → Delete account (after finishing active orders).",
+        "• You can delete your account at any time in Profile → Delete account (after finishing active orders). Details: the “Delete your account” page (/delete-account).",
         "• Deletion removes your name, bio and push tokens, deactivates your services if you are an interpreter, and disables sign-in.",
         "• You can edit your profile at any time, and ask for a copy or correction of your data through in-app Support.",
       ],
@@ -211,7 +217,7 @@ const termsAr: LegalDoc = {
     {
       h: "الحساب",
       p: [
-        "• يجب أن يكون عمرك 18 عامًا أو أكثر.",
+        "• يجب أن يكون عمرك 18 عامًا أو أكثر، وتؤكد ذلك عند أول دخول.",
         "• أنت مسؤول عن صحة بياناتك وعن أي نشاط يتم من حسابك.",
         "• يحق لنا إيقاف أي حساب يخالف هذه الشروط.",
       ],
@@ -230,8 +236,8 @@ const termsAr: LegalDoc = {
       h: "قواعد السلوك",
       p: [
         "• يُمنع تبادل وسائل التواصل خارج التطبيق أو محاولة إتمام التعامل خارجه؛ تُخفى بيانات التواصل في الرسائل تلقائيًا.",
-        "• يُمنع المحتوى المسيء أو المخالف للآداب أو المضلّل، والتحرش، وانتحال الشخصية.",
-        "• يمكنك الإبلاغ عن أي رسالة، وسنراجع البلاغات ونتخذ الإجراء المناسب.",
+        "• لا تسامح إطلاقًا مع المحتوى المرفوض أو المسيء: يُمنع المحتوى المسيء أو المخالف للآداب أو المضلّل أو الذي يحض على الكراهية، والتحرش، وانتحال الشخصية.",
+        "• يمكنك الإبلاغ عن أي رسالة أو مستخدم، وحظر أي مستخدم من قائمة المحادثة (⋯). يُنبَّه المشرفون فورًا، ونراجع البلاغات خلال 24 ساعة، ونحذف المحتوى المخالف ونوقف حساب من ينشره.",
       ],
     },
     {
@@ -277,7 +283,7 @@ const termsEn: LegalDoc = {
     {
       h: "Your account",
       p: [
-        "• You must be 18 or older.",
+        "• You must be 18 or older, and you confirm this when you first sign in.",
         "• You are responsible for the accuracy of your details and for activity on your account.",
         "• We may suspend accounts that break these terms.",
       ],
@@ -296,8 +302,8 @@ const termsEn: LegalDoc = {
       h: "Conduct",
       p: [
         "• Don't exchange contact details or try to move a deal outside the app; contact details in messages are masked automatically.",
-        "• No abusive, indecent or misleading content, harassment or impersonation.",
-        "• You can report any message; we review reports and act on them.",
+        "• Zero tolerance for objectionable or abusive content: no abusive, indecent, hateful or misleading content, harassment or impersonation.",
+        "• You can report any message or user, and block any user from the chat menu (⋯). Admins are alerted at once; we review reports within 24 hours, remove offending content and suspend the accounts that post it.",
       ],
     },
     {
@@ -327,7 +333,87 @@ const termsEn: LegalDoc = {
   ],
 };
 
+
+// Public page /delete-account (store requirement: account deletion explained outside the app).
+// Must match supabase/functions/account (delete_account).
+const deleteAr: LegalDoc = {
+  title: "حذف الحساب",
+  updated: "آخر تحديث: 1 ديسمبر 2026",
+  intro: "يمكنك حذف حسابك في «رموز الرؤى» بنفسك في أي وقت، من التطبيق أو من موقع الويب، دون التواصل معنا.",
+  sections: [
+    {
+      h: "الخطوات",
+      p: [
+        "1. سجّل الدخول (في التطبيق أو على الويب) بالطريقة نفسها التي أنشأت بها الحساب.",
+        "2. افتح «حسابي» ثم اضغط «حذف الحساب» وأكّد.",
+        "3. إن كان لديك طلب مدفوع لم يكتمل بعد فأنهِه أو انتظر اكتماله أو استرداده أولًا.",
+      ],
+    },
+    {
+      h: "ما يُحذف فورًا",
+      p: [
+        "• اسمك الظاهر (يُستبدل بـ «deleted»)، ونبذتك وصورتك.",
+        "• رموز الإشعارات ومفاتيح المرور المرتبطة بأجهزتك.",
+        "• خدماتك وأسعارك إن كنت مفسّرًا (تُوقف ولا تظهر لأحد).",
+        "• إمكانية تسجيل الدخول: يُعطّل الحساب ولا يمكن استخدامه مرة أخرى.",
+      ],
+    },
+    {
+      h: "ما نحتفظ به ولماذا",
+      p: [
+        "• سجلات الطلبات والمدفوعات والاستردادات والأرباح، لأغراض محاسبية ونظامية، مرتبطة بحساب مجهول الاسم.",
+        "• الرسائل التي أرسلتها سابقًا تبقى ظاهرة للطرف الآخر في المحادثة باسم «deleted».",
+        "• تُحذف الإشعارات تلقائيًا بعد 120 يومًا.",
+        "• إن أردت أيضًا حذف نصوص رؤاك ورسائلك، فاطلب ذلك من الدعم الفني قبل حذف الحساب، وسنحذف ما لا يلزمنا النظام بالاحتفاظ به.",
+      ],
+    },
+    {
+      h: "تحتاج مساعدة؟",
+      p: ["إن لم تستطع تسجيل الدخول، تواصل معنا عبر واتساب الدعم أو صفحة المساعدة (/help) وسنتحقق من ملكيتك للحساب ثم نحذفه."],
+    },
+  ],
+};
+
+const deleteEn: LegalDoc = {
+  title: "Delete your account",
+  updated: "Last updated: 1 December 2026",
+  intro: "You can delete your “رموز الرؤى” account yourself at any time, in the app or on the website, without contacting us.",
+  sections: [
+    {
+      h: "Steps",
+      p: [
+        "1. Sign in (in the app or on the web) the same way you created the account.",
+        "2. Open Profile, tap “Delete account” and confirm.",
+        "3. If you have a paid request that isn't finished yet, finish it or wait until it completes or is refunded first.",
+      ],
+    },
+    {
+      h: "Deleted right away",
+      p: [
+        "• Your display name (replaced by “deleted”), bio and picture.",
+        "• Push notification tokens and passkeys linked to your devices.",
+        "• Your services and prices if you are an interpreter (deactivated and hidden).",
+        "• Sign-in: the account is disabled and can't be used again.",
+      ],
+    },
+    {
+      h: "What we keep and why",
+      p: [
+        "• Order, payment, refund and earnings records, for accounting and legal reasons, linked to a nameless account.",
+        "• Messages you already sent stay visible to the other person in that chat, under the name “deleted”.",
+        "• Notifications are deleted automatically after 120 days.",
+        "• If you also want your dream texts and messages erased, ask Support before deleting your account and we will erase whatever the law doesn't require us to keep.",
+      ],
+    },
+    {
+      h: "Need help?",
+      p: ["If you can't sign in, contact us on WhatsApp support or through the Help page (/help); we will verify that the account is yours and delete it."],
+    },
+  ],
+};
+
 export const LEGAL = {
   privacy: { ar: privacyAr, en: privacyEn },
   terms: { ar: termsAr, en: termsEn },
+  deleteAccount: { ar: deleteAr, en: deleteEn },
 } as const;

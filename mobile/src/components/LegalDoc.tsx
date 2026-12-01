@@ -1,22 +1,35 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router, Stack } from "expo-router";
-import { Pressable, View } from "react-native";
+import type { ReactNode } from "react";
+import { Linking, Pressable, View } from "react-native";
 import { Card, Hero, Row, Screen, Txt } from "@/components/ui";
+import { SUPPORT_EMAIL, SUPPORT_WHATSAPP } from "@/lib/config";
 import { getLocale, setLocale, t } from "@/lib/i18n";
 import { LEGAL } from "@/lib/legal";
 import { space, useTheme } from "@/lib/theme";
 
-/** Public long-form page (privacy policy / terms of use), readable without sign-in. */
-export function LegalDoc({ kind }: { kind: "privacy" | "terms" }) {
+type DocKind = keyof typeof LEGAL;
+
+/** Public pages linked from the store listings (no sign-in needed). */
+const PUBLIC_PAGES = [
+  { path: "/privacy", icon: "shield-checkmark-outline", label: "privacyPolicy" },
+  { path: "/terms", icon: "document-text-outline", label: "termsOfUse" },
+  { path: "/delete-account", icon: "trash-outline", label: "deleteAccountTitle" },
+  { path: "/help", icon: "help-circle-outline", label: "helpTitle" },
+] as const;
+
+/** Public long-form page (privacy policy / terms of use / account deletion), readable without sign-in. */
+export function LegalDoc({ kind, children }: { kind: DocKind; children?: ReactNode }) {
   const c = useTheme();
   const doc = LEGAL[kind][getLocale()];
-  const other = kind === "privacy" ? "terms" : "privacy";
+  const self = kind === "deleteAccount" ? "/delete-account" : `/${kind}`;
   return (
     <Screen>
       <Stack.Screen options={{ title: doc.title }} />
       <Hero title={doc.title} subtitle={doc.updated}>
         <Txt size={14} style={{ color: c.heroText }}>{doc.intro}</Txt>
       </Hero>
+      {children}
       {doc.sections.map((s) => (
         <Card key={s.h}>
           <Txt bold size={17} style={{ color: c.primary }}>{s.h}</Txt>
@@ -24,13 +37,36 @@ export function LegalDoc({ kind }: { kind: "privacy" | "terms" }) {
         </Card>
       ))}
       <Txt muted size={13} style={{ textAlign: "center" }}>{t("legalQuestions")}</Txt>
-      <Row style={{ justifyContent: "center", flexWrap: "wrap", gap: space(4) }}>
-        <LegalLink icon={other === "privacy" ? "shield-checkmark-outline" : "document-text-outline"}
-          text={t(other === "privacy" ? "privacyPolicy" : "termsOfUse")} onPress={() => router.replace(`/${other}`)} />
-        <LegalLink icon="globe-outline" text={t("language")} onPress={() => setLocale(getLocale() === "ar" ? "en" : "ar")} />
-      </Row>
+      <PublicLinks exclude={self} />
       <View style={{ height: space(4) }} />
     </Screen>
+  );
+}
+
+/** Footer links between the public pages, plus the language switch. */
+export function PublicLinks({ exclude }: { exclude?: string }) {
+  return (
+    <Row style={{ justifyContent: "center", flexWrap: "wrap", gap: space(4) }}>
+      {PUBLIC_PAGES.filter((p) => p.path !== exclude).map((p) => (
+        <LegalLink key={p.path} icon={p.icon} text={t(p.label)} onPress={() => router.replace(p.path)} />
+      ))}
+      <LegalLink icon="globe-outline" text={t("language")} onPress={() => setLocale(getLocale() === "ar" ? "en" : "ar")} />
+    </Row>
+  );
+}
+
+/** Support contacts that work without an account (WhatsApp / email, when configured). */
+export function SupportContacts() {
+  if (!SUPPORT_WHATSAPP && !SUPPORT_EMAIL) return null;
+  return (
+    <Row style={{ justifyContent: "center", flexWrap: "wrap", gap: space(4) }}>
+      {SUPPORT_WHATSAPP ? (
+        <LegalLink icon="logo-whatsapp" text={t("helpWhatsapp")} onPress={() => Linking.openURL(`https://wa.me/${SUPPORT_WHATSAPP}`).catch(() => {})} />
+      ) : null}
+      {SUPPORT_EMAIL ? (
+        <LegalLink icon="mail-outline" text={SUPPORT_EMAIL} onPress={() => Linking.openURL(`mailto:${SUPPORT_EMAIL}`).catch(() => {})} />
+      ) : null}
+    </Row>
   );
 }
 

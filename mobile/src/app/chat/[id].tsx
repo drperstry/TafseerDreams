@@ -30,6 +30,9 @@ export default function Chat() {
   const [title, setTitle] = useState("");
   const [text, setText] = useState("");
   const [hasMore, setHasMore] = useState(true);
+  // The other member (not an admin / support): can be reported or blocked from the header menu.
+  const [other, setOther] = useState<{ id: string; role: string } | null>(null);
+  const [blockedByMe, setBlockedByMe] = useState(false);
   const listRef = useRef<FlatList<Message>>(null);
 
   const markRead = useCallback(() => {
@@ -48,6 +51,15 @@ export default function Chat() {
     const other: any = members.data?.[0]?.profiles;
     const anonymousToMe = ord.data?.is_anonymous && ord.data.mofaser_id === profile!.id;
     setTitle(cv.data?.kind === "support" ? `${t("support")}: ${cv.data.subject ?? ""}` : anonymousToMe ? t("dreamer") : other?.display_name ?? "");
+    const otherId: string | undefined = members.data?.[0]?.user_id;
+    if (cv.data && cv.data.kind !== "support" && otherId && other?.role !== "admin") {
+      setOther({ id: otherId, role: other?.role ?? "user" });
+      const { count } = await supabase.from("user_blocks").select("blocked_id", { count: "exact", head: true })
+        .eq("blocker_id", profile!.id).eq("blocked_id", otherId);
+      setBlockedByMe((count ?? 0) > 0);
+    } else {
+      setOther(null);
+    }
   }, [id, profile]);
 
   const loadingOlder = useRef(false);
@@ -95,22 +107,54 @@ export default function Chat() {
     if (!body) return;
     setText("");
     const { data, error } = await supabase.from("messages").insert({ conversation_id: id, kind: "text", body }).select("*").single();
-    if (error) { setText(body); return Alert.alert(t("error"), error.message.includes("followup_limit_reached") ? t("followupLimitReached") : error.message); }
+    if (error) {
+      setText(body);
+      return Alert.alert(t("error"), error.message.includes("followup_limit_reached") ? t("followupLimitReached")
+        : error.message.includes("user_blocked") ? t("userBlockedError") : error.message);
+    }
     if (order && order.user_id === profile!.id && order.status === "answered") loadMeta();
     setMessages((prev) => (prev.some((x) => x.id === data.id) ? prev : [data as Message, ...prev]));
   }
 
-  function report(m: Message) {
-    if (m.sender_id === profile!.id || m.kind === "system") return;
+  /** Report a message (long-press / accessibility action) or the other user (header menu). */
+  function report(m?: Message) {
+    if (m && (m.sender_id === profile!.id || m.kind === "system")) return;
+    const target = m?.sender_id ?? other?.id;
+    if (!target) return;
     Alert.alert(t("report"), t("reportReason"), [
       { text: t("cancel"), style: "cancel" },
       ...[t("reasonAbuse"), t("reasonFraud"), t("reasonInappropriate")].map((reason) => ({
         text: reason,
         onPress: async () => {
-          await supabase.from("reports").insert({ reporter_id: profile!.id, target_user_id: m.sender_id, message_id: m.id, reason });
-          Alert.alert(t("reportSent"));
+          const { error } = await supabase.from("reports").insert({ reporter_id: profile!.id, target_user_id: target, message_id: m?.id ?? null, reason });
+          Alert.alert(error ? t("error") : t("reportSent"), error ? error.message : t("reportReviewed"));
         },
       })),
+    ]);
+  }
+
+  async function toggleBlock() {
+    if (!other) return;
+    const { error } = blockedByMe
+      ? await supabase.rpc("unblock_user", { target: other.id })
+      : await supabase.rpc("block_user", { target: other.id });
+    if (error) return Alert.alert(t("error"), error.message);
+    setBlockedByMe(!blockedByMe);
+    if (!blockedByMe) Alert.alert(t("userBlocked"), t("userBlockedBody"));
+  }
+
+  /** Header "more" menu: report or block the other member (UGC safety, App Store 1.2). */
+  function openMenu() {
+    if (!other) return;
+    Alert.alert(title || t("chatOptions"), undefined, [
+      { text: t("reportUser"), onPress: () => report() },
+      blockedByMe
+        ? { text: t("unblockUser"), onPress: toggleBlock }
+        : { text: t("blockUser"), style: "destructive" as const, onPress: () => Alert.alert(t("blockUser"), t("blockConfirm"), [
+            { text: t("cancel"), style: "cancel" },
+            { text: t("blockUser"), style: "destructive", onPress: toggleBlock },
+          ]) },
+      { text: t("cancel"), style: "cancel" },
     ]);
   }
 
@@ -147,6 +191,7 @@ export default function Chat() {
         headerRight: () => (
           <Row>
             {canCall ? <Pressable onPress={() => router.push(`/call/${id}`)} hitSlop={10} accessibilityRole="button" accessibilityLabel={t("call")}><Ionicons name="call-outline" size={22} color={c.primary} /></Pressable> : null}
+            {other && !isAdmin ? <Pressable onPress={openMenu} hitSlop={10} accessibilityRole="button" accessibilityLabel={t("chatOptions")}><Ionicons name="ellipsis-horizontal-circle-outline" size={24} color={c.primary} /></Pressable> : null}
             {isAdmin && conv?.is_open ? <Pressable onPress={async () => { await supabase.rpc("close_conversation", { conv: id }); loadMeta(); }} hitSlop={10} accessibilityRole="button" accessibilityLabel={t("a11yCloseChat")}><Ionicons name="close-circle-outline" size={22} color={c.danger} /></Pressable> : null}
           </Row>
         ),
@@ -220,6 +265,9 @@ export default function Chat() {
           }
           const mine = m.sender_id === profile?.id;
           const fg = mine ? c.bubbleMineText : c.bubbleOtherText;
+          if (blockedByMe && !mine && m.sender_id === other?.id) {
+            return <Txt muted size={13} style={{ alignSelf: "flex-start", paddingHorizontal: space(2) }}>{t("hiddenBlockedMessage")}</Txt>;
+          }
           return (
             <Pressable onLongPress={() => report(m)} accessibilityHint={t("a11yReportHint")} accessibilityActions={[{ name: "longpress", label: t("report") }]} onAccessibilityAction={(e) => { if (e.nativeEvent.actionName === "longpress") report(m); }} style={{
               alignSelf: mine ? "flex-end" : "flex-start", maxWidth: "82%",
@@ -233,7 +281,12 @@ export default function Chat() {
         }}
       />
 
-      {conv?.is_open === false ? (
+      {blockedByMe ? (
+        <View style={{ padding: space(4), paddingBottom: insets.bottom + space(2), alignItems: "center", gap: space(2) }}>
+          <Txt muted>{t("youBlockedUser")}</Txt>
+          <Button title={t("unblockUser")} variant="secondary" onPress={toggleBlock} style={{ paddingVertical: 8 }} />
+        </View>
+      ) : conv?.is_open === false ? (
         <View style={{ padding: space(4), paddingBottom: insets.bottom + space(2), alignItems: "center" }}><Txt muted>🔒 {t("conversationClosed")}</Txt></View>
       ) : (
         <Row style={{ padding: space(3), paddingBottom: insets.bottom + space(3), backgroundColor: c.bg }}>

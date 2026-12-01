@@ -8,7 +8,8 @@
 | Subtitle (App Store) | Private dream interpretation | 30 chars (28) |
 | Category | Lifestyle | — |
 | Age rating | 17+ on the App Store (unrestricted user-to-user chat); "Adults" in the Google Play questionnaire | — |
-| Support URL | `https://<web-domain>/support` (placeholder: point it to a real support page or email) | — |
+| Support URL | `https://<web-domain>/help` (public: FAQ, in-app support, WhatsApp/email when `EXPO_PUBLIC_SUPPORT_*` is set) | — |
+| Account deletion URL (Google Play) | `https://<web-domain>/delete-account` | — |
 | Privacy policy URL | `https://<web-domain>/privacy` | — |
 | Terms of use URL | `https://<web-domain>/terms` | — |
 
@@ -55,6 +56,10 @@ Note: an interpretation is the interpreter's personal view, not a certainty, and
 
 ## App Review notes
 
-- Sign-in uses a one-time code sent to email or phone: prepare a test dreamer and a test interpreter account and enter them in App Store Connect.
-- Voice calls (LiveKit) need microphone permission only and are not recorded.
-- The app has no image or file uploads.
+Full text to paste (and the reasoning behind it): `store/COMPLIANCE.md` → "App Review notes".
+
+- Sign-in uses a one-time code: use the Supabase test phone number(s) with a fixed code (Supabase → Auth → Providers → Phone → Test OTPs) for a test dreamer and a test interpreter, and enter them in App Store Connect. Sign in with Apple also works.
+- Payments (3.1.3(d)): every paid item is a human interpreter's personal service to one dreamer (a written interpretation, or a live voice call); bundles are prepaid interpretations by the same interpreter. Nothing digital is unlocked without a person. So card / Apple Pay / mada via Stripe and Moyasar, not In-App Purchase.
+- User-generated content (1.2): Terms with zero tolerance, report any message or user, block users (chat ⋯ menu), admins alerted on every report and review within 24 hours.
+- Voice calls (LiveKit) need microphone permission only and are not recorded. No image or file uploads.
+- Account deletion: Profile → Delete account (also explained at `/delete-account`).

@@ -28,6 +28,11 @@ serve(async (req, body) => {
 
   const { data: conv } = await db.from("conversations").select("kind, is_open").eq("id", conversationId).single();
   if (!conv?.is_open) throw new HttpError(409, "conversation closed");
+  if (conv.kind !== "support") {
+    // Blocked pair (user_blocks): no calls either, like messages.
+    const { data: blocked } = await db.rpc("conversation_blocked", { conv: conversationId, uid: caller.user.id });
+    if (blocked === true) throw new HttpError(403, "user_blocked");
+  }
 
   let seconds = 35 * 60; // admin/support channels: 30 min + 5 min grace
   if (conv.kind === "consultation") {

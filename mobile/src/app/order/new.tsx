@@ -141,7 +141,9 @@ export default function NewOrder() {
       Alert.alert(t("error"), e.message === "free_quota_reached" ? t("freeQuotaReached")
         : e.message === "no_bundle_credit" ? t("noBundleCredit")
         : e.message === "tier_unavailable" ? t("tierUnavailable")
-        : e.message === "mada_unavailable" ? t("madaUnavailable") : e.message);
+        : e.message === "mada_unavailable" ? t("madaUnavailable")
+        : e.message === "user_blocked" ? t("userBlockedError")
+        : e.message === "terms_not_accepted" ? t("termsRequired") : e.message);
     } finally {
       setBusy(false);
     }

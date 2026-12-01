@@ -1319,6 +1319,77 @@ do $$ declare mid uuid := '00000000-0000-0000-0000-00000000000b'; u uuid := '000
   update app_settings set feature_mada = false where id = 1;
   raise notice 'ok 31: mada / moyasar';
 end $$;
+-- 33. store compliance: block users (messages, orders, chat list), reports notify admins, terms gate
+reset role;
+insert into conversations (id, kind) values ('00000000-0000-0000-0000-0000000003c1', 'consultation'), ('00000000-0000-0000-0000-0000000003c2', 'support');
+insert into conversation_members (conversation_id, user_id) values
+ ('00000000-0000-0000-0000-0000000003c1', '00000000-0000-0000-0000-00000000000b'),
+ ('00000000-0000-0000-0000-0000000003c1', '00000000-0000-0000-0000-00000000000c'),
+ ('00000000-0000-0000-0000-0000000003c2', '00000000-0000-0000-0000-00000000000a'),
+ ('00000000-0000-0000-0000-0000000003c2', '00000000-0000-0000-0000-00000000000c');
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+do $$ declare n int; begin
+  insert into messages (conversation_id, kind, body) values ('00000000-0000-0000-0000-0000000003c1', 'text', 'قبل الحظر');
+  begin perform block_user('00000000-0000-0000-0000-00000000000a'); raise exception 'FAIL blocked an admin';
+  exception when others then if sqlerrm like 'FAIL%' then raise; end if; end;
+  begin insert into user_blocks (blocker_id, blocked_id) values (auth.uid(), '00000000-0000-0000-0000-00000000000b'); raise exception 'FAIL direct block insert';
+  exception when insufficient_privilege then null; end;
+  perform block_user('00000000-0000-0000-0000-00000000000b', 'إساءة');
+  perform block_user('00000000-0000-0000-0000-00000000000b'); -- idempotent
+  if (select count(*) from user_blocks) <> 1 then raise exception 'FAIL block row'; end if;
+  if (select display_name from my_blocked_users() where user_id = '00000000-0000-0000-0000-00000000000b') is null then raise exception 'FAIL blocked list'; end if;
+  begin insert into messages (conversation_id, kind, body) values ('00000000-0000-0000-0000-0000000003c1', 'text', 'x'); raise exception 'FAIL blocker messaged';
+  exception when others then if sqlerrm <> 'user_blocked' then raise; end if; end;
+  -- support still works
+  insert into messages (conversation_id, kind, body) values ('00000000-0000-0000-0000-0000000003c2', 'text', 'مساعدة');
+  select count(*) into n from my_conversations() where id = '00000000-0000-0000-0000-0000000003c1' and blocked and last_message_preview is null and unread = 0;
+  if n <> 1 then raise exception 'FAIL chat list block flag'; end if;
+  if (select blocked from my_conversations() where id = '00000000-0000-0000-0000-0000000003c2') then raise exception 'FAIL support flagged'; end if;
+  -- terms: set once, server time, can't be cleared
+  if (select terms_accepted_at from profiles where id = auth.uid()) is not null then raise exception 'FAIL terms default'; end if;
+  update profiles set terms_accepted_at = '2000-01-01' where id = auth.uid();
+  if (select terms_accepted_at from profiles where id = auth.uid()) < now() - interval '1 minute' then raise exception 'FAIL terms backdated'; end if;
+  update profiles set terms_accepted_at = null where id = auth.uid();
+  if (select terms_accepted_at from profiles where id = auth.uid()) is null then raise exception 'FAIL terms cleared'; end if;
+  if accept_terms() is null then raise exception 'FAIL accept_terms'; end if;
+end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+do $$ begin
+  if (select count(*) from user_blocks) <> 0 then raise exception 'FAIL blocked user sees block rows'; end if;
+  begin insert into messages (conversation_id, kind, body) values ('00000000-0000-0000-0000-0000000003c1', 'text', 'x'); raise exception 'FAIL blocked user messaged';
+  exception when others then if sqlerrm <> 'user_blocked' then raise; end if; end;
+end $$;
+reset role;
+do $$ declare sid uuid; begin
+  if not exists (select 1 from reports where reporter_id = '00000000-0000-0000-0000-00000000000c' and target_user_id = '00000000-0000-0000-0000-00000000000b' and reason like 'حظر المستخدم%') then
+    raise exception 'FAIL block report'; end if;
+  if (select count(*) from reports where reason like 'حظر المستخدم%' and reporter_id = '00000000-0000-0000-0000-00000000000c') <> 1 then raise exception 'FAIL duplicate block report'; end if;
+  if not exists (select 1 from notifications where user_id = '00000000-0000-0000-0000-00000000000a' and title = '🚩 بلاغ جديد' and data->>'type' = 'report') then
+    raise exception 'FAIL admin not notified'; end if;
+  update profiles set locale = 'en' where id = '00000000-0000-0000-0000-00000000000a';
+  insert into reports (reporter_id, target_user_id, reason) values ('00000000-0000-0000-0000-00000000000b', '00000000-0000-0000-0000-00000000000c', 'abuse');
+  if (select title from notifications where user_id = '00000000-0000-0000-0000-00000000000a' order by id desc limit 1) <> '🚩 New report' then raise exception 'FAIL report text en'; end if;
+  update profiles set locale = 'ar' where id = '00000000-0000-0000-0000-00000000000a';
+  select id into sid from services where mofaser_id = '00000000-0000-0000-0000-00000000000b' and kind = 'text' limit 1;
+  begin
+    insert into orders (user_id, mofaser_id, service_id, service_kind, dream_text, price_cents, currency, commission_percent, commission_cents, mofaser_earnings_cents, payment_method)
+    values ('00000000-0000-0000-0000-00000000000c', '00000000-0000-0000-0000-00000000000b', sid, 'text', 'رأيت أني أطير فوق البحر', 5000, 'SAR', 20, 1000, 4000, 'card');
+    raise exception 'FAIL order between blocked pair';
+  exception when others then if sqlerrm <> 'user_blocked' then raise; end if; end;
+  if has_function_privilege('anon', 'public.block_user(uuid, text)', 'execute')
+     or has_function_privilege('authenticated', 'public.blocked_between(uuid, uuid)', 'execute')
+     or has_function_privilege('authenticated', 'public.conversation_blocked(uuid, uuid)', 'execute') then
+    raise exception 'FAIL block function grants'; end if;
+end $$;
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+do $$ begin
+  perform unblock_user('00000000-0000-0000-0000-00000000000b');
+  insert into messages (conversation_id, kind, body) values ('00000000-0000-0000-0000-0000000003c1', 'text', 'بعد فك الحظر');
+  if (select blocked from my_conversations() where id = '00000000-0000-0000-0000-0000000003c1') then raise exception 'FAIL unblock flag'; end if;
+  raise notice 'ok 33: store compliance (blocks, reports, terms)';
+end $$;
 reset role;
 select housekeeping();
 \echo ALL FLOW TESTS PASSED

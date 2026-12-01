@@ -28,6 +28,8 @@ export interface Profile {
   profile_views: number;
   /** interpreter consents to dreamers publishing their interpretations in the public feed */
   allow_public_feed: boolean;
+  /** set once by accept_terms(): the user confirmed 18+ and the Terms (needed before the first order) */
+  terms_accepted_at: string | null;
 }
 
 /**
@@ -37,7 +39,7 @@ export interface Profile {
 export const PROFILE_COLUMNS =
   "id, role, display_name, avatar_url, bio, specialties, languages, is_available, is_verified, is_suspended, " +
   "rating_avg, rating_count, followers_count, completed_orders, avg_response_minutes, locale, " +
-  "years_experience, contact_hours, daily_free_quota, fulfilled_count, profile_views, allow_public_feed";
+  "years_experience, contact_hours, daily_free_quota, fulfilled_count, profile_views, allow_public_feed, terms_accepted_at";
 
 export interface Service {
   id: string;
@@ -104,6 +106,8 @@ export interface ConversationRow {
   other_avatar: string | null;
   other_id: string | null;
   order_id: string | null;
+  /** I blocked the other member (preview hidden) */
+  blocked?: boolean;
 }
 
 export interface AppSettings {

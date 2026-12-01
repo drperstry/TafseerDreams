@@ -1,10 +1,12 @@
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import { Alert, KeyboardAvoidingView, Platform, Pressable, View } from "react-native";
+import { AppleSignInButton } from "@/components/AppleSignInButton";
 import { LegalLink } from "@/components/LegalDoc";
 import { Button, Chip, Input, Row, Screen, Txt } from "@/components/ui";
 import { useFeatures } from "@/lib/features";
 import { getLocale, setLocale, t } from "@/lib/i18n";
+import { appleSignInAvailable, signInWithApple } from "@/lib/apple";
 import { signInWithGoogle } from "@/lib/google";
 import { passkeySupported, signInWithPasskey } from "@/lib/passkey";
 import { normalizePhone } from "@/lib/phone";
@@ -20,35 +22,53 @@ export default function SignIn() {
   const [mode, setMode] = useState<"phone" | "email">("phone");
   const [busy, setBusy] = useState(false);
   const [canPasskey, setCanPasskey] = useState(false);
+  const [canApple, setCanApple] = useState(false);
   const { features } = useFeatures();
 
   useEffect(() => {
     try { setCanPasskey(passkeySupported()); } catch { setCanPasskey(false); }
+    appleSignInAvailable().then(setCanApple, () => setCanApple(false));
   }, []);
+  const showApple = canApple && features.apple_signin;
+
+  /** Runs a sign-in step; a network failure shows a message instead of crashing. */
+  async function attempt(fn: () => Promise<{ error: { message: string } | null }>): Promise<boolean> {
+    setBusy(true);
+    try {
+      const { error } = await fn();
+      if (error) { Alert.alert(t("error"), error.message); return false; }
+      return true;
+    } catch {
+      Alert.alert(t("error"), t("networkError"));
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function sendCode() {
     const e = email.trim().toLowerCase();
     if (!/^\S+@\S+\.\S+$/.test(e)) return Alert.alert(t("error"), t("email"));
-    setBusy(true);
-    const { error } = await supabase.auth.signInWithOtp({ email: e, options: { shouldCreateUser: true } });
-    setBusy(false);
-    if (error) return Alert.alert(t("error"), error.message);
+    if (!(await attempt(() => supabase.auth.signInWithOtp({ email: e, options: { shouldCreateUser: true } })))) return;
     router.push({ pathname: "/verify", params: { email: e } });
   }
 
   async function sendPhoneCode(channel: "whatsapp" | "sms") {
     const p = normalizePhone(phone);
     if (!p) return Alert.alert(t("error"), t("phoneInvalid"));
-    setBusy(true);
-    const { error } = await supabase.auth.signInWithOtp({ phone: p, options: { channel, shouldCreateUser: true } });
-    setBusy(false);
-    if (error) return Alert.alert(t("error"), error.message);
+    if (!(await attempt(() => supabase.auth.signInWithOtp({ phone: p, options: { channel, shouldCreateUser: true } })))) return;
     router.push({ pathname: "/verify", params: { phone: p, channel } });
   }
 
   async function passkey() {
     setBusy(true);
     try { await signInWithPasskey(); } catch (e: any) { if (!/cancel/i.test(e.message)) Alert.alert(t("error"), e.message); }
+    setBusy(false);
+  }
+
+  async function apple() {
+    setBusy(true);
+    try { await signInWithApple(); } catch (e: any) { Alert.alert(t("error"), e?.message ?? t("networkError")); }
     setBusy(false);
   }
 
@@ -91,7 +111,8 @@ export default function SignIn() {
             <Button title={t("sendCode")} onPress={sendCode} loading={busy} />
           </>
         )}
-        {features.google_signin || (canPasskey && features.passkeys) ? <Txt muted style={{ textAlign: "center" }}>{t("or")}</Txt> : null}
+        {showApple || features.google_signin || (canPasskey && features.passkeys) ? <Txt muted style={{ textAlign: "center" }}>{t("or")}</Txt> : null}
+        {showApple ? <AppleSignInButton onPress={() => { if (!busy) apple(); }} /> : null}
         {features.google_signin ? <Button title={t("signInGoogle")} variant="secondary" onPress={google} disabled={busy} /> : null}
         {canPasskey && features.passkeys ? <Button title={t("signInPasskey")} icon="🔑" variant="secondary" onPress={passkey} disabled={busy} /> : null}
         <Pressable onPress={() => setLocale(getLocale() === "ar" ? "en" : "ar")} accessibilityRole="button" accessibilityLabel={t("language")} style={{ alignSelf: "center", padding: space(4) }}>

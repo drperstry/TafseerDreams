@@ -26,6 +26,9 @@ serve(async (req, body) => {
       else if (method === "mada") await requireFeature(db, "mada");
       if (typeof dream_text !== "string" || dream_text.trim().length < 10) throw new HttpError(400, "dream_text too short");
       const context = cleanContext(dreamer_context);
+      // Age gate (store compliance): the dreamer confirmed 18+ and the Terms once (accept_terms RPC).
+      const { data: me } = await db.from("profiles").select("terms_accepted_at").eq("id", caller.user.id).single();
+      if (!me?.terms_accepted_at) throw new HttpError(403, "terms_not_accepted");
 
       const { data: service } = await db.from("services")
         .select("*, profiles!services_mofaser_id_fkey(id, role, is_suspended, is_available, commission_override, stripe_account_id)")
@@ -98,6 +101,8 @@ serve(async (req, body) => {
       // SQL trigger orders_free_quota caps free requests per interpreter per Makkah day.
       if (error?.message?.includes("free_quota_reached")) throw new HttpError(409, "free_quota_reached");
       if (error?.message?.includes("tier_unavailable")) throw new HttpError(409, "tier_unavailable");
+      // SQL trigger orders_block: the dreamer and the interpreter blocked each other.
+      if (error?.message?.includes("user_blocked")) throw new HttpError(403, "user_blocked");
       if (error) throw error;
 
       if (free) {

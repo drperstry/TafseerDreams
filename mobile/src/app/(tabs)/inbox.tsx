@@ -39,7 +39,7 @@ export default function Inbox() {
                 <Txt muted size={12}>{timeAgo(item.last_message_at)}</Txt>
               </Row>
               <Row style={{ justifyContent: "space-between" }}>
-                <Txt muted numberOfLines={1} style={{ flex: 1 }}>{item.last_message_preview ?? ""}</Txt>
+                <Txt muted numberOfLines={1} style={{ flex: 1 }}>{item.blocked ? t("youBlockedUser") : item.last_message_preview ?? ""}</Txt>
                 {item.unread > 0 ? <Badge text={String(item.unread)} tone="accent" /> : null}
               </Row>
             </View>

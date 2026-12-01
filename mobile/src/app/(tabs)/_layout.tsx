@@ -1,4 +1,4 @@
-import { router, Tabs } from "expo-router";
+import { Redirect, router, Tabs } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Platform, Pressable, Text, View, type ColorValue } from "react-native";
 import { useAuth } from "@/lib/auth";
@@ -40,6 +40,8 @@ export default function TabsLayout() {
       ) : null}
     </Pressable>
   );
+  // Store age gate: confirm 18+ and the Terms once, on first sign-in.
+  if (profile && !profile.terms_accepted_at) return <Redirect href="/accept-terms" />;
   return (
     <Tabs
       screenOptions={{
