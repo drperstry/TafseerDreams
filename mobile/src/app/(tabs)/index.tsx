@@ -74,6 +74,24 @@ function Discover() {
               </Row>
             </Card>
           ) : null}
+          {features.symbols || features.public_feed ? (
+            <Row style={{ alignItems: "stretch" }}>
+              {features.symbols ? (
+                <Card onPress={() => router.push("/symbols")} style={{ flex: 1, paddingVertical: space(3) }} accessibilityLabel={t("symbolsTitle")}>
+                  <Ionicons name="book-outline" size={22} color={c.primary} />
+                  <Txt bold style={{ color: c.primary }}>{t("symbolsTitle")}</Txt>
+                  <Txt size={12} muted>{t("symbolsBanner")}</Txt>
+                </Card>
+              ) : null}
+              {features.public_feed ? (
+                <Card onPress={() => router.push("/feed")} style={{ flex: 1, paddingVertical: space(3) }} accessibilityLabel={t("feedTitle")}>
+                  <Ionicons name="moon-outline" size={22} color={c.accent} />
+                  <Txt bold style={{ color: c.accent }}>{t("feedTitle")}</Txt>
+                  <Txt size={12} muted>{t("feedBanner")}</Txt>
+                </Card>
+              ) : null}
+            </Row>
+          ) : null}
           {picks.length && !q.trim() ? (
             <Card style={{ gap: space(2) }}>
               <Row>

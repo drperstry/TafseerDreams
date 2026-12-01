@@ -26,6 +26,8 @@ export default function Manage() {
         <Button title={t("allOrders")} icon="📜" variant="secondary" onPress={() => router.push("/admin/orders")} />
         <Button title={t("complaints")} icon="📮" variant="secondary" onPress={() => router.push("/complaints")} />
         <Button title={t("broadcast")} icon="📣" variant="secondary" onPress={() => router.push("/admin/broadcast")} />
+        <Button title={t("symbolsManage")} variant="secondary" onPress={() => router.push("/admin/symbols")} />
+        <Button title={t("feedReview")} variant="secondary" onPress={() => router.push("/admin/feed")} />
         <Button title={t("settings")} icon="⚙️" variant="secondary" onPress={() => router.push("/admin/settings")} />
       </Screen>
     );
@@ -38,6 +40,8 @@ export default function Manage() {
       {features.voice_calls ? <Button title={t("callSlots")} icon="🗓" variant="secondary" onPress={() => router.push("/manage/slots")} /> : null}
       <Button title={t("myReviews")} icon="⭐" variant="secondary" onPress={() => router.push("/manage/reviews")} />
       <Button title={t("contactAdmin")} icon="🛡" variant="secondary" onPress={contactAdmin} />
+      {features.symbols ? <Button title={t("symbolsTitle")} variant="secondary" onPress={() => router.push("/symbols")} /> : null}
+      {features.public_feed ? <Button title={t("feedTitle")} variant="secondary" onPress={() => router.push("/feed")} /> : null}
       <Button title={t("mofaser") + " · " + t("profile")} icon="👁" variant="ghost" onPress={() => router.push(`/mofaser/${profile?.id}`)} />
     </Screen>
   );

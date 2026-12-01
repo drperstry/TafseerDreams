@@ -11,6 +11,8 @@ export function notificationPath(data: Record<string, any> | null | undefined): 
       return data.conversation_id ? `/chat/${data.conversation_id}` : "/orders";
     case "offer":
       return `/mofaser/${data.mofaser_id}?offer=${data.offer_id}`;
+    case "public_dream":
+      return `/feed/${data.post_id}`;
     case "story":
       return `/stories/${data.story_id}`;
     case "complaint":

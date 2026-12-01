@@ -1,6 +1,6 @@
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
-import { Alert } from "react-native";
+import { Alert, Switch } from "react-native";
 import { LegalLink } from "@/components/LegalDoc";
 import { Avatar, Badge, Button, Card, Chip, Input, Row, Screen, Txt } from "@/components/ui";
 import { FONT_SCALES, setFontScale, useFontScaleKey, type FontScaleKey } from "@/lib/fontScale";
@@ -21,6 +21,7 @@ export default function ProfileTab() {
   const [years, setYears] = useState(profile?.years_experience?.toString() ?? "");
   const [hours, setHours] = useState(profile?.contact_hours ?? "");
   const [freeQuota, setFreeQuota] = useState(profile?.daily_free_quota?.toString() ?? "");
+  const [allowFeed, setAllowFeed] = useState(profile?.allow_public_feed ?? true);
   const [application, setApplication] = useState<{ status: string } | null>(null);
   const fontScale = useFontScaleKey();
 
@@ -28,6 +29,7 @@ export default function ProfileTab() {
     setName(profile?.display_name ?? ""); setBio(profile?.bio ?? "");
     setYears(profile?.years_experience?.toString() ?? ""); setHours(profile?.contact_hours ?? "");
     setFreeQuota(profile?.daily_free_quota?.toString() ?? "");
+    setAllowFeed(profile?.allow_public_feed ?? true);
     if (profile?.role === "user") {
       supabase.from("mofaser_applications").select("status").eq("user_id", profile.id).order("created_at", { ascending: false }).limit(1)
         .then(({ data }) => setApplication(data?.[0] ?? null));
@@ -40,6 +42,7 @@ export default function ProfileTab() {
       contact_hours: hours.trim() || null,
       // empty or 0 = no daily cap on free requests
       daily_free_quota: Math.min(500, parseInt(toLatinDigits(freeQuota), 10) || 0) || null,
+      allow_public_feed: allowFeed,
     };
     const { error } = await supabase.from("profiles").update({ display_name: name.trim(), bio: bio.trim() || null, ...extra }).eq("id", profile!.id);
     if (error) return Alert.alert(t("error"), error.message);
@@ -90,6 +93,15 @@ export default function ProfileTab() {
           <Input label={t("yearsExperience")} value={years} onChangeText={setYears} keyboardType="number-pad" maxLength={2} />
           <Input label={t("contactHours")} value={hours} onChangeText={setHours} placeholder={t("contactHoursExample")} maxLength={200} />
           <Input label={t("dailyFreeQuota")} value={freeQuota} onChangeText={setFreeQuota} keyboardType="number-pad" maxLength={3} placeholder={t("dailyFreeQuotaHint")} />
+          {features.public_feed ? (
+            <Card>
+              <Row style={{ justifyContent: "space-between" }}>
+                <Txt style={{ flex: 1 }}>{t("allowPublicFeed")}</Txt>
+                <Switch value={allowFeed} onValueChange={setAllowFeed} accessibilityLabel={t("allowPublicFeed")} />
+              </Row>
+              <Txt muted size={12}>{t("allowPublicFeedHint")}</Txt>
+            </Card>
+          ) : null}
         </>
       ) : null}
       <Button title={t("save")} onPress={save} />

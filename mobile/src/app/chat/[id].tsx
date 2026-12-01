@@ -4,6 +4,8 @@ import { Alert, FlatList, KeyboardAvoidingView, Platform, Pressable, Text, TextI
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Badge, Button, Row, Txt } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
+import { useFeatures } from "@/lib/features";
+import { shareToFeed } from "@/lib/feed";
 import { clock, dateTime } from "@/lib/format";
 import { FONT } from "@/lib/fonts";
 import { useFontScale } from "@/lib/fontScale";
@@ -18,6 +20,7 @@ const PAGE = 40;
 export default function Chat() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { profile } = useAuth();
+  const { features } = useFeatures();
   const c = useTheme();
   const insets = useSafeAreaInsets();
   const k = useFontScale();
@@ -37,7 +40,7 @@ export default function Chat() {
   const loadMeta = useCallback(async () => {
     const [cv, ord, members] = await Promise.all([
       supabase.from("conversations").select("kind, is_open, subject").eq("id", id).single(),
-      supabase.from("orders").select("id, status, service_kind, user_id, mofaser_id, is_anonymous, followups_used, ai_summary_opt_in, ai_summary, services(max_followups), call_slots(starts_at)").eq("conversation_id", id).maybeSingle(),
+      supabase.from("orders").select("id, status, service_kind, user_id, mofaser_id, is_anonymous, followups_used, ai_summary_opt_in, ai_summary, services(max_followups), call_slots(starts_at), public_dreams(id, status)").eq("conversation_id", id).maybeSingle(),
       supabase.from("conversation_members").select("user_id, profiles(display_name, role)").eq("conversation_id", id).neq("user_id", profile!.id),
     ]);
     setConv(cv.data);
@@ -184,6 +187,11 @@ export default function Chat() {
             <Button title={slot ? t("changeCallTime") : t("bookCallTime")} variant="secondary" style={{ paddingVertical: 8 }}
               onPress={() => router.push({ pathname: "/call/book", params: { order: order.id, mofaser: order.mofaser_id } })} />
           ) : null}
+          {order.user_id === profile?.id && ["answered", "completed"].includes(order.status) && features.public_feed ? (order.public_dreams
+            ? <Button title={t(`feedStatus_${order.public_dreams.status}` as any)} variant="ghost" style={{ paddingVertical: 8 }}
+                onPress={() => router.push(`/feed/${order.public_dreams.id}`)} />
+            : <Button title={t("feedShare")} variant="secondary" style={{ paddingVertical: 8 }}
+                onPress={() => shareToFeed(order.id, () => loadMeta())} />) : null}
         </View>
       ) : null}
 
