@@ -1,8 +1,8 @@
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
-import { Alert, Switch } from "react-native";
+import { Alert } from "react-native";
 import { LegalLink } from "@/components/LegalDoc";
-import { Avatar, Badge, Button, Card, Chip, Input, Row, Screen, Txt } from "@/components/ui";
+import { Avatar, Badge, Button, Card, Chip, Input, Row, Screen, Txt, Toggle } from "@/components/ui";
 import { FONT_SCALES, setFontScale, useFontScaleKey, type FontScaleKey } from "@/lib/fontScale";
 import { useAuth } from "@/lib/auth";
 import { useFeatures } from "@/lib/features";
@@ -97,7 +97,7 @@ export default function ProfileTab() {
             <Card>
               <Row style={{ justifyContent: "space-between" }}>
                 <Txt style={{ flex: 1 }}>{t("allowPublicFeed")}</Txt>
-                <Switch value={allowFeed} onValueChange={setAllowFeed} accessibilityLabel={t("allowPublicFeed")} />
+                <Toggle value={allowFeed} onValueChange={setAllowFeed} accessibilityLabel={t("allowPublicFeed")} />
               </Row>
               <Txt muted size={12}>{t("allowPublicFeedHint")}</Txt>
             </Card>

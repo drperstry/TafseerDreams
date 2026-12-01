@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
-import { Alert, Platform, Switch, View } from "react-native";
-import { Button, Card, Chip, Empty, Input, Row, Screen, Txt } from "@/components/ui";
+import { Alert, Platform, View } from "react-native";
+import { Button, Card, Chip, Empty, Input, Row, Screen, Txt, Toggle } from "@/components/ui";
 import { APP_NAME } from "@/lib/config";
 import { useFeatures } from "@/lib/features";
 import { money } from "@/lib/format";
@@ -202,7 +202,7 @@ export default function NewOrder() {
       <Row>{[t("night"), t("dawn"), t("day")].map((g) => <Chip key={g} text={g} selected={when === g} onPress={() => setWhen(g)} />)}</Row>
       <Row style={{ justifyContent: "space-between" }}>
         <Txt>{t("anonymous")}</Txt>
-        <Switch value={anonymous} onValueChange={setAnonymous} />
+        <Toggle value={anonymous} onValueChange={setAnonymous} />
       </Row>
       {features.ai_summary ? (
         <View style={{ gap: space(1) }}>
@@ -211,7 +211,7 @@ export default function NewOrder() {
               <Ionicons name="sparkles-outline" size={18} color={c.primary} accessibilityElementsHidden importantForAccessibility="no" />
               <Txt style={{ flex: 1 }}>{t("aiSummaryOptIn")}</Txt>
             </Row>
-            <Switch value={aiSummary} onValueChange={setAiSummary} accessibilityLabel={t("aiSummaryOptIn")} accessibilityHint={t("aiSummaryPrivacy")} />
+            <Toggle value={aiSummary} onValueChange={setAiSummary} accessibilityLabel={t("aiSummaryOptIn")} accessibilityHint={t("aiSummaryPrivacy")} />
           </Row>
           <Txt muted size={12}>{t("aiSummaryPrivacy")}</Txt>
         </View>
@@ -220,7 +220,7 @@ export default function NewOrder() {
       {features.bundles && credits > 0 ? (
         <Row style={{ justifyContent: "space-between" }}>
           <Txt style={{ flex: 1 }}>{t("useBundleCredit", { n: credits })}</Txt>
-          <Switch value={useCredit} onValueChange={setUseCredit} accessibilityLabel={t("useBundleCredit", { n: credits })} />
+          <Toggle value={useCredit} onValueChange={setUseCredit} accessibilityLabel={t("useBundleCredit", { n: credits })} />
         </Row>
       ) : null}
       <View style={{ gap: space(2), marginTop: space(2) }}>

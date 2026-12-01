@@ -53,7 +53,7 @@ export default function CallSlots() {
     load();
   }
 
-  const fmt = new Intl.DateTimeFormat(getLocale() === "ar" ? "ar-SA" : "en-US", { weekday: "short", day: "numeric" });
+  const fmt = new Intl.DateTimeFormat(getLocale() === "ar" ? "ar-SA-u-nu-latn" : "en-US", { weekday: "short", day: "numeric" });
   return (
     <Screen>
       <Txt muted>{t("callSlotsHint")}</Txt>

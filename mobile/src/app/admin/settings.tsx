@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { Alert, Switch } from "react-native";
-import { Button, Card, Chip, Input, Row, Screen, Txt } from "@/components/ui";
+import { Alert } from "react-native";
+import { Button, Card, Chip, Input, Row, Screen, Txt, Toggle } from "@/components/ui";
 import { FEATURE_KEYS, featuresFromSettings, useFeatures, type Features } from "@/lib/features";
 import { toLatinDigits } from "@/lib/format";
 import { t } from "@/lib/i18n";
@@ -71,7 +71,7 @@ export default function Settings() {
         {FEATURE_KEYS.map((k) => (
           <Row key={k} style={{ justifyContent: "space-between" }}>
             <Txt style={{ flex: 1 }}>{t(`feat_${k}`)}</Txt>
-            <Switch value={features[k]} onValueChange={(v) => setFeatures({ ...features, [k]: v })}
+            <Toggle value={features[k]} onValueChange={(v) => setFeatures({ ...features, [k]: v })}
               accessibilityLabel={t(`feat_${k}`)} />
           </Row>
         ))}

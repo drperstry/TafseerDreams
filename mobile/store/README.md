@@ -46,3 +46,18 @@ sign-in), or take them on a simulator/device (`xcrun simctl io booted screenshot
 
 Stores want 3 to 10 screenshots per language. Upload the Arabic set to the Arabic
 localization and the English set to the English one.
+
+## Posters and promotion
+
+- `screenshots-poster/ios-6.7/` (1290×2796) and `screenshots-poster/android/` (1080×1920): store screenshots styled as posters (headline + real app screen), 6 per language (`NN-ar.jpg`, `NN-en.jpg`). Upload these in App Store Connect / Google Play in this order.
+- `promo/social/`: social-media posters in Arabic and English (feed 1080×1080, portrait 1080×1350, story 1080×1920), with ready-to-paste captions in `promo/social-posts.md`.
+
+Regenerate (no backend needed):
+
+```bash
+cd mobile
+EXPO_PUBLIC_SUPABASE_URL=https://demo.supabase.co EXPO_PUBLIC_SUPABASE_ANON_KEY=demo-anon \
+  npx expo export -p web --clear --output-dir /tmp/demo-dist
+node scripts/demo/capture-all.mjs --dist /tmp/demo-dist --out /tmp/demo-shots   # every screen, mocked data
+node scripts/promo/render-posters.mjs /tmp/demo-shots                           # posters + store screenshots
+```

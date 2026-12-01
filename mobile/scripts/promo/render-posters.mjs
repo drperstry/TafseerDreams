@@ -34,13 +34,13 @@ const logo = `data:image/jpeg;base64,${b64(path.join(mobile, "assets/logo.jpg"))
 const icon = (name, size, color) =>
   `<span style="font-family:Ion;font-size:${size}px;color:${color};line-height:1">&#${glyphs[name]};</span>`;
 
-/** Find a screenshot by route (first match) in a set (ar-light, en-light, ar-dark...). */
-function shot(set, ...routes) {
-  for (const r of routes) {
-    const m = manifest.find((x) => x.set === set && x.route === r) ?? manifest.find((x) => x.file.startsWith(set + "/") && x.route === r);
-    if (m) return `data:image/jpeg;base64,${b64(path.join(shotsDir, m.file.includes("/") ? m.file : path.join(set, m.file)))}`;
+/** Find a screenshot by slug (file name without the NN- prefix) in a set (ar-light, en-light, ar-dark). */
+function shot(set, ...slugs) {
+  for (const slug of slugs) {
+    const m = manifest.find((x) => x.file.startsWith(set + "/") && x.file.replace(/^.*\/\d+-/, "") === `${slug}.jpg`);
+    if (m) return `data:image/jpeg;base64,${b64(path.join(shotsDir, m.file))}`;
   }
-  throw new Error(`no screenshot for ${routes.join(" | ")} in ${set}`);
+  throw new Error(`no screenshot for ${slugs.join(" | ")} in ${set}`);
 }
 
 // Brand tokens (mobile/src/lib/theme.ts)
@@ -68,12 +68,12 @@ const T = {
     storyTitle: "تفسيرك يصلك في محادثة خاصة",
     storySub: "مفسّرون موثوقون · خصوصية تامة · ضمان الوقت",
     store: [
-      ["مفسّرون موثوقون بين يديك", "تقييمات حقيقية وسرعة رد واضحة", ["(tabs)/index"]],
-      ["اختر مفسّرك بثقة", "الخبرة والتقييم وسرعة الرد في صفحة واحدة", ["mofaser/[id]"]],
-      ["اختر سرعة الرد", "والسعر كاملًا واضح قبل الدفع", ["order/new"]],
-      ["محادثة خاصة ومجهولة الاسم", "بيانات التواصل تُخفى تلقائيًا", ["chat/[id]"]],
-      ["قاموس رموز الأحلام مجانًا", "ابحث عن أي رمز واقرأ دلالته", ["symbols/index"]],
-      ["رؤى تحققت", "قصص حقيقية يشاركها أصحابها", ["(tabs)/stories", "stories"]],
+      ["مفسّرون موثوقون بين يديك", "تقييمات حقيقية وسرعة رد واضحة", ["home-dreamer"]],
+      ["اختر مفسّرك بثقة", "الخبرة والتقييم وسرعة الرد في صفحة واحدة", ["mofaser-profile"]],
+      ["اختر سرعة الرد", "والسعر كاملًا واضح قبل الدفع", ["order-new"]],
+      ["محادثة خاصة ومجهولة الاسم", "بيانات التواصل تُخفى تلقائيًا", ["chat"]],
+      ["قاموس رموز الأحلام مجانًا", "ابحث عن أي رمز واقرأ دلالته", ["symbols"]],
+      ["رؤى تحققت", "قصص حقيقية يشاركها أصحابها", ["stories-tab"]],
     ],
   },
   en: {
@@ -97,12 +97,12 @@ const T = {
     storyTitle: "Your interpretation arrives in a private chat",
     storySub: "Trusted interpreters · Full privacy · On-time guarantee",
     store: [
-      ["Trusted interpreters at your fingertips", "Real ratings and clear reply times", ["(tabs)/index"]],
-      ["Choose with confidence", "Experience, rating and reply time on one page", ["mofaser/[id]"]],
-      ["Pick your reply speed", "Full price shown before you pay", ["order/new"]],
-      ["Private, anonymous chat", "Contact details hidden automatically", ["chat/[id]"]],
-      ["Free Dream Symbols dictionary", "Look up any symbol and its meaning", ["symbols/index"]],
-      ["Dreams that came true", "Real stories, shared anonymously", ["(tabs)/stories", "stories"]],
+      ["Trusted interpreters at your fingertips", "Real ratings and clear reply times", ["home-dreamer"]],
+      ["Choose with confidence", "Experience, rating and reply time on one page", ["mofaser-profile"]],
+      ["Pick your reply speed", "Full price shown before you pay", ["order-new"]],
+      ["Private, anonymous chat", "Contact details hidden automatically", ["chat"]],
+      ["Free Dream Symbols dictionary", "Look up any symbol and its meaning", ["symbols"]],
+      ["Dreams that came true", "Real stories, shared anonymously", ["stories-tab"]],
     ],
   },
 };
@@ -119,24 +119,27 @@ body{font-family:Readex,sans-serif;background:${bg};color:#fff;position:relative
 .glow{position:absolute;border-radius:50%;filter:blur(80px);opacity:.55}
 .logo{background:#fff;border-radius:28px;display:inline-flex;align-items:center;justify-content:center;box-shadow:0 12px 40px #00000040}
 .logo img{display:block}
-.phone{position:absolute;border-radius:64px;background:#0d1418;padding:16px;box-shadow:0 40px 90px #00000070, inset 0 0 0 2px #2b3a42}
+.phone{position:absolute;border-radius:64px;background:#0d1418;padding:16px;box-shadow:0 40px 90px #00000070, inset 0 0 0 3px #4a5d68}
 .phone img{display:block;width:100%;height:100%;object-fit:cover;object-position:top;border-radius:50px}
 .notch{position:absolute;top:28px;left:50%;transform:translateX(-50%);width:120px;height:34px;border-radius:20px;background:#0d1418}
 .pill{display:inline-flex;align-items:center;gap:14px;border-radius:999px;font-weight:700}
 </style></head><body>${body}</body></html>`;
 
 const night = `linear-gradient(160deg,${C.night} 0%,${C.night2} 55%,${C.teal} 140%)`;
-const phone = (img, x, y, w, extra = "") => {
-  const pad = Math.round(w * 0.042), r = Math.round(w * 0.165);
-  return `<div class="phone" style="left:${x}px;top:${y}px;width:${w}px;height:${Math.round((w - 2 * pad) * 844 / 390) + 2 * pad}px;padding:${pad}px;border-radius:${r}px;${extra}">`
-    + `<img src="${img}" style="border-radius:${r - pad}px">`
-    + `<div class="notch" style="top:${Math.round(w * 0.07)}px;width:${Math.round(w * 0.3)}px;height:${Math.round(w * 0.085)}px;border-radius:${Math.round(w * 0.05)}px"></div></div>`;
+const phone = (img, x, y, w, extra = "", dark = false) => {
+  // Frame + a status-bar strip above the screen, so the notch never covers the app header.
+  const pad = Math.round(w * 0.042), r = Math.round(w * 0.165), bar = Math.round(w * 0.13);
+  const sw = w - 2 * pad, sh = Math.round(sw * 844 / 390);
+  return `<div class="phone" style="left:${x}px;top:${y}px;width:${w}px;height:${sh + 2 * pad}px;padding:${pad}px;border-radius:${r}px;${extra}">`
+    + `<div style="width:100%;height:100%;border-radius:${r - pad}px;overflow:hidden;background:${dark ? "#0E161C" : "#F4F8FA"}">`
+    + `<div style="height:${bar}px"></div><img src="${img}" style="width:100%;height:${sh - bar}px;object-fit:cover;object-position:top;border-radius:0"></div>`
+    + `<div class="notch" style="top:${Math.round(pad + w * 0.03)}px;width:${Math.round(w * 0.3)}px;height:${Math.round(w * 0.075)}px;border-radius:${Math.round(w * 0.05)}px"></div></div>`;
 };
 const logoBox = (size) => `<div class="logo" style="width:${size}px;height:${size}px;padding:${size * 0.08}px"><img src="${logo}" style="width:100%;height:100%;object-fit:contain"></div>`;
 const side = (t, a, b) => (t.dir === "rtl" ? a : b); // pick by direction
 
 function hero(t, L) {
-  const home = shot(`${L}-light`, "(tabs)/index");
+  const home = shot(`${L}-light`, "home-dreamer");
   return base(1080, 1080, t.dir, `
   <div class="stars"></div>
   <div class="glow" style="width:520px;height:520px;background:${C.teal};${side(t, "left", "right")}:-120px;bottom:-160px"></div>
@@ -185,7 +188,7 @@ function spotlight(t, L, img, title, sub, badge, ic) {
 }
 
 function story(t, L) {
-  const chat = shot(`${L}-light`, "chat/[id]");
+  const chat = shot(`${L}-light`, "chat");
   return base(1080, 1920, t.dir, `
   <div class="stars"></div>
   <div class="glow" style="width:700px;height:700px;background:${C.teal};left:190px;top:900px"></div>
@@ -210,7 +213,7 @@ function storeShot(t, L, [title, sub, routes], w, h, dark) {
     <div style="font-size:${Math.round(88 * k)}px;font-weight:700;line-height:1.25">${title}</div>
     <div style="margin-top:${Math.round(28 * k)}px;font-size:${Math.round(52 * k)}px;color:${dark ? "#cfe6ee" : C.muted}">${sub}</div>
   </div>
-  ${phone(img, Math.round((w - pw) / 2), Math.round(h * 0.25), pw)}`,
+  ${phone(img, Math.round((w - pw) / 2), Math.round(h * 0.25), pw, "", dark)}`,
   dark ? night : `linear-gradient(180deg,#d9eff6 0%,#eef5f8 45%,${C.bg} 100%)`);
 }
 
@@ -231,13 +234,13 @@ for (const L of ["ar", "en"]) {
   const t = T[L];
   await render(hero(t, L), 1080, 1080, out("promo/social", `01-hero-${L}.jpg`));
   await render(features(t, L), 1080, 1350, out("promo/social", `02-features-${L}.jpg`));
-  await render(spotlight(t, L, shot(`${L}-light`, "symbols/index"), t.symTitle, t.symSub, t.symBadge, "book"), 1080, 1080, out("promo/social", `03-symbols-${L}.jpg`));
-  await render(spotlight(t, L, shot(`${L}-light`, "(tabs)/stories", "stories"), t.stTitle, t.stSub, "", "sparkles"), 1080, 1080, out("promo/social", `04-stories-${L}.jpg`));
+  await render(spotlight(t, L, shot(`${L}-light`, "symbols"), t.symTitle, t.symSub, t.symBadge, "book"), 1080, 1080, out("promo/social", `03-symbols-${L}.jpg`));
+  await render(spotlight(t, L, shot(`${L}-light`, "stories-tab"), t.stTitle, t.stSub, "", "sparkles"), 1080, 1080, out("promo/social", `04-stories-${L}.jpg`));
   await render(story(t, L), 1080, 1920, out("promo/social", `05-story-${L}.jpg`));
   for (const [i, s] of t.store.entries()) {
     const n = String(i + 1).padStart(2, "0");
     const dark = i === 3; // one dark-mode shot shows the dark theme
-    const useDark = dark && manifest.some((m) => (m.set ?? m.file.split("/")[0]) === `${L}-dark`);
+    const useDark = dark && manifest.some((m) => m.file.startsWith(`${L}-dark/`));
     await render(storeShot(t, L, s, 1290, 2796, useDark), 1290, 2796, out("screenshots-poster/ios-6.7", `${n}-${L}.jpg`));
     await render(storeShot(t, L, s, 1080, 1920, useDark), 1080, 1920, out("screenshots-poster/android", `${n}-${L}.jpg`));
   }

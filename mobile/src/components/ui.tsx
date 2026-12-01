@@ -3,8 +3,8 @@ import { useState, type ReactNode } from "react";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { LinearGradient } from "expo-linear-gradient";
 import {
-  ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View,
-  type TextInputProps, type TextStyle, type ViewStyle,
+  ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, Text, TextInput, View,
+  type SwitchProps, type TextInputProps, type TextStyle, type ViewStyle,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { FONT } from "@/lib/fonts";
@@ -239,4 +239,21 @@ export function Stat({ label, value }: { label: string; value: string | number }
 export function Verified({ size = 18 }: { size?: number }) {
   const c = useTheme();
   return <Ionicons name="checkmark-circle" size={size} color={c.success} accessibilityLabel={t("verified")} />;
+}
+
+/** On/off switch in brand colours. Laid out left-to-right on purpose: in RTL,
+ *  react-native-web otherwise pushes the knob outside its track. */
+export function Toggle(props: SwitchProps) {
+  const c = useTheme();
+  return (
+    <View style={{ direction: "ltr", flexShrink: 0 }}>
+      <Switch
+        trackColor={{ false: c.border, true: c.primary }}
+        thumbColor="#FFFFFF"
+        {...({ activeThumbColor: "#FFFFFF" } as object)}
+        ios_backgroundColor={c.border}
+        {...props}
+      />
+    </View>
+  );
 }

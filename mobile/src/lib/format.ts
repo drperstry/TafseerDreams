@@ -2,7 +2,7 @@ import { getLocale, t } from "./i18n";
 
 export function money(cents: number, currency = "SAR"): string {
   try {
-    return new Intl.NumberFormat(getLocale() === "ar" ? "ar-SA" : "en-US", {
+    return new Intl.NumberFormat(getLocale() === "ar" ? "ar-SA-u-nu-latn" : "en-US", {
       style: "currency", currency, maximumFractionDigits: cents % 100 === 0 ? 0 : 2,
     }).format(cents / 100);
   } catch {
@@ -23,7 +23,7 @@ export function timeAgo(iso: string): string {
 }
 
 export function clock(iso: string): string {
-  return new Date(iso).toLocaleTimeString(getLocale() === "ar" ? "ar-SA" : "en-US", { hour: "2-digit", minute: "2-digit" });
+  return new Date(iso).toLocaleTimeString(getLocale() === "ar" ? "ar-SA-u-nu-latn" : "en-US", { hour: "2-digit", minute: "2-digit" });
 }
 
 export function duration(sec: number): string {
@@ -33,7 +33,7 @@ export function duration(sec: number): string {
 }
 
 export function dateTime(iso: string): string {
-  return new Date(iso).toLocaleString(getLocale() === "ar" ? "ar-SA" : "en-US", {
+  return new Date(iso).toLocaleString(getLocale() === "ar" ? "ar-SA-u-nu-latn" : "en-US", {
     weekday: "short", hour: "2-digit", minute: "2-digit", day: "numeric", month: "short",
   });
 }

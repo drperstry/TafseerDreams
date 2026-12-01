@@ -1,7 +1,7 @@
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
-import { Alert, Switch } from "react-native";
-import { Button, Card, Input, Row, Screen, Txt } from "@/components/ui";
+import { Alert } from "react-native";
+import { Button, Card, Input, Row, Screen, Txt, Toggle } from "@/components/ui";
 import { toLatinDigits } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import { supabase } from "@/lib/supabase";
@@ -67,7 +67,7 @@ export default function AdminSymbolEdit() {
       <Card>
         <Row style={{ justifyContent: "space-between" }}>
           <Txt style={{ flex: 1 }}>{t("symbolPublished")}</Txt>
-          <Switch value={published} onValueChange={setPublished} accessibilityLabel={t("symbolPublished")} />
+          <Toggle value={published} onValueChange={setPublished} accessibilityLabel={t("symbolPublished")} />
         </Row>
       </Card>
       <Button title={t("save")} onPress={save} loading={busy} />

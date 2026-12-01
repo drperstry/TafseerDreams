@@ -1,7 +1,7 @@
 import { useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { Alert, Switch } from "react-native";
-import { Button, Card, Chip, Input, Row, Screen, Txt } from "@/components/ui";
+import { Alert } from "react-native";
+import { Button, Card, Chip, Input, Row, Screen, Txt, Toggle } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { useFeatures } from "@/lib/features";
 import { money, toLatinDigits } from "@/lib/format";
@@ -105,7 +105,7 @@ export default function Services() {
           <Card key={s.id} onPress={() => edit(s)}>
             <Row style={{ justifyContent: "space-between" }}>
               <Txt bold>{s.title}</Txt>
-              <Switch value={s.active} onValueChange={() => toggle(s)} accessibilityLabel={s.title} />
+              <Toggle value={s.active} onValueChange={() => toggle(s)} accessibilityLabel={s.title} />
             </Row>
             <Txt muted size={13}>{serviceKindLabel(s.kind)} · {money(s.price_cents)} · {t("withinHours", { h: s.sla_hours })}{s.bundle_size > 1 ? ` · ${t("bundleOf", { n: s.bundle_size })}` : ""}</Txt>
             {features.speed_tiers && own.length ? (
@@ -128,7 +128,7 @@ export default function Services() {
       {features.express || form.express ? (
         <Row style={{ justifyContent: "space-between" }}>
           <Txt>⚡ {t("express")}</Txt>
-          <Switch value={form.express} onValueChange={(v) => setForm({ ...form, express: v })} accessibilityLabel={t("express")} />
+          <Toggle value={form.express} onValueChange={(v) => setForm({ ...form, express: v })} accessibilityLabel={t("express")} />
         </Row>
       ) : null}
       {(features.bundles || form.bundle !== "1") && form.kind === "text" ? (
