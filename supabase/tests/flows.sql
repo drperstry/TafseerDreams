@@ -790,6 +790,8 @@ do $$ declare r jsonb; begin
   if (r -> 'orders_by_status' ->> 'paid') is null or r ->> 'currency' is null or (r ->> 'new_users')::int < 3 then raise exception 'FAIL fields %', r; end if;
   if jsonb_array_length(admin_analytics(1000) -> 'series') <> 366 then raise exception 'FAIL days clamp'; end if;
   raise notice 'ok 28b: admin analytics';
+end $$;
+reset role;
 -- 30. Web push: endpoint handed over between users, RLS, bad input ignored
 set role authenticated;
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
