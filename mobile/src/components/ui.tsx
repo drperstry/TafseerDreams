@@ -1,4 +1,5 @@
 import { Image } from "expo-image";
+import { Link, type Href } from "expo-router";
 import { useState, type ReactNode } from "react";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { LinearGradient } from "expo-linear-gradient";
@@ -103,9 +104,22 @@ export function Input({ label, ...props }: TextInputProps & { label?: string }) 
   );
 }
 
-export function Card({ children, onPress, style, accessibilityLabel }: { children: ReactNode; onPress?: () => void; style?: ViewStyle; accessibilityLabel?: string }) {
+/** `href` makes the card a real link (<a> on the web, crawlable); `onPress` a button. */
+export function Card({ children, onPress, href, style, accessibilityLabel }: {
+  children: ReactNode; onPress?: () => void; href?: Href; style?: ViewStyle; accessibilityLabel?: string;
+}) {
   const c = useTheme();
   const base: ViewStyle = { backgroundColor: c.card, borderRadius: radius, padding: space(4), gap: space(2), ...softShadow(c) };
+  if (href) {
+    return (
+      <Link href={href} asChild>
+        {/* Link's Slot passes only plain styles through (no pressed-state function). */}
+        <Pressable accessibilityLabel={accessibilityLabel} style={StyleSheet.flatten([base, style])}>
+          {children}
+        </Pressable>
+      </Link>
+    );
+  }
   if (!onPress) return <View style={[base, style]}>{children}</View>;
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel} onPress={onPress}

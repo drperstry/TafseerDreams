@@ -1,28 +1,43 @@
 import "@/lib/alert-polyfill";
-import { Stack } from "expo-router";
+import { Stack, usePathname, useSegments } from "expo-router";
+import { Platform } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { useFonts } from "expo-font";
 import { useEffect, useState } from "react";
+import { WebHomeLink } from "@/components/Landing";
 import { Loading } from "@/components/ui";
 import { AuthProvider, useAuth } from "@/lib/auth";
 import { FeaturesProvider } from "@/lib/features";
 import { fontAssets, FONT } from "@/lib/fonts";
 import { initFontScale } from "@/lib/fontScale";
-import { initLocale, t } from "@/lib/i18n";
+import { applyLocale, getLocale, initLocale, t, webSavedLocale } from "@/lib/i18n";
 import { PayProvider } from "@/lib/pay";
 import { registerForPush, useNotificationRouting } from "@/lib/push";
+import { isPublicPath } from "@/lib/seo";
 import { useTheme } from "@/lib/theme";
 
 function RootStack() {
   const { session, loading } = useAuth();
   const c = useTheme();
+  const pathname = usePathname();
+  const segments = useSegments();
   useNotificationRouting(!loading && !!session);
 
   useEffect(() => {
     if (session?.user.id) registerForPush(session.user.id).catch(() => {});
   }, [session?.user.id]);
 
-  if (loading) return <Loading />;
+  // Web: public pages render at once (and in the prerendered HTML) as signed out;
+  // private pages wait for the session so a deep link is not redirected away.
+  const publicWeb = Platform.OS === "web" && (isPublicPath(pathname) || segments[0] === "+not-found");
+  if (loading && !publicWeb) {
+    return (
+      <>
+        {Platform.OS === "web" ? <meta name="robots" content="noindex" /> : null}
+        <Loading />
+      </>
+    );
+  }
 
   return (
     <Stack
@@ -33,6 +48,8 @@ function RootStack() {
         headerTitleStyle: { fontFamily: FONT.bold, color: c.text },
         contentStyle: { backgroundColor: c.bg },
         headerBackButtonDisplayMode: "minimal",
+        // Web, signed out: public pages opened from search have no back stack; link to the home page.
+        headerRight: Platform.OS === "web" && !session ? () => <WebHomeLink /> : undefined,
       }}
     >
       <Stack.Protected guard={!session}>
@@ -41,9 +58,14 @@ function RootStack() {
       {/* Public pages (signed in or not): store listings and the web link to them. */}
       <Stack.Screen name="privacy" options={{ title: t("privacyPolicy") }} />
       <Stack.Screen name="terms" options={{ title: t("termsOfUse") }} />
+      {/* Free content, readable signed out too (and indexed by search engines on the web). */}
+      <Stack.Screen name="symbols/index" options={{ title: t("symbolsTitle") }} />
+      <Stack.Screen name="symbols/[id]" options={{ title: t("symbolsTitle") }} />
+      <Stack.Screen name="feed/index" options={{ title: t("feedTitle") }} />
+      <Stack.Screen name="feed/[id]" options={{ title: t("feedTitle") }} />
+      <Stack.Screen name="mofaser/[id]" options={{ title: "" }} />
       <Stack.Protected guard={!!session}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="mofaser/[id]" options={{ title: "" }} />
         <Stack.Screen name="order/new" options={{ title: t("request"), presentation: "modal" }} />
         <Stack.Screen name="chat/[id]" options={{ title: "" }} />
         <Stack.Screen name="call/[id]" options={{ headerShown: false, presentation: "fullScreenModal" }} />
@@ -69,10 +91,6 @@ function RootStack() {
         <Stack.Screen name="stories/[id]" options={{ title: t("storiesTitle") }} />
         <Stack.Screen name="stories/share" options={{ title: t("shareStory") }} />
         <Stack.Screen name="stories/mofaser/[id]" options={{ title: t("storiesTitle") }} />
-        <Stack.Screen name="symbols/index" options={{ title: t("symbolsTitle") }} />
-        <Stack.Screen name="symbols/[id]" options={{ title: t("symbolsTitle") }} />
-        <Stack.Screen name="feed/index" options={{ title: t("feedTitle") }} />
-        <Stack.Screen name="feed/[id]" options={{ title: t("feedTitle") }} />
         <Stack.Screen name="admin/symbols" options={{ title: t("symbolsTitle") }} />
         <Stack.Screen name="admin/symbol" options={{ title: t("symbolAdd") }} />
         <Stack.Screen name="admin/feed" options={{ title: t("feedReview") }} />
@@ -84,11 +102,23 @@ function RootStack() {
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts(fontAssets);
   const [localeReady, setLocaleReady] = useState(false);
-  useEffect(() => { Promise.all([initLocale(), initFontScale()]).finally(() => setLocaleReady(true)); }, []);
-  if ((!fontsLoaded && !fontError) || !localeReady) return null; // splash screen stays visible
+  const [lang, setLang] = useState(getLocale());
+  useEffect(() => {
+    if (Platform.OS === "web") {
+      initFontScale();
+      setLang(webSavedLocale());
+      return;
+    }
+    Promise.all([initLocale(), initFontScale()]).finally(() => setLocaleReady(true));
+  }, []);
+  // Native: the splash screen stays until fonts + language are ready. Web: render at once so the
+  // prerendered (Arabic) HTML hydrates; a saved English choice is applied in this render and
+  // remounts the tree via `key`, so nothing still hydrating sees a different language.
+  if (Platform.OS === "web" && lang !== getLocale()) applyLocale(lang);
+  if (Platform.OS !== "web" && ((!fontsLoaded && !fontError) || !localeReady)) return null;
 
   return (
-    <PayProvider>
+    <PayProvider key={lang}>
       <FeaturesProvider>
         <AuthProvider>
           <StatusBar style="auto" />

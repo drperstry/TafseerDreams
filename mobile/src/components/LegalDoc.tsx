@@ -1,7 +1,9 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router, Stack } from "expo-router";
 import { Pressable, View } from "react-native";
+import { Seo } from "@/components/Seo";
 import { Card, Hero, Row, Screen, Txt } from "@/components/ui";
+import { clip } from "@/lib/seo";
 import { getLocale, setLocale, t } from "@/lib/i18n";
 import { LEGAL } from "@/lib/legal";
 import { space, useTheme } from "@/lib/theme";
@@ -14,6 +16,7 @@ export function LegalDoc({ kind }: { kind: "privacy" | "terms" }) {
   return (
     <Screen>
       <Stack.Screen options={{ title: doc.title }} />
+      <Seo title={doc.title} description={clip(doc.intro)} path={`/${kind}`} />
       <Hero title={doc.title} subtitle={doc.updated}>
         <Txt size={14} style={{ color: c.heroText }}>{doc.intro}</Txt>
       </Hero>

@@ -483,6 +483,61 @@ const ar = {
   payMadaButton: "ادفع عبر مدى",
   madaUnavailable: "الدفع بمدى غير متاح لهذا المبلغ أو العملة. اختر طريقة دفع أخرى.",
   madaNotCompleted: "لم يكتمل الدفع، ولم يُخصم أي مبلغ. يمكنك المحاولة مرة أخرى.",
+  // Web landing + SEO
+  signIn: "تسجيل الدخول",
+  signInToAsk: "سجّل الدخول لتطلب تفسير رؤياك",
+  landTitle: "فسّر رؤياك مع مفسرين معتمدين وموثوقين",
+  landSubtitle: "اكتب رؤياك واختر مفسرك والمدة التي تناسبك، واستلم التفسير في محادثة خاصة أو مكالمة صوتية. وإن تأخر الرد يُسترد مالك كاملاً.",
+  landCta: "ابدأ الآن",
+  landBrowseSymbols: "تصفح قاموس الرموز",
+  landHowTitle: "كيف يعمل؟",
+  landStep1T: "اكتب رؤياك",
+  landStep1B: "بالتفاصيل التي تتذكرها، ويمكنك إخفاء اسمك عن المفسر.",
+  landStep2T: "اختر مفسرك",
+  landStep2B: "قارن التقييمات وسرعة الرد والأسعار، واختر مدة الرد التي تناسبك.",
+  landStep3T: "استلم التفسير",
+  landStep3B: "يرد المفسر في محادثة خاصة أو مكالمة صوتية، وتُشعَر فور وصول الرد.",
+  landFeaturesTitle: "لماذا رموز الرؤى؟",
+  landFeatPrivacyT: "خصوصيتك أولاً",
+  landFeatPrivacyB: "محادثاتك خاصة بينك وبين المفسر، ولا يُشارك بريدك أو رقمك.",
+  landFeatRefundT: "التزام بالموعد",
+  landFeatRefundB: "إن لم يصلك التفسير في المدة المحددة يُسترد المبلغ كاملاً تلقائياً.",
+  landFeatSpeedT: "سرعة تختارها",
+  landFeatSpeedB: "خلال ساعات أو يوم أو يومين، بسعر واضح قبل الدفع.",
+  landFeatCallsT: "مكالمات صوتية",
+  landFeatCallsB: "احجز مكالمة صوتية مباشرة مع المفسر في موعد يناسبك، ولا تُسجَّل المكالمات.",
+  landFeatSymbolsT: "قاموس الرموز",
+  landFeatSymbolsB: "معاني الرموز الشائعة في الرؤى مرتبة على حروف الهجاء، مجاناً.",
+  landFeatStoriesT: "رؤى تحققت",
+  landFeatStoriesB: "قصص حقيقية يشاركها أصحابها عن رؤى تحقق تفسيرها.",
+  landFreeTitle: "محتوى مجاني للجميع",
+  landOpenSymbols: "افتح قاموس الرموز",
+  landOpenFeed: "اقرأ رؤى مفسَّرة",
+  landGetApp: "حمّل التطبيق",
+  landGetAppBody: "رموز الرؤى متاح على الويب، وقريباً على iPhone وAndroid.",
+  landGetOn: "حمّله من",
+  landSoon: "قريباً على",
+  landFaqTitle: "الأسئلة الشائعة",
+  landFaq4q: "هل الخدمة مجانية؟",
+  landFaq4a: "التسجيل وقاموس الرموز والرؤى المفسَّرة مجانية. تدفع فقط مقابل التفسير الذي تطلبه بسعر واضح قبل الدفع، وبعض المفسرين يقدمون تفسيرات مجانية.",
+  landFaq5q: "كم يستغرق التفسير؟",
+  landFaq5a: "تختار المدة عند الطلب، ويظهر لكل مفسر متوسط سرعة رده. إن تأخر الرد عن المدة يُسترد المبلغ تلقائياً.",
+  landHelp: "المساعدة",
+  landFooterNav: "روابط الموقع",
+  landRights: "© {y} رموز الرؤى",
+  seoHomeTitle: "تفسير الأحلام والرؤى مع مفسرين معتمدين",
+  seoHomeDesc: "اكتب رؤياك واحصل على تفسيرها من مفسرين معتمدين في الوقت الذي تختاره، بخصوصية تامة واسترداد كامل إن تأخر الرد. وقاموس مجاني لرموز الأحلام.",
+  seoSymbolsTitle: "رموز الأحلام — قاموس تفسير الرموز",
+  seoSymbolsDesc: "قاموس مجاني لمعاني الرموز الشائعة في الأحلام والرؤى، مرتب على حروف الهجاء مع إمكانية البحث.",
+  seoSymbolTitle: "تفسير رؤية {name} في المنام",
+  seoFeedTitle: "رؤى مفسَّرة — أحلام حقيقية وتفسيرها",
+  seoFeedDesc: "رؤى حقيقية وتفسيرها من مفسرين معتمدين، تُنشر بلا أسماء بموافقة أصحابها.",
+  seoFeedPostTitle: "تفسير رؤيا: {text}",
+  seoMofaserTitle: "{name} — مفسر رؤى",
+  seoMofaserDesc: "اطلب تفسير رؤياك من {name}: الخدمات والأسعار والتقييمات على رموز الرؤى.",
+  seoMofaserJob: "مفسر رؤى وأحلام",
+  notFoundTitle: "الصفحة غير موجودة",
+  notFoundBody: "ربما نُقلت هذه الصفحة أو حُذفت.",
 };
 type Dict = typeof ar;
 export type TKey = keyof Dict;
@@ -967,13 +1022,70 @@ const en: Dict = {
   payMadaButton: "Pay with mada",
   madaUnavailable: "mada isn't available for this amount or currency. Please choose another payment method.",
   madaNotCompleted: "The payment wasn't completed and you were not charged. You can try again.",
+  // Web landing + SEO
+  signIn: "Sign in",
+  signInToAsk: "Sign in to ask about your dream",
+  landTitle: "Get your dream interpreted by trusted, verified interpreters",
+  landSubtitle: "Write your dream, choose an interpreter and how fast you need the answer, and get it in a private chat or a voice call. If the reply is late, you get a full refund.",
+  landCta: "Get started",
+  landBrowseSymbols: "Browse dream symbols",
+  landHowTitle: "How it works",
+  landStep1T: "Write your dream",
+  landStep1B: "With the details you remember. You can hide your name from the interpreter.",
+  landStep2T: "Choose an interpreter",
+  landStep2B: "Compare ratings, reply speed and prices, and pick the answer time that suits you.",
+  landStep3T: "Get the interpretation",
+  landStep3B: "The interpreter replies in a private chat or a voice call, and you're notified as soon as it arrives.",
+  landFeaturesTitle: "Why Rumooz Al-Ruaa?",
+  landFeatPrivacyT: "Privacy first",
+  landFeatPrivacyB: "Chats stay between you and the interpreter; your email and phone are never shared.",
+  landFeatRefundT: "On time, or refunded",
+  landFeatRefundB: "If the interpretation doesn't arrive in time, you're refunded in full automatically.",
+  landFeatSpeedT: "Your speed",
+  landFeatSpeedB: "Within hours, a day or two days, with a clear price before you pay.",
+  landFeatCallsT: "Voice calls",
+  landFeatCallsB: "Book a live voice call with your interpreter at a time that suits you. Calls are not recorded.",
+  landFeatSymbolsT: "Symbols dictionary",
+  landFeatSymbolsB: "Meanings of common dream symbols, A to Z, free.",
+  landFeatStoriesT: "Dreams that came true",
+  landFeatStoriesB: "Real stories, shared by dreamers, of interpretations that came true.",
+  landFreeTitle: "Free for everyone",
+  landOpenSymbols: "Open the dictionary",
+  landOpenFeed: "Read interpreted dreams",
+  landGetApp: "Get the app",
+  landGetAppBody: "Rumooz Al-Ruaa is on the web now, and coming soon to iPhone and Android.",
+  landGetOn: "Get it on",
+  landSoon: "Coming soon to",
+  landFaqTitle: "Frequently asked questions",
+  landFaq4q: "Is it free?",
+  landFaq4a: "Signing up, the symbols dictionary and interpreted dreams are free. You only pay for the interpretation you request, at a clear price before paying; some interpreters offer free interpretations.",
+  landFaq5q: "How long does an interpretation take?",
+  landFaq5a: "You choose the answer time when you order, and each interpreter shows their average reply time. If the reply is late, you're refunded automatically.",
+  landHelp: "Help",
+  landFooterNav: "Site links",
+  landRights: "© {y} Rumooz Al-Ruaa",
+  seoHomeTitle: "Dream interpretation with verified interpreters",
+  seoHomeDesc: "Get your dream interpreted by verified interpreters in the time you choose, privately, with a full refund if late. Plus a free dream symbols dictionary.",
+  seoSymbolsTitle: "Dream symbols — dictionary of meanings",
+  seoSymbolsDesc: "A free dictionary of common dream symbols and their meanings, A to Z, with search.",
+  seoSymbolTitle: "Seeing {name} in a dream: meaning",
+  seoFeedTitle: "Interpreted dreams — real dreams and their meanings",
+  seoFeedDesc: "Real dreams interpreted by verified interpreters, shared anonymously by their dreamers.",
+  seoFeedPostTitle: "Dream interpretation: {text}",
+  seoMofaserTitle: "{name} — dream interpreter",
+  seoMofaserDesc: "Ask {name} about your dream: services, prices and reviews on Rumooz Al-Ruaa.",
+  seoMofaserJob: "Dream interpreter",
+  notFoundTitle: "Page not found",
+  notFoundBody: "This page may have moved or been removed.",
 };
 const dicts = { ar, en };
 export type Locale = keyof typeof dicts;
 const STORAGE_KEY = "tafseer.locale";
 
-// Arabic is the default; English only if the device language is English.
-let locale: Locale = getLocales()[0]?.languageCode === "en" ? "en" : "ar";
+// Apps: Arabic by default, English if the device language is English.
+// Web: Arabic (the prerendered, indexed pages are Arabic) unless the visitor chose English;
+// the root layout applies that choice right after hydration (webSavedLocale / applyLocale).
+let locale: Locale = Platform.OS === "web" ? "ar" : getLocales()[0]?.languageCode === "en" ? "en" : "ar";
 
 export function getLocale(): Locale {
   return locale;
@@ -1009,6 +1121,25 @@ export async function initLocale(): Promise<void> {
   if (I18nManager.isRTL !== isRTL()) {
     I18nManager.forceRTL(isRTL());
     await reload();
+  }
+}
+
+/** Web: the language the visitor chose earlier (localStorage, read synchronously), else Arabic. */
+export function webSavedLocale(): Locale {
+  try {
+    const saved = typeof localStorage !== "undefined" ? localStorage.getItem(STORAGE_KEY) : null;
+    return saved === "en" ? "en" : "ar";
+  } catch {
+    return "ar";
+  }
+}
+
+/** Web: switch the in-memory language and the document direction (the caller re-renders the tree). */
+export function applyLocale(l: Locale): void {
+  locale = l;
+  if (Platform.OS === "web" && typeof document !== "undefined") {
+    document.documentElement.dir = isRTL() ? "rtl" : "ltr";
+    document.documentElement.lang = locale;
   }
 }
 

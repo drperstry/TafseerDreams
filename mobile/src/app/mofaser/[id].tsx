@@ -1,11 +1,13 @@
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { Alert, View } from "react-native";
+import { Seo } from "@/components/Seo";
 import { Avatar, Badge, Button, Card, Empty, Row, Screen, Stars, Txt, Verified } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { useFeatures } from "@/lib/features";
 import { money, responseLabel, timeAgo } from "@/lib/format";
 import { serviceKindLabel, t } from "@/lib/i18n";
+import { absUrl, breadcrumbLd, clip, SITE_NAME } from "@/lib/seo";
 import { supabase } from "@/lib/supabase";
 import { space, useTheme } from "@/lib/theme";
 import { LinearGradient } from "expo-linear-gradient";
@@ -32,7 +34,8 @@ export default function MofaserProfile() {
       supabase.from("profiles").select("id, display_name, avatar_url, bio, role, is_available, is_verified, rating_avg, rating_count, followers_count, completed_orders, fulfilled_count, profile_views, years_experience, contact_hours, avg_response_minutes").eq("id", id).single(),
       supabase.from("services").select("*").eq("mofaser_id", id).eq("active", true).order("price_cents"),
       supabase.from("reviews").select("rating, comment, mofaser_reply, created_at").eq("mofaser_id", id).order("created_at", { ascending: false }).limit(20),
-      supabase.from("follows").select("mofaser_id").eq("mofaser_id", id).eq("follower_id", me!.id).maybeSingle(),
+      // Signed out (public web page): no follow state.
+      me ? supabase.from("follows").select("mofaser_id").eq("mofaser_id", id).eq("follower_id", me.id).maybeSingle() : Promise.resolve({ data: null }),
       offerId
         ? supabase.from("offers").select("*").eq("id", offerId).single()
         : supabase.from("offers").select("*").eq("mofaser_id", id).gt("expires_at", new Date().toISOString()).order("created_at", { ascending: false }).limit(1).maybeSingle(),
@@ -50,13 +53,14 @@ export default function MofaserProfile() {
   // Only when the interpreter caps free requests and offers a free service: one RPC per visit.
   const hasFree = p?.daily_free_quota != null && services.some((s) => s.price_cents === 0);
   useEffect(() => {
-    if (!hasFree) return setFreeLeft(null);
+    if (!hasFree || !me) return setFreeLeft(null);
     supabase.rpc("free_quota_left", { mofaser: id }).then(({ data }) => setFreeLeft(typeof data === "number" ? data : null));
-  }, [hasFree, id]);
+  }, [hasFree, id, me]);
   // One cheap call per visit; SQL dedupes per viewer per day and ignores self-views.
   useEffect(() => { if (me && me.id !== id) supabase.rpc("record_profile_view", { mofaser: id }).then(() => {}); }, [id, me]);
 
   async function toggleFollow() {
+    if (!me) return;
     if (following) await supabase.from("follows").delete().eq("mofaser_id", id).eq("follower_id", me!.id);
     else {
       const { error } = await supabase.from("follows").insert({ mofaser_id: id, follower_id: me!.id });
@@ -66,13 +70,29 @@ export default function MofaserProfile() {
     setP((x) => x && { ...x, followers_count: x.followers_count + (following ? -1 : 1) });
   }
 
-  if (!p) return <Screen><Empty /></Screen>;
+  if (!p) return <Screen><Seo title={t("topMofasers")} noindex /><Empty /></Screen>;
   const isSelf = me?.id === p.id;
   const visible = services.filter((s) => (s.kind === "voice_call" ? features.voice_calls : features.text_orders) && (!s.is_express || features.express) && (s.bundle_size <= 1 || features.bundles));
 
   return (
     <Screen onRefresh={load}>
       <Stack.Screen options={{ title: p.display_name }} />
+      <Seo
+        title={t("seoMofaserTitle", { name: p.display_name })}
+        description={clip(p.bio || t("seoMofaserDesc", { name: p.display_name }))}
+        path={`/mofaser/${p.id}`}
+        type="article"
+        noindex={p.role !== "mofaser"}
+        jsonLd={[
+          {
+            "@context": "https://schema.org",
+            "@type": "ProfilePage",
+            url: absUrl(`/mofaser/${p.id}`),
+            mainEntity: { "@type": "Person", name: p.display_name, ...(p.bio ? { description: clip(p.bio, 300) } : {}), jobTitle: t("seoMofaserJob") },
+          },
+          breadcrumbLd([{ name: SITE_NAME, path: "/" }, { name: p.display_name, path: `/mofaser/${p.id}` }]),
+        ]}
+      />
       <LinearGradient colors={c.gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
         style={{ alignItems: "center", gap: space(2), borderRadius: 28, padding: space(5) }}>
         <View style={{ padding: 4, borderRadius: 56, backgroundColor: c.card }}>
@@ -111,7 +131,7 @@ export default function MofaserProfile() {
         <Stat icon="heart" tint="accent" value={p.followers_count} label={t("favorites")} />
       </Row>
 
-      {features.fulfilled_stories && stories.length ? (
+      {me && features.fulfilled_stories && stories.length ? (
         <>
           <Row style={{ justifyContent: "space-between" }}>
             <Txt bold size={18}>✨ {t("storiesTitle")}</Txt>
@@ -151,7 +171,10 @@ export default function MofaserProfile() {
                 {discounted != null ? <Txt muted style={{ textDecorationLine: "line-through" }}>{money(s.price_cents)}</Txt> : null}
                 <Txt bold size={18}>{s.price_cents === 0 ? t("free") : money(discounted ?? s.price_cents)}</Txt>
               </Row>
-              {!isSelf && me?.role === "user" ? (
+              {!me ? (
+                <Button title={t("request")} disabled={!p.is_available || !features.new_orders} onPress={() => router.navigate("/sign-in")}
+                  accessibilityLabel={t("signInToAsk")} />
+              ) : !isSelf && me.role === "user" ? (
                 <Button title={t("request")} disabled={!p.is_available || !features.new_orders || (s.price_cents === 0 && freeLeft === 0)}
                   onPress={() => router.push({ pathname: "/order/new", params: { serviceId: s.id, offerId: discounted != null ? offer.id : "" } })} />
               ) : null}
