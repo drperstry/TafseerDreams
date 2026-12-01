@@ -34,8 +34,8 @@ The scheduled improvement routine (every 3 hours) picks the **top unchecked item
 - [x] Interpreter matching: suggest best mofaser by specialty + rating + response time (like "تفسير رؤياي")
 - [x] Compute `avg_response_minutes` from `orders.first_response_at` (nightly SQL)
 - [x] Scheduled call slots (booking calendar) for voice_call services
-- [ ] Incoming-call UX: CallKit / ConnectionService via VoIP push
-- [ ] End-to-end encryption for text messages (libsodium box, per-device keys + key backup)
+- [x] ~~Incoming-call UX: CallKit / ConnectionService via VoIP push~~ — closed (blocked, not built): needs an Apple VoIP push certificate, direct APNs (Expo push can't send PushKit pushes) and a native dev-client build to test. Current behaviour stays: a high-priority «📞 مكالمة واردة» push (max 1/min) opens the call screen.
+- [x] ~~End-to-end encryption for text messages (libsodium box, per-device keys + key backup)~~ — closed (won't do): the server must read messages to mask phone numbers/emails (prevents taking payment off-platform), to build the public feed snapshot and to review abuse reports and complaints. Chats are encrypted in transit (TLS) and at rest (Supabase), and only members can read them (RLS).
 - [x] Question bundles / subscriptions (prepaid N interpretations)
 - [x] Optional AI pre-summary of the dream for the interpreter (cheap model, opt-in)
 - [ ] Mada / Moyasar payment adapter for KSA
@@ -43,21 +43,13 @@ The scheduled improvement routine (every 3 hours) picks the **top unchecked item
 - [x] Admin web dashboard (read-only analytics) if needed
 - [x] Accessibility pass (labels, dynamic type)
 - [x] Send server-side push/notification texts in the user's language (`profiles.locale`; currently Arabic only)
-- [ ] Store assets: icon, splash, screenshots, privacy policy page
 - [x] Web payments: Stripe Payment Element for paid requests on the web build (currently mobile-only)
 - [x] Web push notifications (VAPID) for the web build
 - [x] Daily free interpretation quota per interpreter (resets at midnight Makkah time), like "رؤياي"
 - [x] Store assets: icon, splash, screenshots, privacy policy page
-- [ ] Web payments: Stripe Payment Element for paid requests on the web build (currently mobile-only)
-- [ ] Web push notifications (VAPID) for the web build
-- [ ] Daily free interpretation quota per interpreter (resets at midnight Makkah time), like "رؤياي"
-- [ ] Opt-in public feed of anonymized interpreted dreams (free browsing; drives discovery)
-- [x] Daily free interpretation quota per interpreter (resets at midnight Makkah time), like "رؤياي"
 - [x] Opt-in public feed of anonymized interpreted dreams (free browsing; drives discovery)
 - [ ] Speed tiers per service (6h / 24h / 48h) with the full price shown up front; auto-refund/reassign if unanswered
 - [x] Dream-symbols dictionary (رموز الأحلام): searchable A–Z symbol glossary, admin-curated, free (common in Arabic tafsir apps; fits the «رموز الرؤى» brand)
-- [ ] Follow-ups from the 2026-12-01 release audit: enforce call length server-side (LiveKit room max duration), offer daily limit + broadcasts fan-out in SQL, move `activateOrder` into one SQL transaction, column-level privacy for `profiles` (`stripe_account_id`, `commission_override`), rate-limit complaint replies/support tickets, collapse chat pushes (one Edge call per message per recipient)
-- [ ] Dream-symbols dictionary (رموز الأحلام): searchable A–Z symbol glossary, admin-curated, free (common in Arabic tafsir apps; fits the «رموز الرؤى» brand)
 - [x] Follow-ups from the 2026-12-01 release audit: enforce call length server-side (LiveKit room max duration), offer daily limit + broadcasts fan-out in SQL, move `activateOrder` into one SQL transaction, column-level privacy for `profiles` (`stripe_account_id`, `commission_override`), rate-limit complaint replies/support tickets, collapse chat pushes (one Edge call per message per recipient)
 
 ## Changelog
@@ -91,3 +83,4 @@ The scheduled improvement routine (every 3 hours) picks the **top unchecked item
 - 2026-12-01 — Store assets: public `/privacy` and `/terms` pages (ar/en, `src/lib/legal.ts`, linked from sign-in and Profile); icon, Android adaptive icon and splash (expo-splash-screen, light/dark theme backgrounds) regenerated from the logo; store listing text (`mobile/store/listing.{ar,en}.md`) and a Playwright screenshot script (`mobile/scripts/store-screenshots.mjs`).
 - 2026-12-01 — «رموز الأحلام» + «رؤى مفسَّرة»: admin-curated dream-symbols dictionary (`dream_symbols`, Arabic-normalised search with `normalize_ar()`, `search_symbols()` RPC for anon too, A–Z letter chips, debounced paginated search, symbol page, admin create/edit/publish/delete) and an opt-in anonymous public feed of interpreted dreams (`share_to_public_feed()` snapshots the dream + the interpreter's reply with contact info masked, interpreter consent `profiles.allow_public_feed`, admin review with notifications in both languages, withdraw, dreamer id not readable); share action on answered orders (orders tab + chat), Discover cards, admin switches `feature_symbols` / `feature_public_feed`; SQL flow tests 26–27.
 - 2026-12-01 — Admin refund policies + audit follow-ups (migration 20): admin-editable `sla_grace_hours` (in-progress SLA refunds) and `bundle_refund_mode` (`full` / `unused_only`: `bundle_refund_cents()` prorates bundle refunds, Stripe partial refund, prorated ledger, honest notification); `activate_order()` SQL transaction replaces the Edge writes; offer daily cap + expiry in a locked SQL trigger; `admin_broadcast()` RPC writes all inbox rows in one statement + one `dispatch_broadcast` fan-out; complaint-reply/support-ticket rate limits; chat pushes collapse per chat (10 min); `profiles.stripe_account_id`/`commission_override` hidden from clients (column grants, `my_payout_status()`, `admin_commission_overrides()`); voice-call length enforced with `call_sessions` + per-minute `end_overdue` room deletion; SQL flow test 25.
+- 2026-12-01 — Closed CallKit (needs an Apple VoIP certificate + native build; incoming-call push stays) and end-to-end encryption (would break contact masking, the public feed and abuse review). Fixed: `profiles.allow_public_feed` granted to clients (migration 26) + SQL test 32 guarding every new profiles column; merged ROADMAP duplicates.
