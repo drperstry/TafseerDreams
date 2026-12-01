@@ -165,7 +165,7 @@ function MofaserHome() {
           <Card>
             <Row style={{ justifyContent: "space-between" }}>
               <Txt bold>{t("available")}</Txt>
-              <Pressable onPress={toggleAvailable}><Badge text={profile?.is_available ? t("availableNow") : t("unavailable")} tone={profile?.is_available ? "success" : "danger"} /></Pressable>
+              <Pressable onPress={toggleAvailable} accessibilityRole="switch" accessibilityState={{ checked: !!profile?.is_available }} accessibilityLabel={t("a11yToggleAvailable")}><Badge text={profile?.is_available ? t("availableNow") : t("unavailable")} tone={profile?.is_available ? "success" : "danger"} /></Pressable>
             </Row>
           </Card>
           <Row>

@@ -125,8 +125,8 @@ export default function Chat() {
         title,
         headerRight: () => (
           <Row>
-            {canCall ? <Pressable onPress={() => router.push(`/call/${id}`)} hitSlop={10}><Text style={{ fontSize: 22 }}>📞</Text></Pressable> : null}
-            {isAdmin && conv?.is_open ? <Pressable onPress={async () => { await supabase.rpc("close_conversation", { conv: id }); loadMeta(); }} hitSlop={10}><Text style={{ fontSize: 18 }}>✖︎</Text></Pressable> : null}
+            {canCall ? <Pressable onPress={() => router.push(`/call/${id}`)} hitSlop={10} accessibilityRole="button" accessibilityLabel={t("call")}><Ionicons name="call-outline" size={22} color={c.primary} /></Pressable> : null}
+            {isAdmin && conv?.is_open ? <Pressable onPress={async () => { await supabase.rpc("close_conversation", { conv: id }); loadMeta(); }} hitSlop={10} accessibilityRole="button" accessibilityLabel={t("a11yCloseChat")}><Ionicons name="close-circle-outline" size={22} color={c.danger} /></Pressable> : null}
           </Row>
         ),
       }} />
@@ -168,7 +168,7 @@ export default function Chat() {
           const mine = m.sender_id === profile?.id;
           const fg = mine ? c.bubbleMineText : c.bubbleOtherText;
           return (
-            <Pressable onLongPress={() => report(m)} style={{
+            <Pressable onLongPress={() => report(m)} accessibilityHint={t("a11yReportHint")} accessibilityActions={[{ name: "longpress", label: t("report") }]} onAccessibilityAction={(e) => { if (e.nativeEvent.actionName === "longpress") report(m); }} style={{
               alignSelf: mine ? "flex-end" : "flex-start", maxWidth: "82%",
               backgroundColor: mine ? c.bubbleMine : c.bubbleOther, borderRadius: radius, padding: space(3.5), gap: 4,
               ...(mine ? { borderBottomRightRadius: isRTL() ? radius : 6, borderBottomLeftRadius: isRTL() ? 6 : radius } : { borderBottomLeftRadius: isRTL() ? radius : 6, borderBottomRightRadius: isRTL() ? 6 : radius, ...softShadow(c) }),
@@ -188,12 +188,13 @@ export default function Chat() {
             value={text}
             onChangeText={setText}
             placeholder={t("typeMessage")}
+            accessibilityLabel={t("typeMessage")}
             placeholderTextColor={c.muted}
             multiline
             maxLength={4000}
             style={{ flex: 1, color: c.text, backgroundColor: c.card, borderRadius: 24, ...softShadow(c), paddingHorizontal: space(4), paddingVertical: space(2.5), maxHeight: 120, fontSize: 16 * k, fontFamily: FONT.regular, textAlign: isRTL() ? "right" : "left" }}
           />
-          <Pressable onPress={send} disabled={!text.trim()} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: c.primary, alignItems: "center", justifyContent: "center", opacity: text.trim() ? 1 : 0.4 }}>
+          <Pressable onPress={send} disabled={!text.trim()} accessibilityRole="button" accessibilityLabel={t("send")} accessibilityState={{ disabled: !text.trim() }} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: c.primary, alignItems: "center", justifyContent: "center", opacity: text.trim() ? 1 : 0.4 }}>
             <Ionicons name="send" size={18} color={c.primaryText} style={{ transform: [{ scaleX: isRTL() ? -1 : 1 }] }} />
           </Pressable>
         </Row>

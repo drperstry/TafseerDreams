@@ -34,25 +34,26 @@ export function Screen({ children, scroll = true, onRefresh, refreshing = false,
   );
 }
 
-export function Txt({ children, muted, size = 15, bold, style, numberOfLines, selectable }: {
+export function Txt({ children, muted, size = 15, bold, style, numberOfLines, selectable, accessibilityRole }: {
   children: ReactNode; muted?: boolean; size?: number; bold?: boolean; style?: TextStyle; numberOfLines?: number; selectable?: boolean;
+  accessibilityRole?: "header" | "text";
 }) {
   const c = useTheme();
   const k = useFontScale();
   return (
-    <Text numberOfLines={numberOfLines} selectable={selectable} style={[{ color: muted ? c.muted : c.text, fontSize: size * k, fontFamily: bold ? FONT.bold : FONT.regular, textAlign: "auto", writingDirection: isRTL() ? "rtl" : "ltr" }, style]}>
+    <Text accessibilityRole={accessibilityRole} maxFontSizeMultiplier={1.6} numberOfLines={numberOfLines} selectable={selectable} style={[{ color: muted ? c.muted : c.text, fontSize: size * k, fontFamily: bold ? FONT.bold : FONT.regular, textAlign: "auto", writingDirection: isRTL() ? "rtl" : "ltr" }, style]}>
       {children}
     </Text>
   );
 }
 
 export function H({ children }: { children: ReactNode }) {
-  return <Txt size={20} bold>{children}</Txt>;
+  return <Txt size={20} bold accessibilityRole="header">{children}</Txt>;
 }
 
-export function Button({ title, onPress, variant = "primary", loading, disabled, icon, style }: {
+export function Button({ title, onPress, variant = "primary", loading, disabled, icon, style, accessibilityLabel }: {
   title: string; onPress?: () => void; variant?: "primary" | "secondary" | "danger" | "ghost";
-  loading?: boolean; disabled?: boolean; icon?: string; style?: ViewStyle;
+  loading?: boolean; disabled?: boolean; icon?: string; style?: ViewStyle; accessibilityLabel?: string;
 }) {
   const c = useTheme();
   const bg = variant === "primary" ? c.primary : variant === "danger" ? c.dangerSoft : variant === "secondary" ? c.primarySoft : "transparent";
@@ -61,6 +62,7 @@ export function Button({ title, onPress, variant = "primary", loading, disabled,
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel ?? title}
       accessibilityState={{ disabled: !!(disabled || loading), busy: !!loading }}
       disabled={disabled || loading}
       onPress={onPress}
@@ -71,7 +73,7 @@ export function Button({ title, onPress, variant = "primary", loading, disabled,
       }, variant === "primary" && !disabled ? { shadowColor: c.primary, shadowOpacity: 0.25, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 3 } : null, style]}
     >
       {loading ? <ActivityIndicator color={fg} /> : (
-        <Text style={{ color: fg, fontFamily: FONT.bold, fontSize: 16 * k }}>{icon ? `${icon}  ` : ""}{title}</Text>
+        <Text maxFontSizeMultiplier={1.6} style={{ color: fg, fontFamily: FONT.bold, fontSize: 16 * k }}>{icon ? `${icon}  ` : ""}{title}</Text>
       )}
     </Pressable>
   );
@@ -101,12 +103,12 @@ export function Input({ label, ...props }: TextInputProps & { label?: string }) 
   );
 }
 
-export function Card({ children, onPress, style }: { children: ReactNode; onPress?: () => void; style?: ViewStyle }) {
+export function Card({ children, onPress, style, accessibilityLabel }: { children: ReactNode; onPress?: () => void; style?: ViewStyle; accessibilityLabel?: string }) {
   const c = useTheme();
   const base: ViewStyle = { backgroundColor: c.card, borderRadius: radius, padding: space(4), gap: space(2), ...softShadow(c) };
   if (!onPress) return <View style={[base, style]}>{children}</View>;
   return (
-    <Pressable accessibilityRole="button" onPress={onPress}
+    <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel} onPress={onPress}
       style={({ pressed }) => [base, { transform: [{ scale: pressed ? 0.985 : 1 }] }, style]}>
       {children}
     </Pressable>
@@ -121,10 +123,10 @@ export function Hero({ title, subtitle, emoji, children }: { title: string; subt
       style={{ borderRadius: radius + 4, padding: space(5), gap: space(2) }}>
       <Row style={{ justifyContent: "space-between" }}>
         <View style={{ flex: 1, gap: space(1) }}>
-          <Txt bold size={20} style={{ color: c.heroText }}>{title}</Txt>
+          <Txt bold size={20} accessibilityRole="header" style={{ color: c.heroText }}>{title}</Txt>
           {subtitle ? <Txt size={14} style={{ color: c.heroText, opacity: 0.8 }}>{subtitle}</Txt> : null}
         </View>
-        {emoji ? <Text style={{ fontSize: 40 }}>{emoji}</Text> : null}
+        {emoji ? <Text accessibilityElementsHidden importantForAccessibility="no" style={{ fontSize: 40 }}>{emoji}</Text> : null}
       </Row>
       {children}
     </LinearGradient>
@@ -169,7 +171,8 @@ export function StarPicker({ value, onChange }: { value: number; onChange: (v: n
   return (
     <Row gap={3}>
       {[1, 2, 3, 4, 5].map((i) => (
-        <Pressable key={i} onPress={() => onChange(i)} hitSlop={8}>
+        <Pressable key={i} onPress={() => onChange(i)} hitSlop={8} accessibilityRole="button"
+          accessibilityLabel={t("a11yStarOf", { n: i })} accessibilityState={{ selected: i === value }}>
           <Text style={{ fontSize: 34, color: c.star }}>{i <= value ? "★" : "☆"}</Text>
         </Pressable>
       ))}
@@ -198,7 +201,7 @@ export function Chip({ text, selected, onPress }: { text: string; selected?: boo
       backgroundColor: selected ? c.primary : c.card, borderWidth: 1.5, borderColor: selected ? c.primary : c.border,
       transform: [{ scale: pressed ? 0.97 : 1 }],
     })}>
-      <Text style={{ color: selected ? c.primaryText : c.text, fontFamily: FONT.bold, fontSize: 14 * k }}>{text}</Text>
+      <Text maxFontSizeMultiplier={1.6} style={{ color: selected ? c.primaryText : c.text, fontFamily: FONT.bold, fontSize: 14 * k }}>{text}</Text>
     </Pressable>
   );
 }
@@ -208,7 +211,7 @@ export function Empty({ text }: { text?: string }) {
   return (
     <View style={{ padding: space(10), alignItems: "center", gap: space(3) }}>
       <View style={{ width: 72, height: 72, borderRadius: 36, backgroundColor: c.primarySoft, alignItems: "center", justifyContent: "center" }}>
-        <Text style={{ fontSize: 32 }}>🌙</Text>
+        <Text accessibilityElementsHidden importantForAccessibility="no" style={{ fontSize: 32 }}>🌙</Text>
       </View>
       <Txt muted>{text ?? t("empty")}</Txt>
     </View>

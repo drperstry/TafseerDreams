@@ -93,7 +93,7 @@ export default function SignIn() {
         {features.google_signin || (canPasskey && features.passkeys) ? <Txt muted style={{ textAlign: "center" }}>{t("or")}</Txt> : null}
         {features.google_signin ? <Button title={t("signInGoogle")} variant="secondary" onPress={google} disabled={busy} /> : null}
         {canPasskey && features.passkeys ? <Button title={t("signInPasskey")} icon="🔑" variant="secondary" onPress={passkey} disabled={busy} /> : null}
-        <Pressable onPress={() => setLocale(getLocale() === "ar" ? "en" : "ar")} style={{ alignSelf: "center", padding: space(4) }}>
+        <Pressable onPress={() => setLocale(getLocale() === "ar" ? "en" : "ar")} accessibilityRole="button" accessibilityLabel={t("language")} style={{ alignSelf: "center", padding: space(4) }}>
           <Txt muted>🌐 {t("language")}</Txt>
         </Pressable>
       </Screen>

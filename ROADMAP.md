@@ -41,7 +41,7 @@ The scheduled improvement routine (every 3 hours) picks the **top unchecked item
 - [ ] Mada / Moyasar payment adapter for KSA
 - [x] Complaint SLA: auto-escalate complaints with no admin reply in 24h; complaint stats in admin dashboard
 - [ ] Admin web dashboard (read-only analytics) if needed
-- [ ] Accessibility pass (labels, dynamic type)
+- [x] Accessibility pass (labels, dynamic type)
 - [x] Send server-side push/notification texts in the user's language (`profiles.locale`; currently Arabic only)
 - [ ] Store assets: icon, splash, screenshots, privacy policy page
 - [ ] Web payments: Stripe Payment Element for paid requests on the web build (currently mobile-only)
@@ -75,3 +75,4 @@ The scheduled improvement routine (every 3 hours) picks the **top unchecked item
 - 2026-11-30 — Docs: `docs/TECHNICAL.md` (architecture, data model, flows, cron jobs, functions, deployment, testing, conventions) and `docs/KEYS_SETUP.md` (every key/secret with where to get and set it, checklist, rotation); README updated (no voice notes, links to docs). All branches merged into `main`.
 - 2026-11-30 — Daily free quota: interpreters set `profiles.daily_free_quota` in Profile; `orders_free_quota` SQL trigger (advisory lock, also binds the service role) blocks free orders past the cap until midnight Makkah time; `free_quota_left()` RPC shows "N free left today" on the interpreter page and disables the request button when full; SQL flow test 22.
 - 2026-11-30 — Question bundles: interpreters set `services.bundle_size` (2–20) on text services; the dreamer pays once and, after the first interpretation is answered, gets N-1 credits (`bundle_credits`, 1 year, RLS read-only) that SQL trigger `orders_bundle_redeem` spends with row locks (price forced to 0); refunded credit orders return the credit, a refunded bundle revokes unused credits; admin switch `feature_bundles`; request screen offers «use bundle credit»; SQL flow test 23. (Skipped E2E encryption: it conflicts with server-side contact masking and abuse reports; needs an owner decision.)
+- 2026-12-01 — Accessibility pass: screen-reader labels/roles for shared Button, Card, StarPicker (per-star "N of 5"), headers (H/Hero), chat call/close/send icons (emoji → Ionicons), message long-press report as an a11y action, language and availability toggles; decorative emoji hidden; system dynamic type kept with a 1.6× cap so layouts don't break.
