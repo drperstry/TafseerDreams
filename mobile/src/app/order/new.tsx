@@ -68,7 +68,7 @@ export default function NewOrder() {
       }
       if (!res.free) {
         const label = `${service?.title ?? APP_NAME} — ${service?.profiles.display_name ?? ""}`;
-        const req = { clientSecret: res.client_secret!, label, amountCents: res.amount_cents ?? 0, currency: res.currency ?? "SAR" };
+        const req = { clientSecret: res.client_secret!, label, amountCents: res.amount_cents ?? 0, currency: res.currency ?? "SAR", orderId: res.order_id };
         const { error } = chosen === "card" ? await pay.confirmCard(req) : await pay.confirm(req);
         if (error) {
           await callFn("payments", { action: "cancel_pending", order_id: res.order_id }).catch(() => {});

@@ -716,6 +716,38 @@ do $$ declare sid uuid := current_setting('test.bu')::uuid; oid uuid; begin
   if (select status from orders where id = '00000000-0000-0000-0000-0000000000f1') <> 'refund_pending' then raise exception 'FAIL in-progress SLA'; end if;
   raise notice 'ok 24: release audit';
 end $$;
+-- 30. Web push: endpoint handed over between users, RLS, bad input ignored
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+select claim_web_push('https://fcm.googleapis.com/fcm/send/abc', 'B' || repeat('a', 86), repeat('b', 22));
+select claim_web_push('http://evil.example/x', 'B' || repeat('a', 86), repeat('b', 22));
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000d');
+do $$ begin
+  if exists (select 1 from web_push_subscriptions) then raise exception 'FAIL web push row visible to another user'; end if;
+  begin
+    insert into web_push_subscriptions (endpoint, user_id, p256dh, auth)
+    values ('https://push.example/y', '00000000-0000-0000-0000-00000000000c', 'k', 'a');
+    raise exception 'FAIL web push inserted for another user';
+  exception when others then if sqlerrm like 'FAIL%' then raise; end if; end;
+  perform claim_web_push('https://fcm.googleapis.com/fcm/send/abc', 'B' || repeat('c', 86), repeat('d', 22));
+  if (select count(*) from web_push_subscriptions) <> 1 then raise exception 'FAIL web push not claimed'; end if;
+end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+do $$ begin
+  if exists (select 1 from web_push_subscriptions) then raise exception 'FAIL old owner still sees web push row'; end if;
+end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000d');
+delete from web_push_subscriptions where endpoint = 'https://fcm.googleapis.com/fcm/send/abc';
+set role anon;
+do $$ begin
+  begin perform claim_web_push('https://push.example/z', 'B' || repeat('a', 86), repeat('b', 22)); raise exception 'FAIL anon claimed web push';
+  exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+do $$ begin
+  if exists (select 1 from web_push_subscriptions) then raise exception 'FAIL web push left after sign-out / bad input stored'; end if;
+  raise notice 'ok 30: web push subscriptions';
+end $$;
 reset role;
 select housekeeping();
 \echo ALL FLOW TESTS PASSED
