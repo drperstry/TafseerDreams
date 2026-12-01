@@ -29,7 +29,7 @@ export default function MofaserProfile() {
 
   const load = useCallback(async () => {
     const [prof, svc, rev, fol, off, sto] = await Promise.all([
-      supabase.from("profiles").select("*").eq("id", id).single(),
+      supabase.from("profiles").select("id, display_name, avatar_url, bio, role, is_available, is_verified, rating_avg, rating_count, followers_count, completed_orders, fulfilled_count, profile_views, years_experience, contact_hours, avg_response_minutes").eq("id", id).single(),
       supabase.from("services").select("*").eq("mofaser_id", id).eq("active", true).order("price_cents"),
       supabase.from("reviews").select("rating, comment, mofaser_reply, created_at").eq("mofaser_id", id).order("created_at", { ascending: false }).limit(20),
       supabase.from("follows").select("mofaser_id").eq("mofaser_id", id).eq("follower_id", me!.id).maybeSingle(),

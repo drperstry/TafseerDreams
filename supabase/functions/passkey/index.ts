@@ -91,6 +91,8 @@ serve(async (req, body) => {
       await db.from("passkey_credentials")
         .update({ counter: v.authenticationInfo.newCounter, last_used_at: new Date().toISOString() }).eq("id", cred.id);
 
+      const { data: prof } = await db.from("profiles").select("is_suspended").eq("id", cred.user_id).maybeSingle();
+      if (!prof || prof.is_suspended) throw new HttpError(403, "account suspended");
       const { data: u } = await db.auth.admin.getUserById(cred.user_id);
       if (!u.user?.email) throw new HttpError(404, "user not found");
       const { data: link, error } = await db.auth.admin.generateLink({ type: "magiclink", email: u.user.email });

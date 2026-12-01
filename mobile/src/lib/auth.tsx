@@ -38,9 +38,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await loadProfile(data.session?.user.id);
       setLoading(false);
     });
-    const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => {
+    let uid: string | undefined;
+    const { data: sub } = supabase.auth.onAuthStateChange((event, s) => {
       setSession(s);
-      loadProfile(s?.user.id);
+      // Hourly TOKEN_REFRESHED (and INITIAL_SESSION) must not reload the profile:
+      // a new profile object re-runs every screen effect (chat resubscribes, forms reset).
+      if (s?.user.id !== uid || event === "USER_UPDATED") {
+        uid = s?.user.id;
+        if (event !== "INITIAL_SESSION") loadProfile(uid);
+      }
     });
     return () => sub.subscription.unsubscribe();
   }, [loadProfile]);

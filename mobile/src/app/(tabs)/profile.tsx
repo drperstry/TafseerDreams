@@ -8,6 +8,7 @@ import { useFeatures } from "@/lib/features";
 import { getLocale, setLocale, t } from "@/lib/i18n";
 import { toLatinDigits } from "@/lib/format";
 import { registerPasskey } from "@/lib/passkey";
+import { unregisterPush } from "@/lib/push";
 import { callFn, supabase } from "@/lib/supabase";
 
 export default function ProfileTab() {
@@ -110,7 +111,7 @@ export default function ProfileTab() {
         <Txt muted>{t("textSizePreview")}</Txt>
       </Card>
       <Button title={`🌐 ${t("language")}`} variant="secondary" onPress={toggleLanguage} />
-      <Button title={t("signOut")} variant="ghost" onPress={() => supabase.auth.signOut()} />
+      <Button title={t("signOut")} variant="ghost" onPress={async () => { await unregisterPush(); await supabase.auth.signOut(); }} />
       <Button title={t("deleteAccount")} variant="ghost" onPress={deleteAccount} />
       <Txt muted size={12} style={{ textAlign: "center" }}>{t("disclaimer")}</Txt>
     </Screen>

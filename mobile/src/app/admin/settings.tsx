@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Alert, Switch } from "react-native";
 import { Button, Card, Input, Row, Screen, Txt } from "@/components/ui";
 import { FEATURE_KEYS, featuresFromSettings, useFeatures, type Features } from "@/lib/features";
+import { toLatinDigits } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import { supabase } from "@/lib/supabase";
 
@@ -31,15 +32,17 @@ export default function Settings() {
   }, []);
 
   async function save() {
-    const pct = parseFloat(s.commission_percent);
+    if (s.currency == null) return; // settings not loaded yet
+    const n = (v: string) => parseInt(toLatinDigits(v ?? ""), 10);
+    const pct = parseFloat(toLatinDigits(s.commission_percent ?? "").replace(",", "."));
     if (!(pct >= 0 && pct <= 100)) return Alert.alert(t("error"), t("commission"));
     const { error } = await supabase.from("app_settings").update({
       commission_percent: pct,
       currency: s.currency.toUpperCase(),
-      min_price_cents: parseInt(s.min_price_cents, 10),
-      max_offers_per_day: parseInt(s.max_offers_per_day, 10),
-      default_sla_hours: parseInt(s.default_sla_hours, 10),
-      audio_retention_days: parseInt(s.audio_retention_days, 10),
+      min_price_cents: n(s.min_price_cents),
+      max_offers_per_day: n(s.max_offers_per_day),
+      default_sla_hours: n(s.default_sla_hours),
+      audio_retention_days: n(s.audio_retention_days),
       support_email: s.support_email || null,
       app_name: s.app_name,
       bank_name: s.bank_name || null,

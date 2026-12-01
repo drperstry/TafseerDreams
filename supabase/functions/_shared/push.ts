@@ -38,7 +38,13 @@ export async function pushToTokens(db: SupabaseClient, tokens: string[], msg: Pu
       threadId: msg.threadId,
       channelId: "default",
     }));
-    const res = await fetch(EXPO_URL, { method: "POST", headers, body: JSON.stringify(messages) });
+    let res: Response;
+    try {
+      res = await fetch(EXPO_URL, { method: "POST", headers, body: JSON.stringify(messages), signal: AbortSignal.timeout(10_000) });
+    } catch (e) {
+      console.error("expo push timeout/error", e);
+      continue;
+    }
     if (!res.ok) {
       console.error("expo push failed", res.status, await res.text());
       continue;

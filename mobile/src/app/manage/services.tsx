@@ -4,7 +4,7 @@ import { Alert, Switch } from "react-native";
 import { Button, Card, Chip, Input, Row, Screen, Txt } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { useFeatures } from "@/lib/features";
-import { money } from "@/lib/format";
+import { money, toLatinDigits } from "@/lib/format";
 import { serviceKindLabel, t } from "@/lib/i18n";
 import { supabase } from "@/lib/supabase";
 import type { Service, ServiceKind } from "@/lib/types";
@@ -25,21 +25,26 @@ export default function Services() {
   }, [profile]);
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
+  const [busy, setBusy] = useState(false);
   async function save() {
+    if (busy) return;
+    const num = (v: string) => toLatinDigits(v).replace(",", ".");
     const row = {
       mofaser_id: profile!.id,
       kind: form.kind,
       title: form.title.trim() || serviceKindLabel(form.kind),
       description: form.description.trim() || null,
-      price_cents: Math.round(parseFloat(form.price || "0") * 100),
-      sla_hours: parseInt(form.sla, 10) || 24,
-      call_minutes: form.kind === "voice_call" ? parseInt(form.minutes, 10) || 15 : null,
+      price_cents: Math.round(parseFloat(num(form.price) || "0") * 100),
+      sla_hours: parseInt(num(form.sla), 10) || 24,
+      call_minutes: form.kind === "voice_call" ? parseInt(num(form.minutes), 10) || 15 : null,
       is_express: form.express,
-      bundle_size: form.kind === "text" ? Math.min(20, Math.max(1, parseInt(form.bundle, 10) || 1)) : 1,
+      bundle_size: form.kind === "text" ? Math.min(20, Math.max(1, parseInt(num(form.bundle), 10) || 1)) : 1,
     };
+    setBusy(true);
     const { error } = editing
       ? await supabase.from("services").update(row).eq("id", editing)
       : await supabase.from("services").insert(row);
+    setBusy(false);
     if (error) return Alert.alert(t("error"), error.message);
     setForm(blank); setEditing(null); load();
   }
@@ -80,7 +85,7 @@ export default function Services() {
       {(features.bundles || form.bundle !== "1") && form.kind === "text" ? (
         <Input label={t("bundleSize")} value={form.bundle} onChangeText={(v) => setForm({ ...form, bundle: v })} keyboardType="number-pad" />
       ) : null}
-      <Button title={t("save")} onPress={save} />
+      <Button title={t("save")} onPress={save} loading={busy} />
       {editing ? <Button title={t("cancel")} variant="ghost" onPress={() => { setEditing(null); setForm(blank); }} /> : null}
     </Screen>
   );

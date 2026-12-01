@@ -16,7 +16,7 @@ import { useTheme } from "@/lib/theme";
 function RootStack() {
   const { session, loading } = useAuth();
   const c = useTheme();
-  useNotificationRouting();
+  useNotificationRouting(!loading && !!session);
 
   useEffect(() => {
     if (session?.user.id) registerForPush(session.user.id).catch(() => {});

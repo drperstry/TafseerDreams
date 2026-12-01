@@ -14,6 +14,7 @@ serve(async (req, body) => {
       await db.from("profiles").update({ display_name: "deleted", bio: null, avatar_url: null, is_available: false })
         .eq("id", caller.user.id);
       await db.from("push_tokens").delete().eq("user_id", caller.user.id);
+      await db.from("passkey_credentials").delete().eq("user_id", caller.user.id); // no passkey sign-in after deletion
       await db.from("services").update({ active: false }).eq("mofaser_id", caller.user.id);
       const { error } = await db.auth.admin.deleteUser(caller.user.id, true); // soft delete keeps FK integrity
       if (error) throw error;

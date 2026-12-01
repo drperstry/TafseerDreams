@@ -1,24 +1,24 @@
 import { router } from "expo-router";
 
-/** Route a tapped notification to the right screen. */
+/** Route a tapped notification to the right screen (navigate: no duplicate if it is already open). */
 export function routeFromNotificationData(data: Record<string, any> | undefined) {
   if (!data) return;
   switch (data.type) {
     case "message":
-      return router.push(`/chat/${data.conversation_id}`);
+      return router.navigate(`/chat/${data.conversation_id}`);
     case "call":
-      return router.push(`/call/${data.conversation_id}`);
+      return router.navigate(`/call/${data.conversation_id}`);
     case "order":
-      return data.conversation_id ? router.push(`/chat/${data.conversation_id}`) : router.push("/orders");
+      return data.conversation_id ? router.navigate(`/chat/${data.conversation_id}`) : router.navigate("/orders");
     case "offer":
-      return router.push(`/mofaser/${data.mofaser_id}?offer=${data.offer_id}`);
+      return router.navigate(`/mofaser/${data.mofaser_id}?offer=${data.offer_id}`);
     case "story":
-      return router.push(`/stories/${data.story_id}`);
+      return router.navigate(`/stories/${data.story_id}`);
     case "complaint":
-      return router.push(`/complaints/${data.complaint_id}`);
+      return router.navigate(`/complaints/${data.complaint_id}`);
     case "bank_transfer":
-      return router.push("/admin/orders");
+      return router.navigate("/admin/orders");
     default:
-      return router.push("/notifications");
+      return router.navigate("/notifications");
   }
 }

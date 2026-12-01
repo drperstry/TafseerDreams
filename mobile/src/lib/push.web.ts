@@ -4,7 +4,9 @@ export { routeFromNotificationData } from "./notification-route";
 
 export async function registerForPush(_userId: string): Promise<void> {}
 
-export function useNotificationRouting() {}
+export async function unregisterPush(): Promise<void> {}
+
+export function useNotificationRouting(_ready: boolean) {}
 
 /** Native: called when a push arrives while the app is open. Never fires on web. */
 export function onPushReceived(_cb: () => void): () => void {

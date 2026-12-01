@@ -60,7 +60,7 @@ External: Stripe (Connect, Apple/Google Pay) · Expo Push (APNs/FCM) · LiveKit 
 
 ## 4. Key flows
 
-- **Order:** the app calls `payments` (create order + Stripe PaymentIntent, or a bank-transfer order). `stripe-webhook` marks it paid, which opens a conversation. The interpreter replies and calls `mark_order_answered`, which notifies the dreamer. Then `complete_order` writes the ledger entries. Orders past their SLA are refunded by `maintenance` through `_shared/refunds.ts`.
+- **Order:** the app calls `payments` (create order + Stripe PaymentIntent, or a bank-transfer order). `stripe-webhook` checks the PaymentIntent matches the order (id, amount, currency) and marks it paid (`_shared/orders.ts`), which opens a conversation and writes the ledger entries; a payment that arrives after the order was cancelled is refunded automatically. The interpreter replies and calls `mark_order_answered`, which notifies the dreamer, then `complete_order` closes it. Orders past their SLA (`paid` after `due_at`, or `in_progress` 48h after it) are refunded by `maintenance` through `_shared/refunds.ts`; bank-transfer refunds notify admins to send the money by hand.
 - **Notifications:** any SQL/Edge code inserts into `notifications`. The `notifications_localize` trigger (BEFORE INSERT) translates system texts for `locale='en'`. The `notifications_push` trigger (AFTER INSERT, via pg_net) calls `push` with `dispatch`, which sends through Expo Push. Rows with `data.silent='true'` are not pushed.
 - **Unread badges:** a single RPC, `my_unread_counts()`, with no polling.
 - **Feature switches:** `app_settings.feature_*`, `require_feature()` and guard triggers on inserts. The app hides switched-off features through `useFeatures()`.

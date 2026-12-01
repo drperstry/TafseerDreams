@@ -295,10 +295,14 @@ do $$ begin
 end $$;
 
 -- 14. complaints: open in app, admin reply + status, WhatsApp inbound, isolation
+update auth.users set phone = '966550001111' where id = '00000000-0000-0000-0000-00000000000c';
 set role authenticated;
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
 do $$ declare cid uuid; begin
   begin perform open_complaint('payment', 'x', 'details here', null, '12'); raise exception 'FAIL bad whatsapp accepted';
+  exception when others then if sqlerrm like 'FAIL%' then raise; end if; end;
+  -- someone else's number would route their WhatsApp replies into this complaint
+  begin perform open_complaint('payment', 'x', 'details here', null, '+966501234567'); raise exception 'FAIL foreign whatsapp accepted';
   exception when others then if sqlerrm like 'FAIL%' then raise; end if; end;
   cid := open_complaint('payment', 'تأخر الرد', 'دفعت ولم يرد المفسر', '00000000-0000-0000-0000-0000000000f1', '+966 55 000 1111');
   if (select count(*) from complaint_messages where complaint_id = cid) <> 2 then raise exception 'FAIL complaint messages'; end if;
@@ -395,6 +399,10 @@ do $$ declare sid uuid := current_setting('test.sid')::uuid; begin
   raise notice 'ok 15: fulfilled stories';
 end $$;
 -- 16. interpreter matching: available mofaser with an active service is suggested with a response time
+reset role;
+select set_config('request.jwt.claim.sub', '', false), set_config('request.jwt.claim.role', '', false);
+select refresh_response_times();  -- suggestions read the nightly value
+set role authenticated;
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
 do $$ declare r record; begin
   select * into r from suggest_mofasers(3) limit 1;
@@ -665,6 +673,48 @@ set role authenticated;
 do $$ begin
   if exists (select 1 from bundle_credits) then raise exception 'FAIL stranger sees credits'; end if;
   raise notice 'ok 23: question bundles';
+end $$;
+-- 24. release audit: anonymous to the interpreter, bundle size fixed at purchase,
+--     in-progress SLA, push token handover, avatar guard
+reset role;
+update orders set is_anonymous = true where id = '00000000-0000-0000-0000-0000000000f1';
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+do $$ begin
+  if exists (select 1 from my_conversations() where id = '00000000-0000-0000-0000-0000000000c1' and (other_name is not null or other_id is not null)) then
+    raise exception 'FAIL anonymous dreamer named in chat list'; end if;
+  if exists (select 1 from profiles where id = '00000000-0000-0000-0000-00000000000c') then raise exception 'FAIL anonymous dreamer profile readable'; end if;
+end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+do $$ begin
+  if not exists (select 1 from my_conversations() where id = '00000000-0000-0000-0000-0000000000c1' and other_name is not null) then
+    raise exception 'FAIL dreamer should see interpreter name'; end if;
+  begin update profiles set avatar_url = 'https://tracker.example/p.png' where id = auth.uid(); raise exception 'FAIL avatar url set';
+  exception when others then if sqlerrm like 'FAIL%' then raise; end if; end;
+  perform claim_push_token('ExponentPushToken[shared]', 'ios');
+end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000d');
+select claim_push_token('ExponentPushToken[shared]', 'ios');
+reset role;
+do $$ declare sid uuid := current_setting('test.bu')::uuid; oid uuid; begin
+  if (select user_id from push_tokens where token = 'ExponentPushToken[shared]') <> '00000000-0000-0000-0000-00000000000d' then
+    raise exception 'FAIL push token not handed over'; end if;
+  -- bundle size is captured on the order; later service edits don't change it
+  perform set_config('request.jwt.claim.role', 'service_role', false);
+  insert into orders (user_id, mofaser_id, service_id, service_kind, dream_text, price_cents, currency, commission_percent, commission_cents, mofaser_earnings_cents, payment_method, status)
+  select '00000000-0000-0000-0000-00000000000d', s.mofaser_id, s.id, 'text', 'رأيت أني أطير فوق البحر', s.price_cents, 'SAR', 20, 0, 0, 'card', 'paid'
+    from services s where s.id = sid returning id into oid;
+  if (select bundle_size from orders where id = oid) is distinct from (select bundle_size from services where id = sid)
+     or (select bundle_size from orders where id = oid) < 2 then raise exception 'FAIL bundle size not captured'; end if;
+  update services set bundle_size = 1 where id = sid;
+  update orders set status = 'answered', answered_at = now() where id = oid;
+  if (select total from bundle_credits where source_order_id = oid) is distinct from (select bundle_size - 1 from orders where id = oid) then
+    raise exception 'FAIL bundle credits changed by service edit'; end if;
+  -- interpreter said "hi" and never answered: refunded 48h after the deadline
+  update orders set status = 'in_progress', due_at = now() - interval '3 days' where id = '00000000-0000-0000-0000-0000000000f1';
+  perform housekeeping();
+  if (select status from orders where id = '00000000-0000-0000-0000-0000000000f1') <> 'refund_pending' then raise exception 'FAIL in-progress SLA'; end if;
+  raise notice 'ok 24: release audit';
 end $$;
 reset role;
 select housekeeping();

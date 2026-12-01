@@ -31,9 +31,13 @@ export default function AdminOrders() {
     ]);
   }
 
+  const [busyId, setBusyId] = useState<string | null>(null);
   async function bank(action: "confirm_bank_transfer" | "reject_bank_transfer", id: string) {
+    if (busyId) return;
+    setBusyId(id);
     try { await callFn("payments", { action, order_id: id }); load(); }
     catch (e: any) { Alert.alert(t("error"), e.message); }
+    finally { setBusyId(null); }
   }
 
   return (
@@ -54,8 +58,8 @@ export default function AdminOrders() {
                 <Txt size={13}>{t("bankReference")}: <Txt bold size={13}>{o.bank_reference ?? "—"}</Txt></Txt>
                 {!o.bank_submitted_at ? <Txt muted size={12}>{t("bankNotSubmitted")}</Txt> : null}
                 <Row>
-                  <Button title={t("bankConfirm")} onPress={() => bank("confirm_bank_transfer", o.id)} style={{ flex: 1 }} />
-                  <Button title={t("reject")} variant="danger" onPress={() => bank("reject_bank_transfer", o.id)} style={{ flex: 1 }} />
+                  <Button title={t("bankConfirm")} onPress={() => bank("confirm_bank_transfer", o.id)} loading={busyId === o.id} style={{ flex: 1 }} />
+                  <Button title={t("reject")} variant="danger" onPress={() => bank("reject_bank_transfer", o.id)} disabled={busyId === o.id} style={{ flex: 1 }} />
                 </Row>
               </Card>
             ) : null}

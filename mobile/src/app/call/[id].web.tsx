@@ -20,7 +20,10 @@ export default function Call() {
   const [micOn, setMicOn] = useState(true);
   const [elapsed, setElapsed] = useState(0);
 
-  const end = () => { room.current?.disconnect(); router.back(); };
+  const ended = useRef(false);
+  // Leaving fires Disconnected too: go back once, or the chat screen is popped as well.
+  const leave = () => { if (ended.current) return; ended.current = true; router.back(); };
+  const end = () => { leave(); room.current?.disconnect(); };
 
   useEffect(() => {
     let active = true;
@@ -34,7 +37,7 @@ export default function Call() {
         if (track.kind === Track.Kind.Audio) document.body.appendChild(track.attach());
       })
       .on(RoomEvent.TrackUnsubscribed, (track) => { track.detach().forEach((el) => el.remove()); })
-      .on(RoomEvent.Disconnected, () => { if (active) router.back(); });
+      .on(RoomEvent.Disconnected, () => { if (active) leave(); });
     (async () => {
       try {
         const res = await callFn<{ token: string; url: string; max_minutes: number }>("calls", { conversation_id: id, ring: true });
@@ -45,7 +48,7 @@ export default function Call() {
         sync();
       } catch (e: any) {
         Alert.alert(t("error"), e.message);
-        router.back();
+        leave();
       }
     })();
     return () => { active = false; r.disconnect(); };

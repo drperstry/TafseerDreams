@@ -367,6 +367,7 @@ const ar = {
   a11yCloseChat: "إغلاق المحادثة",
   a11yReportHint: "اضغط مطولاً للإبلاغ عن الرسالة",
   a11yToggleAvailable: "تغيير حالة التوفر",
+  whatsappNeedsPhone: "تحديثات واتساب تصل إلى رقم الجوال الذي سجّلت به فقط. سنرد عليك هنا في التطبيق.",
 };
 type Dict = typeof ar;
 export type TKey = keyof Dict;
@@ -735,6 +736,7 @@ const en: Dict = {
   a11yCloseChat: "Close conversation",
   a11yReportHint: "Long-press to report this message",
   a11yToggleAvailable: "Change availability",
+  whatsappNeedsPhone: "WhatsApp updates go only to the phone number you signed in with. We will reply here in the app.",
 };
 const dicts = { ar, en };
 export type Locale = keyof typeof dicts;

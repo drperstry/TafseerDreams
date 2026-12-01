@@ -2,7 +2,7 @@
 // consultation orders bought as `voice_call`, for admin<->mofaser channels and
 // support. Token TTL is limited to the purchased minutes to cap cost.
 import { AccessToken } from "npm:livekit-server-sdk@2";
-import { admin, HttpError, json, requireUser, serve } from "../_shared/http.ts";
+import { admin, HttpError, json, requireFeature, requireUser, serve } from "../_shared/http.ts";
 
 serve(async (req, body) => {
   const db = admin();
@@ -23,6 +23,7 @@ serve(async (req, body) => {
     if (!order || order.service_kind !== "voice_call") throw new HttpError(403, "voice calls are not part of this service");
     if (!["paid", "in_progress", "answered"].includes(order.status)) throw new HttpError(409, "order not active");
     minutes = order.call_minutes ?? 15;
+    await requireFeature(db, "voice_calls");
   }
 
   const at = new AccessToken(Deno.env.get("LIVEKIT_API_KEY"), Deno.env.get("LIVEKIT_API_SECRET"), {
@@ -36,7 +37,12 @@ serve(async (req, body) => {
   if (body.ring) {
     const { data: others } = await db.from("conversation_members").select("user_id")
       .eq("conversation_id", conversationId).neq("user_id", caller.user.id);
-    await db.from("notifications").insert((others ?? []).map((o) => ({
+    // At most one ring per minute per conversation (rejoining must not spam pushes).
+    const { count: recent } = await db.from("notifications").select("id", { count: "exact", head: true })
+      .in("user_id", (others ?? []).map((o) => o.user_id))
+      .eq("data->>type", "call").eq("data->>conversation_id", conversationId)
+      .gt("created_at", new Date(Date.now() - 60_000).toISOString());
+    if (!recent) await db.from("notifications").insert((others ?? []).map((o) => ({
       user_id: o.user_id,
       title: "📞 مكالمة واردة",
       body: caller.profile.display_name,

@@ -47,13 +47,25 @@ export default function Chat() {
     setTitle(cv.data?.kind === "support" ? `${t("support")}: ${cv.data.subject ?? ""}` : anonymousToMe ? t("dreamer") : other?.display_name ?? "");
   }, [id, profile]);
 
+  const loadingOlder = useRef(false);
   const loadOlder = useCallback(async (before?: string) => {
-    let q = supabase.from("messages").select("*").eq("conversation_id", id).order("created_at", { ascending: false }).limit(PAGE);
-    if (before) q = q.lt("created_at", before);
-    const { data } = await q;
-    const rows = (data as Message[]) ?? [];
-    setHasMore(rows.length === PAGE);
-    setMessages((m) => (before ? [...m, ...rows] : rows));
+    // onEndReached fires several times per scroll: one page request at a time.
+    if (before && loadingOlder.current) return;
+    loadingOlder.current = true;
+    try {
+      let q = supabase.from("messages").select("*").eq("conversation_id", id).order("created_at", { ascending: false }).limit(PAGE);
+      if (before) q = q.lt("created_at", before);
+      const { data } = await q;
+      const rows = (data as Message[]) ?? [];
+      setHasMore(rows.length === PAGE);
+      setMessages((m) => {
+        if (!before) return rows;
+        const seen = new Set(m.map((x) => x.id));
+        return [...m, ...rows.filter((r) => !seen.has(r.id))];
+      });
+    } finally {
+      loadingOlder.current = false;
+    }
   }, [id]);
 
   useEffect(() => {
@@ -108,8 +120,12 @@ export default function Chat() {
   }, [bookable, loadMeta]));
   const slot = order ? (Array.isArray(order.call_slots) ? order.call_slots[0] : order.call_slots) : null;
 
+  const [acting, setActing] = useState(false);
   async function orderAction(fn: "mark_order_answered" | "complete_order") {
+    if (acting) return;
+    setActing(true);
     const { error } = await supabase.rpc(fn, { oid: order.id });
+    setActing(false);
     if (error) Alert.alert(t("error"), error.message);
     loadMeta();
   }
@@ -135,8 +151,8 @@ export default function Chat() {
         <View style={{ padding: space(3), marginHorizontal: space(3), marginTop: space(1), borderRadius: radius, backgroundColor: c.card, gap: space(2), ...softShadow(c) }}>
           <Row style={{ justifyContent: "space-between" }}>
             <Badge text={t(`status_${order.status}` as any)} tone="accent" />
-            {isMofaserHere && ["paid", "in_progress"].includes(order.status) ? <Button title={t("markAnswered")} onPress={() => orderAction("mark_order_answered")} style={{ paddingVertical: 8 }} /> : null}
-            {!isMofaserHere && order.status === "answered" ? <Button title={t("confirmComplete")} onPress={() => orderAction("complete_order")} style={{ paddingVertical: 8 }} /> : null}
+            {isMofaserHere && ["paid", "in_progress"].includes(order.status) ? <Button title={t("markAnswered")} onPress={() => orderAction("mark_order_answered")} loading={acting} style={{ paddingVertical: 8 }} /> : null}
+            {!isMofaserHere && order.status === "answered" ? <Button title={t("confirmComplete")} onPress={() => orderAction("complete_order")} loading={acting} style={{ paddingVertical: 8 }} /> : null}
           </Row>
           {!isMofaserHere && order.status === "answered" && order.services ? (
             <Txt muted>{t("followupsLeft", { n: Math.max(0, order.services.max_followups - order.followups_used) })}</Txt>

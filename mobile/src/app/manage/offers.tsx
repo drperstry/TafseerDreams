@@ -4,7 +4,7 @@ import { Alert } from "react-native";
 import { Button, Card, Chip, Input, Row, Screen, Txt } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { useFeatures } from "@/lib/features";
-import { timeAgo } from "@/lib/format";
+import { timeAgo, toLatinDigits } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import { callFn, supabase } from "@/lib/supabase";
 
@@ -32,7 +32,7 @@ export default function Offers() {
         action: "offer",
         title: title.trim(),
         message: body.trim(),
-        discount_percent: discount ? Math.min(90, Math.max(1, parseInt(discount, 10))) : null,
+        discount_percent: discount ? Math.min(90, Math.max(1, parseInt(toLatinDigits(discount), 10) || 1)) : null,
         expires_at: new Date(Date.now() + days * 86_400_000).toISOString(),
       });
       Alert.alert(t("offerSent", { n: res.followers }));

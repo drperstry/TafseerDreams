@@ -2,7 +2,7 @@
 // Audio-only keeps bandwidth (and LiveKit cost) at ~30kbps per participant.
 import { AudioSession, LiveKitRoom, registerGlobals, useLocalParticipant, useRemoteParticipants } from "@livekit/react-native";
 import { router, useLocalSearchParams } from "expo-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Alert, View } from "react-native";
 import { Avatar, Button, Row, Txt } from "@/components/ui";
 import { duration } from "@/lib/format";
@@ -63,7 +63,7 @@ export default function Call() {
         if (active) setConn(res);
       } catch (e: any) {
         Alert.alert(t("error"), e.message);
-        router.back();
+        end();
       }
     })();
     return () => {
@@ -72,7 +72,9 @@ export default function Call() {
     };
   }, [id]);
 
-  const end = () => router.back();
+  // Hanging up also fires onDisconnected: go back once, or the chat screen is popped as well.
+  const ended = useRef(false);
+  const end = () => { if (ended.current) return; ended.current = true; router.back(); };
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>

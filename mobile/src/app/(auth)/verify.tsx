@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Alert } from "react-native";
 import { Button, Input, Screen, Txt } from "@/components/ui";
 import { t } from "@/lib/i18n";
+import { toLatinDigits } from "@/lib/format";
 import { supabase } from "@/lib/supabase";
 
 export default function Verify() {
@@ -34,7 +35,7 @@ export default function Verify() {
       <Txt muted style={{ writingDirection: "ltr" }}>{phone ?? email}</Txt>
       <Input
         value={code}
-        onChangeText={(v) => { const d = v.replace(/\D/g, "").slice(0, 8); setCode(d); if (d.length === 6) verify(d); }}
+        onChangeText={(v) => { const d = toLatinDigits(v).replace(/\D/g, "").slice(0, 8); setCode(d); if (d.length === 6) verify(d); }}
         keyboardType="number-pad" textContentType="oneTimeCode" autoComplete="one-time-code" maxLength={8}
         style={{ fontSize: 28, letterSpacing: 12, textAlign: "center" }} autoFocus
       />

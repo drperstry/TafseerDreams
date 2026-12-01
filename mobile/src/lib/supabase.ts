@@ -18,6 +18,8 @@ const secureStorage = {
       await AsyncStorage.removeItem(key);
     } else {
       await AsyncStorage.setItem(key, value);
+      // Drop the older small session, or getItem would keep returning it (stale refresh token).
+      await SecureStore.deleteItemAsync(key);
     }
   },
   async removeItem(key: string) {
