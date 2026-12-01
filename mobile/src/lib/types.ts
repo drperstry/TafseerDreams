@@ -54,6 +54,14 @@ export interface Service {
   active: boolean;
 }
 
+/** Optional speed tier of a paid single text service (service_tiers). */
+export interface ServiceTier {
+  service_id: string;
+  hours: number;
+  price_cents: number;
+  active: boolean;
+}
+
 export interface Order {
   id: string;
   user_id: string;
@@ -68,6 +76,8 @@ export interface Order {
   mofaser_earnings_cents: number;
   conversation_id: string | null;
   due_at: string | null;
+  /** chosen speed tier (hours), null = the service's standard SLA */
+  tier_hours: number | null;
   created_at: string;
 }
 

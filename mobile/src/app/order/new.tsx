@@ -1,19 +1,24 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import { Alert, Platform, Switch, View } from "react-native";
-import { Button, Card, Chip, Input, Row, Screen, Txt } from "@/components/ui";
+import { Button, Card, Chip, Empty, Input, Row, Screen, Txt } from "@/components/ui";
 import { APP_NAME } from "@/lib/config";
 import { useFeatures } from "@/lib/features";
 import { money } from "@/lib/format";
-import { serviceKindLabel, t } from "@/lib/i18n";
+import { serviceKindLabel, t, withinHoursLabel } from "@/lib/i18n";
 import { usePay } from "@/lib/pay";
 import { callFn, supabase } from "@/lib/supabase";
 import { space, useTheme } from "@/lib/theme";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import type { Service } from "@/lib/types";
+import type { Service, ServiceTier } from "@/lib/types";
+
+type Candidate = Service & { profiles: { display_name: string } };
 
 export default function NewOrder() {
-  const { serviceId, offerId } = useLocalSearchParams<{ serviceId: string; offerId?: string }>();
+  // reassign = id of an order refunded for missing its deadline: resend the same dream to another interpreter.
+  const { serviceId: serviceParam, offerId, reassign } = useLocalSearchParams<{ serviceId?: string; offerId?: string; reassign?: string }>();
+  const [picked, setPicked] = useState<string | null>(null);
+  const serviceId = serviceParam || picked;
   const pay = usePay();
   const { features } = useFeatures();
   const c = useTheme();
@@ -30,8 +35,31 @@ export default function NewOrder() {
   const [method, setMethod] = useState<"wallet" | "card" | "bank_transfer" | null>(null);
   const [credits, setCredits] = useState(0);
   const [useCredit, setUseCredit] = useState(true);
+  const [tiers, setTiers] = useState<ServiceTier[]>([]);
+  const [tier, setTier] = useState<number | null>(null);
+  const [prevMofaser, setPrevMofaser] = useState<string | null>(null);
+  const [candidates, setCandidates] = useState<Candidate[] | null>(null);
+
+  // Reassign: prefill the dream from the refunded order and list other interpreters (suggest_mofasers).
+  useEffect(() => {
+    if (!reassign) return;
+    supabase.from("orders").select("dream_text, mofaser_id, is_anonymous").eq("id", reassign).maybeSingle().then(async ({ data: prev }) => {
+      if (prev) { setDream(prev.dream_text); setAnonymous(prev.is_anonymous); setPrevMofaser(prev.mofaser_id); }
+      const { data: s } = await supabase.rpc("suggest_mofasers", { lim: 10 });
+      const ids = ((s as { id: string }[] | null) ?? []).map((r) => r.id).filter((id) => id !== prev?.mofaser_id);
+      if (!ids.length) return setCandidates([]);
+      const { data: svc } = await supabase.from("services").select("*, profiles!services_mofaser_id_fkey(display_name)")
+        .in("mofaser_id", ids).eq("active", true).eq("kind", "text").order("price_cents");
+      const list = (svc as Candidate[] | null) ?? [];
+      setCandidates(list.sort((a, b) => ids.indexOf(a.mofaser_id) - ids.indexOf(b.mofaser_id)));
+    });
+  }, [reassign]);
 
   useEffect(() => {
+    setTier(null);
+    setTiers([]);
+    setService(null);
+    if (!serviceId) return;
     supabase.from("services").select("*, profiles!services_mofaser_id_fkey(display_name)").eq("id", serviceId).single()
       .then(({ data }) => setService(data as any));
     if (offerId) supabase.from("offers").select("discount_percent").eq("id", offerId).single()
@@ -41,6 +69,14 @@ export default function NewOrder() {
     supabase.from("bundle_credits").select("remaining").eq("service_id", serviceId).eq("revoked", false)
       .gt("remaining", 0).gt("expires_at", new Date().toISOString())
       .then(({ data }) => setCredits((data ?? []).reduce((n, r: { remaining: number }) => n + r.remaining, 0)));
+    // Speed tiers of this service, limited to the admin-allowed hours.
+    Promise.all([
+      supabase.from("service_tiers").select("*").eq("service_id", serviceId).eq("active", true).order("hours"),
+      supabase.from("app_settings").select("speed_tier_hours").eq("id", 1).maybeSingle(),
+    ]).then(([tr, st]) => {
+      const allowed = (st.data as { speed_tier_hours?: number[] } | null)?.speed_tier_hours ?? [];
+      setTiers(((tr.data as ServiceTier[]) ?? []).filter((x) => allowed.includes(x.hours)));
+    });
   }, [serviceId, offerId, pay.isSupported]);
 
   const methods = [
@@ -49,6 +85,9 @@ export default function NewOrder() {
     ...(features.bank_transfer ? [{ key: "bank_transfer" as const, label: `🏦 ${t("payBank")}` }] : []),
   ];
   const withCredit = features.bundles && credits > 0 && useCredit;
+  // Tiers: paid single text services only, never with a bundle credit (the server checks the same).
+  const tierOptions = features.speed_tiers && service && service.kind === "text" && service.bundle_size <= 1 && service.price_cents > 0 && !withCredit ? tiers : [];
+  const chosenTier = tierOptions.find((x) => x.hours === tier) ?? null;
   const chosen = methods.find((m) => m.key === method) ? method : methods[0]?.key ?? null;
 
   async function submit() {
@@ -60,6 +99,7 @@ export default function NewOrder() {
         use_credit: withCredit || undefined,
         method: chosen === "wallet" ? (Platform.OS === "ios" ? "apple_pay" : "google_pay") : chosen ?? "card",
         service_id: serviceId,
+        tier_hours: chosenTier?.hours ?? null,
         offer_id: offerId || null,
         dream_text: dream,
         is_anonymous: anonymous,
@@ -84,25 +124,59 @@ export default function NewOrder() {
       router.replace("/orders");
     } catch (e: any) {
       Alert.alert(t("error"), e.message === "free_quota_reached" ? t("freeQuotaReached")
-        : e.message === "no_bundle_credit" ? t("noBundleCredit") : e.message);
+        : e.message === "no_bundle_credit" ? t("noBundleCredit")
+        : e.message === "tier_unavailable" ? t("tierUnavailable") : e.message);
     } finally {
       setBusy(false);
     }
   }
 
+  if (reassign && !serviceId) {
+    return (
+      <Screen>
+        <Txt bold size={18}>{t("reassignOrder")}</Txt>
+        <Txt muted>{t("reassignPick")}</Txt>
+        {candidates === null ? <Txt muted>…</Txt> : candidates.length === 0 ? <Empty text={t("reassignNone")} /> : candidates.map((s) => (
+          <Card key={s.id} onPress={() => setPicked(s.id)} accessibilityLabel={`${s.profiles.display_name} — ${s.title}`}>
+            <Row style={{ justifyContent: "space-between" }}>
+              <Txt bold style={{ flex: 1 }}>{s.profiles.display_name}</Txt>
+              <Txt bold>{s.price_cents === 0 ? t("submitFree") : money(s.price_cents)}</Txt>
+            </Row>
+            <Txt muted size={13}>{s.title} · {withinHoursLabel(s.sla_hours)}{s.bundle_size > 1 ? ` · ${t("bundleOf", { n: s.bundle_size })}` : ""}</Txt>
+          </Card>
+        ))}
+      </Screen>
+    );
+  }
   if (!service) return <Screen><Txt muted>…</Txt></Screen>;
   const free = service.price_cents === 0;
-  const total = Math.round(service.price_cents * (1 - discount / 100));
+  const total = Math.round((chosenTier?.price_cents ?? service.price_cents) * (1 - discount / 100));
+  const priceOf = (cents: number) => money(Math.round(cents * (1 - discount / 100)));
 
   return (
     <Screen>
       <Card>
         <Txt bold>{service.title}</Txt>
-        <Txt muted size={13}>{service.profiles.display_name} · {serviceKindLabel(service.kind)} · {t("withinHours", { h: service.sla_hours })}</Txt>
+        <Txt muted size={13}>{service.profiles.display_name} · {serviceKindLabel(service.kind)} · {withinHoursLabel(chosenTier?.hours ?? service.sla_hours)}</Txt>
         {service.bundle_size > 1 && !withCredit ? (
           <Txt muted size={13}>{t("bundleOf", { n: service.bundle_size })} — {t("bundleHint", { n: service.bundle_size - 1 })}</Txt>
         ) : null}
+        {reassign && !serviceParam ? (
+          <Button title={t("changeInterpreter")} variant="ghost" onPress={() => setPicked(null)} />
+        ) : null}
       </Card>
+      {tierOptions.length ? (
+        <View style={{ gap: space(1) }}>
+          <Txt muted size={13}>{t("speedTiers")}</Txt>
+          {/* Full price (after any offer) shown for every option before paying. */}
+          <Row style={{ flexWrap: "wrap" }}>
+            <Chip text={`${withinHoursLabel(service.sla_hours)} · ${priceOf(service.price_cents)}`} selected={!chosenTier} onPress={() => setTier(null)} />
+            {tierOptions.map((x) => (
+              <Chip key={x.hours} text={`${withinHoursLabel(x.hours)} · ${priceOf(x.price_cents)}`} selected={chosenTier?.hours === x.hours} onPress={() => setTier(x.hours)} />
+            ))}
+          </Row>
+        </View>
+      ) : null}
       <Input label={t("writeDream")} placeholder={t("dreamHint")} value={dream} onChangeText={setDream} multiline maxLength={6000} />
       <Txt muted size={13}>{t("dreamerGender")}</Txt>
       <Row>{[t("male"), t("female")].map((g) => <Chip key={g} text={g} selected={gender === g} onPress={() => setGender(g)} />)}</Row>

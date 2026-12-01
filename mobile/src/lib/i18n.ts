@@ -462,6 +462,20 @@ const ar = {
   tooManyOpenTickets: "لديك 5 تذاكر دعم مفتوحة. انتظر الرد عليها قبل فتح تذكرة جديدة.",
   tooManyComplaintMessages: "وصلت إلى الحد اليومي للرسائل في الشكاوى. حاول غداً.",
   offerLimitReached: "وصلت إلى الحد اليومي للعروض.",
+  // Speed tiers
+  feat_speed_tiers: "خيارات سرعة الرد (6 / 24 / 48 ساعة)",
+  withinHoursFew: "خلال {h} ساعات",
+  speedTiers: "سرعة الرد",
+  speedTiersHint: "اختياري: سعر لكل مدة رد إضافة إلى السعر الأساسي. اتركه فارغاً لإيقافه.",
+  speedTiersOnlyText: "خيارات السرعة متاحة للخدمات الكتابية المدفوعة (غير الباقات) فقط.",
+  speedTierPrice: "السعر للرد {when}",
+  speedTierHours: "مدد الرد المتاحة (ساعات، مفصولة بفواصل)",
+  speedTierHoursHint: "من 1 إلى 168 ساعة، حتى 6 خيارات. مثال: 6, 24, 48",
+  tierUnavailable: "خيار السرعة هذا لم يعد متاحاً. اختر خياراً آخر.",
+  reassignOrder: "أرسلها لمفسر آخر",
+  reassignPick: "اختر مفسراً آخر لرؤياك. نص الرؤيا محفوظ ويمكنك تعديله.",
+  reassignNone: "لا يوجد مفسرون متاحون الآن. حاول لاحقاً.",
+  changeInterpreter: "تغيير المفسر",
 };
 type Dict = typeof ar;
 export type TKey = keyof Dict;
@@ -925,6 +939,20 @@ const en: Dict = {
   tooManyOpenTickets: "You have 5 open support tickets. Please wait for a reply before opening a new one.",
   tooManyComplaintMessages: "You reached today's limit for complaint messages. Please try again tomorrow.",
   offerLimitReached: "You reached the daily offer limit.",
+  // Speed tiers
+  feat_speed_tiers: "Speed tiers (6h / 24h / 48h)",
+  withinHoursFew: "within {h}h",
+  speedTiers: "Answer speed",
+  speedTiersHint: "Optional: a price for each answer time, in addition to the base price. Leave empty to turn it off.",
+  speedTiersOnlyText: "Speed options are only for paid, single (non-bundle) text services.",
+  speedTierPrice: "Price for an answer {when}",
+  speedTierHours: "Allowed answer times (hours, comma-separated)",
+  speedTierHoursHint: "1 to 168 hours, up to 6 options. Example: 6, 24, 48",
+  tierUnavailable: "This speed option is no longer available. Please choose another one.",
+  reassignOrder: "Send to another interpreter",
+  reassignPick: "Choose another interpreter for your dream. Your dream text is kept and you can edit it.",
+  reassignNone: "No interpreters are available right now. Please try again later.",
+  changeInterpreter: "Change interpreter",
 };
 const dicts = { ar, en };
 export type Locale = keyof typeof dicts;
@@ -984,6 +1012,11 @@ export function t(key: TKey, vars?: Record<string, string | number>): string {
   if (vars) for (const [k, v] of Object.entries(vars)) s = s.replace(`{${k}}`, String(v));
   return s;
 }
+/** "خلال 6 ساعات" / "خلال 24 ساعة" (Arabic plural for 3–10). */
+export function withinHoursLabel(h: number): string {
+  return t(h >= 3 && h <= 10 ? "withinHoursFew" : "withinHours", { h });
+}
+
 export function serviceKindLabel(kind: string): string {
   return kind === "voice_call" ? t("voiceCallService") : kind === "voice_note" ? t("voiceNoteService") : t("textService");
 }

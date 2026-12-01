@@ -38,6 +38,9 @@ export default function Settings() {
     if (!(pct >= 0 && pct <= 100)) return Alert.alert(t("error"), t("commission"));
     const grace = n(s.sla_grace_hours);
     if (!(grace >= 0 && grace <= 720)) return Alert.alert(t("error"), t("slaGraceHours"));
+    // Allowed speed-tier hours, e.g. "6, 24, 48" (Arabic digits/commas accepted).
+    const tierHours = [...new Set(toLatinDigits(s.speed_tier_hours ?? "").split(/[\s,،]+/).filter(Boolean).map((v) => parseInt(v, 10)))].sort((a, b) => a - b);
+    if (!tierHours.length || tierHours.length > 6 || tierHours.some((h) => !(h >= 1 && h <= 168))) return Alert.alert(t("error"), t("speedTierHours"));
     const { error } = await supabase.from("app_settings").update({
       commission_percent: pct,
       currency: s.currency.toUpperCase(),
@@ -51,6 +54,7 @@ export default function Settings() {
       bank_account_name: s.bank_account_name || null,
       bank_iban: s.bank_iban ? s.bank_iban.replace(/\s/g, "").toUpperCase() : null,
       sla_grace_hours: grace,
+      speed_tier_hours: tierHours,
       bundle_refund_mode: s.bundle_refund_mode === "unused_only" ? "unused_only" : "full",
       ...Object.fromEntries(FEATURE_KEYS.map((k) => [`feature_${k}`, features[k]])),
       updated_at: new Date().toISOString(),
@@ -78,6 +82,12 @@ export default function Settings() {
         <Input key={key} label={label === "IBAN" ? "IBAN" : t(label)} value={s[key] ?? ""} onChangeText={(v) => setS({ ...s, [key]: v })}
           keyboardType={["currency", "support_email", "app_name", "bank_name", "bank_account_name", "bank_iban"].includes(key) ? "default" : "decimal-pad"} />
       ))}
+      <Txt bold size={18}>{t("speedTiers")}</Txt>
+      <Card>
+        <Input label={t("speedTierHours")} value={s.speed_tier_hours ?? ""} keyboardType="numbers-and-punctuation"
+          onChangeText={(v) => setS({ ...s, speed_tier_hours: v })} />
+        <Txt muted size={13}>{t("speedTierHoursHint")}</Txt>
+      </Card>
       <Txt bold size={18}>{t("refundPolicies")}</Txt>
       <Card>
         <Input label={t("slaGraceHours")} value={s.sla_grace_hours ?? ""} keyboardType="number-pad"

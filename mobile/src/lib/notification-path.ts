@@ -17,6 +17,8 @@ export function notificationPath(data: Record<string, any> | null | undefined): 
       return `/stories/${data.story_id}`;
     case "complaint":
       return `/complaints/${data.complaint_id}`;
+    case "reassign":
+      return `/order/new?reassign=${data.order_id}`;
     case "bank_transfer":
       return "/admin/orders";
     default:

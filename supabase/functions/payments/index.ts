@@ -5,7 +5,7 @@
 // App Store note: consultations are real-time person-to-person services
 // (guideline 3.1.3(d)) so Apple Pay is allowed instead of In-App Purchase.
 import { admin, HttpError, json, requireFeature, requireUser, serve } from "../_shared/http.ts";
-import { computeCommission, isChargeable } from "../_shared/pricing.ts";
+import { computeCommission, isChargeable, resolveTierPrice } from "../_shared/pricing.ts";
 import { stripe } from "../_shared/stripe.ts";
 import { activateOrder } from "../_shared/orders.ts";
 import { refundOrder } from "../_shared/refunds.ts";
@@ -45,8 +45,28 @@ serve(async (req, body) => {
             (!offer.service_id || offer.service_id === service.id)) discount = offer.discount_percent;
       }
 
+      // Speed tier (6h/24h/48h…): price and deadline come from the tier row, never the client.
+      // Only for paid single text services, not with a bundle credit (also enforced by SQL guard_order_tier).
+      const wantTier = body.tier_hours == null || body.tier_hours === "" ? null : Number(body.tier_hours);
+      let base: { priceCents: number; tierHours: number | null } = { priceCents: service.price_cents, tierHours: null };
+      if (wantTier != null) {
+        await requireFeature(db, "speed_tiers");
+        const { data: tiers } = await db.from("service_tiers").select("hours, price_cents, active").eq("service_id", service.id);
+        try {
+          base = resolveTierPrice({
+            service: { kind: service.kind, priceCents: service.price_cents, bundleSize: service.bundle_size ?? 1 },
+            tiers: tiers ?? [],
+            allowedHours: (settings.speed_tier_hours ?? []).map(Number),
+            tierHours: wantTier,
+            useCredit,
+          });
+        } catch {
+          throw new HttpError(409, "tier_unavailable");
+        }
+      }
+
       const c = computeCommission({
-        priceCents: service.price_cents,
+        priceCents: base.priceCents,
         platformPercent: Number(settings.commission_percent),
         overridePercent: mofaser.commission_override == null ? null : Number(mofaser.commission_override),
         discountPercent: discount,
@@ -69,11 +89,13 @@ serve(async (req, body) => {
         commission_cents: free ? 0 : c.commissionCents,
         mofaser_earnings_cents: free ? 0 : c.mofaserEarningsCents,
         call_minutes: service.call_minutes,
+        tier_hours: base.tierHours,
         payment_method: useCredit ? "credit" : free ? "free" : method,
       }).select("id").single();
       if (error?.message?.includes("no_bundle_credit")) throw new HttpError(409, "no_bundle_credit");
       // SQL trigger orders_free_quota caps free requests per interpreter per Makkah day.
       if (error?.message?.includes("free_quota_reached")) throw new HttpError(409, "free_quota_reached");
+      if (error?.message?.includes("tier_unavailable")) throw new HttpError(409, "tier_unavailable");
       if (error) throw error;
 
       if (free) {
