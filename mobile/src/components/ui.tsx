@@ -192,7 +192,9 @@ export function Badge({ text, tone = "muted" }: { text: string; tone?: "muted" |
   );
 }
 
-export function Chip({ text, selected, onPress }: { text: string; selected?: boolean; onPress?: () => void }) {
+export function Chip({ text, selected, onPress, icon }: {
+  text: string; selected?: boolean; onPress?: () => void; icon?: keyof typeof Ionicons.glyphMap;
+}) {
   const c = useTheme();
   const k = useFontScale();
   return (
@@ -200,7 +202,9 @@ export function Chip({ text, selected, onPress }: { text: string; selected?: boo
       paddingHorizontal: space(4), paddingVertical: space(2.5), borderRadius: 999,
       backgroundColor: selected ? c.primary : c.card, borderWidth: 1.5, borderColor: selected ? c.primary : c.border,
       transform: [{ scale: pressed ? 0.97 : 1 }],
+      ...(icon ? { flexDirection: "row" as const, alignItems: "center" as const, gap: space(1.5) } : {}),
     })}>
+      {icon ? <Ionicons name={icon} size={16 * k} color={selected ? c.primaryText : c.text} accessibilityElementsHidden importantForAccessibility="no" /> : null}
       <Text maxFontSizeMultiplier={1.6} style={{ color: selected ? c.primaryText : c.text, fontFamily: FONT.bold, fontSize: 14 * k }}>{text}</Text>
     </Pressable>
   );

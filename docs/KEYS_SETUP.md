@@ -74,6 +74,30 @@ iPhone/iPad: web push works only when the site is added to the Home Screen (iOS 
 
 ---
 
+## 3b. Payments: Mada / Moyasar (Feature: `feature_mada`, off by default)
+
+Saudi payments on Moyasar's hosted page: **mada, Visa/Mastercard, Apple Pay and STC Pay** (whatever your Moyasar account has enabled). The same flow works on iOS, Android and the web: the app opens the Moyasar invoice page and comes back to the orders tab. Prices must be in **SAR** (`app_settings.currency`) and at least 1.00 SAR, otherwise the method answers `mada_unavailable`.
+
+| Value | Where to get it | Where to set it |
+|---|---|---|
+| Secret key `sk_live_...` / `sk_test_...` (**secret**) | Moyasar Dashboard → Settings → API Keys | `supabase secrets set MOYASAR_SECRET_KEY=...` |
+| Webhook secret (**secret**, any long random string you choose, e.g. `openssl rand -hex 32`) | You create it, then paste the same value in Moyasar Dashboard → Settings → Webhooks → Add webhook → *Shared secret* | `supabase secrets set MOYASAR_WEBHOOK_SECRET=...` |
+| Webhook | Moyasar Dashboard → Settings → Webhooks: URL `https://<ref>.supabase.co/functions/v1/moyasar-webhook`, method POST, events `payment_paid`, `payment_failed`, `payment_refunded` | Deploy with `supabase functions deploy moyasar-webhook --no-verify-jwt` |
+| Publishable key `pk_...` | Not needed (invoices are created server-side) | — |
+
+Then turn on **Admin → Settings → Features → «الدفع بمدى والبطاقات السعودية (ميسر)»**.
+
+How it is secured / assumptions (from Moyasar's API docs; re-check if Moyasar changes them):
+- API: `https://api.moyasar.com/v1`, HTTP Basic auth with the secret key as the username and an empty password. Invoices: `POST /invoices` (`amount` in halalas, `currency`, `description`, `callback_url`, `success_url`, `back_url`, `expired_at`, `metadata[order_id]`), `GET /invoices/{id}`, `PUT /invoices/{id}/cancel`; refunds: `POST /payments/{id}/refund` with an optional `amount` (partial).
+- Account webhooks carry `secret_token` in the JSON body; the invoice `callback_url` posts the invoice object without it, so the app adds `?token=<MOYASAR_WEBHOOK_SECRET>` to that URL (stored only on Moyasar's side). Either must equal `MOYASAR_WEBHOOK_SECRET` (constant-time compare).
+- Nothing in the webhook body is trusted except the invoice id: the function re-fetches the invoice with the secret key and activates the order only if it is the invoice stored on the order, for the full amount in SAR, `metadata.order_id` matches, and it has a paid payment. A payment on an order that was already cancelled is refunded automatically.
+- If Moyasar asks to verify the webhook (`webhook_verification` event with a code), read the code from Moyasar's webhook attempts list in the dashboard; the function just answers 200.
+- Moyasar has no automatic split to interpreters (unlike Stripe Connect): interpreter payouts for mada orders are made by hand, like bank transfers. Refunds (SLA / admin, incl. prorated bundles) go back through Moyasar automatically.
+
+**Rotating** `MOYASAR_WEBHOOK_SECRET`: set the new value in Moyasar and in Supabase at the same time. Invoices created before the change carry the old token in their callback URL, but the account webhook (`payment_paid`) still reaches the function with the new secret, so those payments are not lost.
+
+---
+
 ## 4. Live voice calls: LiveKit (Feature: `feature_voice_calls`)
 
 | Value | Where to get it | Where to set it |
@@ -161,7 +185,8 @@ supabase secrets set \
   PASSKEY_RP_ID=tafseer.app PASSKEY_RP_NAME=Tafseer PASSKEY_ORIGINS="https://tafseer.app" \
   EXPO_ACCESS_TOKEN=... VAPID_PUBLIC_KEY=... VAPID_PRIVATE_KEY=... VAPID_SUBJECT=mailto:... \
   WHATSAPP_TOKEN=... WHATSAPP_PHONE_NUMBER_ID=... WHATSAPP_VERIFY_TOKEN=... WHATSAPP_APP_SECRET=... \
-  ANTHROPIC_API_KEY=...
+  ANTHROPIC_API_KEY=... \
+  MOYASAR_SECRET_KEY=sk_... MOYASAR_WEBHOOK_SECRET=...
 ```
 
 ## Checklist
@@ -170,6 +195,7 @@ supabase secrets set \
 - [ ] App `.env` / EAS / Vercel: Supabase URL + anon key, EAS project id
 - [ ] Push credentials (APNs, FCM) via `eas credentials`; VAPID keys for web push (optional)
 - [ ] Stripe keys + webhook + Apple Merchant ID (or turn off paid requests and use bank transfer)
+- [ ] Moyasar secret key + webhook (optional; only if you turn on `feature_mada`)
 - [ ] LiveKit (or turn off `feature_voice_calls`)
 - [ ] Passkey domain files (or turn off `feature_passkeys`)
 - [ ] Google OAuth (or turn off `feature_google_signin`)

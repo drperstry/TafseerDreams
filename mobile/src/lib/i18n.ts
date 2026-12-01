@@ -462,6 +462,12 @@ const ar = {
   tooManyOpenTickets: "لديك 5 تذاكر دعم مفتوحة. انتظر الرد عليها قبل فتح تذكرة جديدة.",
   tooManyComplaintMessages: "وصلت إلى الحد اليومي للرسائل في الشكاوى. حاول غداً.",
   offerLimitReached: "وصلت إلى الحد اليومي للعروض.",
+  // Mada / Moyasar
+  feat_mada: "الدفع بمدى والبطاقات السعودية (ميسر)",
+  payMada: "مدى / بطاقة سعودية",
+  payMadaButton: "ادفع عبر مدى",
+  madaUnavailable: "الدفع بمدى غير متاح لهذا المبلغ أو العملة. اختر طريقة دفع أخرى.",
+  madaNotCompleted: "لم يكتمل الدفع، ولم يُخصم أي مبلغ. يمكنك المحاولة مرة أخرى.",
 };
 type Dict = typeof ar;
 export type TKey = keyof Dict;
@@ -925,6 +931,12 @@ const en: Dict = {
   tooManyOpenTickets: "You have 5 open support tickets. Please wait for a reply before opening a new one.",
   tooManyComplaintMessages: "You reached today's limit for complaint messages. Please try again tomorrow.",
   offerLimitReached: "You reached the daily offer limit.",
+  // Mada / Moyasar
+  feat_mada: "Mada and Saudi card payments (Moyasar)",
+  payMada: "mada / Saudi card",
+  payMadaButton: "Pay with mada",
+  madaUnavailable: "mada isn't available for this amount or currency. Please choose another payment method.",
+  madaNotCompleted: "The payment wasn't completed and you were not charged. You can try again.",
 };
 const dicts = { ar, en };
 export type Locale = keyof typeof dicts;

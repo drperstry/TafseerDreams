@@ -1179,6 +1179,52 @@ do $$ declare missing text; begin
   if missing is not null then raise exception 'FAIL profile columns not granted: %', missing; end if;
   raise notice 'ok 32: profile column grants';
 end $$;
+-- 31. Mada / Moyasar: switch, payment_method 'mada', provider columns
+do $$ declare mid uuid := '00000000-0000-0000-0000-00000000000b'; u uuid := '00000000-0000-0000-0000-00000000000d';
+             sid uuid; om uuid; oc uuid; ob uuid; begin
+  perform set_config('request.jwt.claim.role', 'service_role', false);
+  if (select feature_mada from app_settings where id = 1) then raise exception 'FAIL mada should default off'; end if;
+  insert into services (mofaser_id, kind, title, price_cents) values (mid, 'text', 'تفسير مدى', 5000) returning id into sid;
+  begin
+    insert into orders (user_id, mofaser_id, service_id, service_kind, dream_text, price_cents, currency, commission_percent, commission_cents, mofaser_earnings_cents, payment_method)
+    values (u, mid, sid, 'text', 'رأيت أني أطير فوق البحر', 5000, 'SAR', 20, 1000, 4000, 'mada');
+    raise exception 'FAIL mada while switched off';
+  exception when others then if sqlerrm <> 'feature disabled: mada' then raise; end if; end;
+  update app_settings set feature_mada = true where id = 1;
+  insert into orders (user_id, mofaser_id, service_id, service_kind, dream_text, price_cents, currency, commission_percent, commission_cents, mofaser_earnings_cents, payment_method, payment_provider)
+  values (u, mid, sid, 'text', 'رأيت أني أطير فوق البحر', 5000, 'SAR', 20, 1000, 4000, 'mada', 'stripe') returning id into om;
+  if (select payment_provider from orders where id = om) <> 'moyasar' then raise exception 'FAIL mada provider'; end if;
+  insert into orders (user_id, mofaser_id, service_id, service_kind, dream_text, price_cents, currency, commission_percent, commission_cents, mofaser_earnings_cents, payment_method)
+  values (u, mid, sid, 'text', 'رأيت أني أطير فوق البحر', 5000, 'SAR', 20, 1000, 4000, 'card') returning id into oc;
+  insert into orders (user_id, mofaser_id, service_id, service_kind, dream_text, price_cents, currency, commission_percent, commission_cents, mofaser_earnings_cents, payment_method)
+  values (u, mid, sid, 'text', 'رأيت أني أطير فوق البحر', 5000, 'SAR', 20, 1000, 4000, 'bank_transfer') returning id into ob;
+  if (select payment_provider from orders where id = oc) <> 'stripe' or (select payment_provider from orders where id = ob) <> 'bank' then
+    raise exception 'FAIL provider from method'; end if;
+  begin
+    insert into orders (user_id, mofaser_id, service_id, service_kind, dream_text, price_cents, currency, commission_percent, commission_cents, mofaser_earnings_cents, payment_method)
+    values (u, mid, sid, 'text', 'رأيت أني أطير فوق البحر', 5000, 'SAR', 20, 1000, 4000, 'paypal');
+    raise exception 'FAIL unknown payment method';
+  exception when check_violation then null; end;
+  -- invoice id: written once, then locked; unique per provider
+  update orders set provider_payment_id = 'inv_31' where id = om;
+  begin update orders set provider_payment_id = 'inv_other' where id = om; raise exception 'FAIL invoice id changed';
+  exception when others then if sqlerrm <> 'provider_payment_id_locked' then raise; end if; end;
+  begin update orders set payment_provider = 'stripe' where id = om; raise exception 'FAIL provider changed';
+  exception when others then if sqlerrm <> 'provider_payment_id_locked' then raise; end if; end;
+  -- activation + bundle credit path accept mada like a card
+  perform activate_order(om);
+  if (select status from orders where id = om) <> 'paid' then raise exception 'FAIL mada activation'; end if;
+  if has_function_privilege('authenticated', 'public.orders_payment_provider()', 'execute') then raise exception 'FAIL trigger fn executable'; end if;
+  -- admin alert in English
+  update profiles set locale = 'en' where id = u;
+  insert into notifications (user_id, title, body) values (u, '⚠️ استرداد من لوحة ميسر', 'x');
+  if (select title from notifications where user_id = u order by id desc limit 1) <> '⚠️ Refund made in the Moyasar dashboard' then
+    raise exception 'FAIL moyasar notice text'; end if;
+  update profiles set locale = 'ar' where id = u;
+  update orders set status = 'cancelled' where id in (oc, ob);
+  update app_settings set feature_mada = false where id = 1;
+  raise notice 'ok 31: mada / moyasar';
+end $$;
 reset role;
 select housekeeping();
 \echo ALL FLOW TESTS PASSED
