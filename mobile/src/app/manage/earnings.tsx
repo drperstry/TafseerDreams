@@ -12,11 +12,14 @@ export default function Earnings() {
   const { profile } = useAuth();
   const [sum, setSum] = useState<Record<string, number>>({});
   const [entries, setEntries] = useState<any[]>([]);
+  const [connected, setConnected] = useState(false);
   const load = useCallback(async () => {
-    const [{ data: s }, { data: e }] = await Promise.all([
+    const [{ data: s }, { data: e }, { data: payout }] = await Promise.all([
       supabase.rpc("my_earnings"),
       supabase.from("ledger_entries").select("*").eq("mofaser_id", profile!.id).order("created_at", { ascending: false }).limit(50),
+      supabase.rpc("my_payout_status"), // payout account id itself is not readable by clients
     ]);
+    setConnected(!!(payout as { connected?: boolean } | null)?.connected);
     setSum(s ?? {});
     setEntries(e ?? []);
   }, [profile]);
@@ -37,7 +40,7 @@ export default function Earnings() {
         <Stat label={t("balance")} value={money(sum.balance_cents ?? 0)} />
         <Stat label={t("earned")} value={money(sum.earned_cents ?? 0)} />
       </Row>
-      <Button title={profile?.stripe_account_id ? `✓ ${t("connectPayouts")}` : t("connectPayouts")} variant={profile?.stripe_account_id ? "secondary" : "primary"} onPress={connect} />
+      <Button title={connected ? `✓ ${t("connectPayouts")}` : t("connectPayouts")} variant={connected ? "secondary" : "primary"} onPress={connect} />
       {entries.map((e) => (
         <Card key={e.id}>
           <Row style={{ justifyContent: "space-between" }}>

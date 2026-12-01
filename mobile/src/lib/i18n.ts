@@ -368,6 +368,17 @@ const ar = {
   a11yReportHint: "اضغط مطولاً للإبلاغ عن الرسالة",
   a11yToggleAvailable: "تغيير حالة التوفر",
   whatsappNeedsPhone: "تحديثات واتساب تصل إلى رقم الجوال الذي سجّلت به فقط. سنرد عليك هنا في التطبيق.",
+  // Admin refund policies + audit follow-ups
+  refundPolicies: "سياسات الاسترداد",
+  slaGraceHours: "مهلة إضافية بعد موعد الرد (ساعات)",
+  slaGraceHint: "إذا بدأ المفسر المحادثة ولم يرسل التفسير، يُسترد المبلغ بعد هذه المدة من انتهاء موعد الرد (0 إلى 720).",
+  bundleRefundMode: "استرداد الباقات",
+  bundleRefundFull: "المبلغ كاملاً",
+  bundleRefundUnused: "الأسئلة غير المستخدمة فقط",
+  bundleRefundHint: "عند استرداد باقة: إما المبلغ كاملاً، أو قيمة الأسئلة غير المستخدمة فقط (الأسئلة المجابة تُخصم).",
+  tooManyOpenTickets: "لديك 5 تذاكر دعم مفتوحة. انتظر الرد عليها قبل فتح تذكرة جديدة.",
+  tooManyComplaintMessages: "وصلت إلى الحد اليومي للرسائل في الشكاوى. حاول غداً.",
+  offerLimitReached: "وصلت إلى الحد اليومي للعروض.",
 };
 type Dict = typeof ar;
 export type TKey = keyof Dict;
@@ -737,6 +748,17 @@ const en: Dict = {
   a11yReportHint: "Long-press to report this message",
   a11yToggleAvailable: "Change availability",
   whatsappNeedsPhone: "WhatsApp updates go only to the phone number you signed in with. We will reply here in the app.",
+  // Admin refund policies + audit follow-ups
+  refundPolicies: "Refund policies",
+  slaGraceHours: "Extra time after the reply deadline (hours)",
+  slaGraceHint: "If the interpreter started the chat but never sent the interpretation, the order is refunded this long after the deadline (0 to 720).",
+  bundleRefundMode: "Bundle refunds",
+  bundleRefundFull: "Full amount",
+  bundleRefundUnused: "Unused questions only",
+  bundleRefundHint: "When a bundle is refunded: either the full amount, or only the value of the unused questions (answered ones are deducted).",
+  tooManyOpenTickets: "You have 5 open support tickets. Please wait for a reply before opening a new one.",
+  tooManyComplaintMessages: "You reached today's limit for complaint messages. Please try again tomorrow.",
+  offerLimitReached: "You reached the daily offer limit.",
 };
 const dicts = { ar, en };
 export type Locale = keyof typeof dicts;

@@ -36,7 +36,7 @@ export default function Complaint() {
     setBusy(true);
     const { error } = await supabase.rpc("add_complaint_message", { cid: id, body: text.trim() });
     setBusy(false);
-    if (error) return Alert.alert(t("error"), error.message);
+    if (error) return Alert.alert(t("error"), error.message.includes("too_many_messages") ? t("tooManyComplaintMessages") : error.message);
     setText("");
     load();
   }

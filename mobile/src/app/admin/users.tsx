@@ -4,14 +4,15 @@ import { Alert } from "react-native";
 import { Avatar, Badge, Button, Card, Chip, Input, Row, Screen, Txt } from "@/components/ui";
 import { timeAgo } from "@/lib/format";
 import { t } from "@/lib/i18n";
-import { callFn, supabase } from "@/lib/supabase";
-import type { Profile, Role } from "@/lib/types";
+import { supabase } from "@/lib/supabase";
+import { PROFILE_COLUMNS, type Profile, type Role } from "@/lib/types";
 
 export default function Users() {
   const params = useLocalSearchParams<{ tab?: string }>();
   const [tab, setTab] = useState<Role | "reports">((params.tab as any) ?? "mofaser");
   const [q, setQ] = useState("");
   const [rows, setRows] = useState<Profile[]>([]);
+  const [overrides, setOverrides] = useState<Record<string, number | null>>({});
   const [reports, setReports] = useState<any[]>([]);
   const [open, setOpen] = useState<string | null>(null);
   const [override, setOverride] = useState("");
@@ -23,10 +24,16 @@ export default function Users() {
       setReports(data ?? []);
       return;
     }
-    let query = supabase.from("profiles").select("*").eq("role", tab).order("created_at", { ascending: false }).limit(100);
+    let query = supabase.from("profiles").select(PROFILE_COLUMNS).eq("role", tab).order("created_at", { ascending: false }).limit(100);
     if (q.trim()) query = query.ilike("display_name", `%${q.trim()}%`);
     const { data } = await query;
-    setRows((data as Profile[]) ?? []);
+    const list = (data as unknown as Profile[]) ?? [];
+    setRows(list);
+    // commission_override is not readable by clients; admins get it through an RPC.
+    if (tab === "mofaser" && list.length) {
+      const { data: o } = await supabase.rpc("admin_commission_overrides", { ids: list.map((p) => p.id) });
+      setOverrides(Object.fromEntries(((o as { id: string; commission_override: number | null }[]) ?? []).map((r) => [r.id, r.commission_override])));
+    }
   }, [tab, q]);
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
@@ -35,7 +42,7 @@ export default function Users() {
     if (error) Alert.alert(t("error"), error.message);
     load();
   }
-  async function update(id: string, patch: Partial<Profile>) {
+  async function update(id: string, patch: Partial<Profile> & { commission_override?: number | null }) {
     const { error } = await supabase.from("profiles").update(patch).eq("id", id);
     if (error) Alert.alert(t("error"), error.message);
     load();
@@ -48,8 +55,8 @@ export default function Users() {
   async function notify(id: string) {
     Alert.prompt?.(t("broadcast"), "", async (msg) => {
       if (!msg) return;
-      try { await callFn("push", { action: "broadcast", user_id: id, title: t("adminTitle"), message: msg }); Alert.alert(t("ok")); }
-      catch (e: any) { Alert.alert(t("error"), e.message); }
+      const { error } = await supabase.rpc("admin_broadcast", { audience: "all", title: t("adminTitle"), body: msg, target: id });
+      Alert.alert(error ? t("error") : t("ok"), error?.message);
     });
   }
 
@@ -74,7 +81,7 @@ export default function Users() {
           </Row>
         </Card>
       )) : rows.map((p) => (
-        <Card key={p.id} onPress={() => { setOpen(open === p.id ? null : p.id); setOverride(p.commission_override?.toString() ?? ""); }}>
+        <Card key={p.id} onPress={() => { setOpen(open === p.id ? null : p.id); setOverride(overrides[p.id]?.toString() ?? ""); }}>
           <Row gap={3}>
             <Avatar uri={p.avatar_url} name={p.display_name} size={40} />
             <Txt bold style={{ flex: 1 }}>{p.display_name}</Txt>

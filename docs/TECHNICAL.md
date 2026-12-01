@@ -42,7 +42,7 @@ External: Stripe (Connect, Apple/Google Pay) · Expo Push (APNs/FCM) · LiveKit 
 
 | Table | Purpose |
 |---|---|
-| `app_settings` (single row) | Commission %, min price, limits, bank details, `feature_*` switches |
+| `app_settings` (single row) | Commission %, min price, limits, bank details, `feature_*` switches, refund policies (`sla_grace_hours`, `bundle_refund_mode`) |
 | `profiles` | One row per auth user: role (`user`/`mofaser`/`admin`), `locale`, rating, counters, availability, `avg_response_minutes` |
 | `mofaser_applications` | Requests to become an interpreter (admin reviews) |
 | `services` | Interpreter offerings: kind (text / voice_call), price, SLA hours, express, `max_followups` |
@@ -57,15 +57,19 @@ External: Stripe (Connect, Apple/Google Pay) · Expo Push (APNs/FCM) · LiveKit 
 | `complaints`, `complaint_messages` | Complaints in-app + WhatsApp, SLA escalation |
 | `fulfilled_stories`, `story_favorites`, `story_reads` | «رؤى تحققت» public stories |
 | `call_slots` | Interpreter-published call times, booked by dreamers |
+| `call_sessions` | One per consultation call: `started_at`, `ends_at` (purchased minutes), `ended_at`; written by `calls` |
 
 ## 4. Key flows
 
-- **Order:** the app calls `payments` (create order + Stripe PaymentIntent, or a bank-transfer order). `stripe-webhook` checks the PaymentIntent matches the order (id, amount, currency) and marks it paid (`_shared/orders.ts`), which opens a conversation and writes the ledger entries; a payment that arrives after the order was cancelled is refunded automatically. The interpreter replies and calls `mark_order_answered`, which notifies the dreamer, then `complete_order` closes it. Orders past their SLA (`paid` after `due_at`, or `in_progress` 48h after it) are refunded by `maintenance` through `_shared/refunds.ts`; bank-transfer refunds notify admins to send the money by hand.
-- **Notifications:** any SQL/Edge code inserts into `notifications`. The `notifications_localize` trigger (BEFORE INSERT) translates system texts for `locale='en'`. The `notifications_push` trigger (AFTER INSERT, via pg_net) calls `push` with `dispatch`, which sends through Expo Push. Rows with `data.silent='true'` are not pushed.
+- **Order:** the app calls `payments` (create order + Stripe PaymentIntent, or a bank-transfer order). `stripe-webhook` checks the PaymentIntent matches the order (id, amount, currency) and marks it paid through the SQL function `activate_order(oid)` (one row-locked, idempotent transaction: conversation + members + dream system message + ledger rows + interpreter notification + `paid`/`due_at`; service role only, errors make Stripe retry); a payment that arrives after the order was cancelled is refunded automatically. The interpreter replies and calls `mark_order_answered`, which notifies the dreamer, then `complete_order` closes it. Orders past their SLA (`paid` after `due_at`, or `in_progress` `app_settings.sla_grace_hours` (default 48) after it) are refunded by `maintenance` through `_shared/refunds.ts`; bank-transfer refunds notify admins to send the money by hand. The refund amount comes from `bundle_refund_cents(oid)`: the full price, or with `bundle_refund_mode = 'unused_only'` only the unused share of a bundle (`round(price × (size − used) / size)`, used = the answered bundle order + credit orders not refunded/cancelled/expired); Stripe gets a partial `amount`, the interpreter's ledger refund is prorated, and unused credits are revoked.
+- **Notifications:** any SQL/Edge code inserts into `notifications`. The `notifications_localize` trigger (BEFORE INSERT) translates system texts for `locale='en'`. The `notifications_push` trigger (AFTER INSERT, via pg_net) calls `push` with `dispatch`, which sends through Expo Push. Rows with `data.silent='true'` are not pushed. Chat messages collapse: while the recipient has an unread `message` notification for the same chat from the last 10 minutes, `notify_new_message` updates its body instead of inserting (so no new push).
+- **Offers & broadcasts:** the offer daily cap (`max_offers_per_day`) and expiry (future, ≤ 30 days) are checked by the `offers_daily_limit` BEFORE INSERT trigger under an advisory lock. Admins broadcast with the RPC `admin_broadcast(audience, title, body, target)`: one statement writes the `broadcasts` row and all inbox rows (silent), then one pg_net call asks `push` (`dispatch_broadcast`, service only) to send Expo pushes in batches of 100.
+- **Rate limits (SQL):** `add_complaint_message` notifies admins at most once per 10 minutes per complaint (`complaints.admins_notified_at`) and allows 30 user messages per day; `open_support_ticket` allows 5 open tickets per user and trims the subject to 160 characters.
+- **Profile privacy:** clients (`anon`, `authenticated`) have column-level SELECT on `profiles` without `stripe_account_id` and `commission_override`; the app selects `PROFILE_COLUMNS` (never `*`). `my_payout_status()` returns `{connected}` for the own user, `admin_commission_overrides(ids)` serves the admin user list. A new `profiles` column must be added to the grant list in a migration.
 - **Unread badges:** a single RPC, `my_unread_counts()`, with no polling.
 - **Feature switches:** `app_settings.feature_*`, `require_feature()` and guard triggers on inserts. The app hides switched-off features through `useFeatures()`.
 - **Complaints:** `open_complaint` / `add_complaint_message` / `set_complaint_status`. A trigger then notifies the user and calls `whatsapp` to send the message. Inbound WhatsApp goes through the `whatsapp` webhook to `whatsapp_inbound()`.
-- **Calls:** `calls` issues a LiveKit token scoped to one room, with a TTL equal to the purchased minutes.
+- **Calls:** `calls` issues a LiveKit token scoped to one room. For consultations the first token opens a `call_sessions` row via `start_call_session()` (ends_at = now + purchased minutes); later tokens get only the remaining time as TTL and are refused once it is used up. The `tafseer-end-overdue-calls` cron job (every minute, pure SQL `end_overdue_calls()`) calls `calls` with `action: end_overdue` (service only) only when a session is past `ends_at`; it deletes the LiveKit room with `RoomServiceClient` (`LIVEKIT_URL` as https host, `LIVEKIT_API_KEY`/`SECRET`), which disconnects everyone, and sets `ended_at`.
 - **Language:** the app stores its language in AsyncStorage and keeps `profiles.locale` in sync on sign-in and when the user switches language.
 
 ## 5. Scheduled jobs (pg_cron, pure SQL)
@@ -76,6 +80,7 @@ External: Stripe (Connect, Apple/Google Pay) · Expo Push (APNs/FCM) · LiveKit 
 | `tafseer-daily` | 03:17 daily | Daily cleanup |
 | `tafseer-response-times` | 02:37 daily | `refresh_response_times()` → `profiles.avg_response_minutes` |
 | `tafseer-complaint-sla` | hourly at :07 | `escalate_stale_complaints()` (24h no admin reply) |
+| `tafseer-end-overdue-calls` | every minute | `end_overdue_calls()`: wakes `calls` (`end_overdue`) only when a call session ran past its end |
 
 ## 6. Edge Functions
 
@@ -83,9 +88,9 @@ External: Stripe (Connect, Apple/Google Pay) · Expo Push (APNs/FCM) · LiveKit 
 |---|---|---|
 | `payments` | yes | Create order/PaymentIntent, bank transfer confirm/reject, Connect onboarding, admin refunds |
 | `stripe-webhook` | **no** (signature-verified) | Stripe events |
-| `push` | no (service-role checked) | `dispatch`, `offer` (rate-limited), `broadcast` |
+| `push` | no (service-role checked) | `dispatch`, `dispatch_broadcast` (service), `offer` (cap enforced in SQL) |
 | `passkey` | no | WebAuthn register/login |
-| `calls` | yes | LiveKit tokens |
+| `calls` | yes | LiveKit tokens, `end_overdue` (service: delete overdue rooms) |
 | `account` | yes | Account deletion |
 | `maintenance` | service | SLA refunds, cleanup |
 | `whatsapp` | **no** (Meta signature-verified) | Complaint bridge |
@@ -112,7 +117,7 @@ cd mobile && npm run build:web                      # web export
 cd supabase/functions && deno check */index.ts
 PGHOST=... PGUSER=postgres supabase/tests/run.sh    # applies all migrations + flows.sql
 ```
-`run.sh` creates a throwaway database, loads `stubs.sql` (auth, vault, net, cron stubs), applies every migration and runs `flows.sql`. Each flow prints `ok N: …`, and the run ends with `ALL FLOW TESTS PASSED`. CI (`.github/workflows/`) runs all of the above on every push and PR, with Postgres 16 as a service.
+`run.sh` creates a throwaway database, loads `stubs.sql` (auth, vault, net, cron stubs, and Supabase-style default table grants so migrations' REVOKEs stick), applies every migration and runs `flows.sql`. Each flow prints `ok N: …`, and the run ends with `ALL FLOW TESTS PASSED`. CI (`.github/workflows/`) runs all of the above on every push and PR, with Postgres 16 as a service.
 
 ## 9. Conventions
 

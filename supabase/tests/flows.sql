@@ -2,8 +2,7 @@
 -- Supabase stubs in supabase/tests/stubs.sql (see README "Testing").
 \set ON_ERROR_STOP 1
 grant usage on schema public, storage to authenticated, service_role;
-grant all on all tables in schema public to authenticated, service_role;
-grant all on all sequences in schema public to authenticated, service_role;
+-- table privileges come from Supabase-style default privileges (tests/stubs.sql)
 grant all on storage.objects to authenticated;
 
 insert into auth.users (id, email) values
@@ -715,6 +714,208 @@ do $$ declare sid uuid := current_setting('test.bu')::uuid; oid uuid; begin
   perform housekeeping();
   if (select status from orders where id = '00000000-0000-0000-0000-0000000000f1') <> 'refund_pending' then raise exception 'FAIL in-progress SLA'; end if;
   raise notice 'ok 24: release audit';
+end $$;
+-- 25. admin policies + audit follow-ups
+-- 25a. activate_order: one transaction, idempotent, service only
+reset role;
+do $$ declare oid uuid; conv uuid; again uuid; begin
+  perform set_config('request.jwt.claim.role', 'service_role', false);
+  insert into orders (user_id, mofaser_id, service_id, service_kind, dream_text, dreamer_context, price_cents, currency, commission_percent, commission_cents, mofaser_earnings_cents, payment_method)
+  select '00000000-0000-0000-0000-00000000000d', s.mofaser_id, s.id, 'voice_call', 'رأيت أني في بستان أخضر', '{"gender": "أنثى", "empty": ""}', 9000, 'SAR', 20, 1800, 7200, 'card'
+    from services s where s.kind = 'voice_call' and s.mofaser_id = '00000000-0000-0000-0000-00000000000b' limit 1 returning id into oid;
+  conv := activate_order(oid);
+  again := activate_order(oid);
+  if conv is null or again is distinct from conv then raise exception 'FAIL activate_order not idempotent'; end if;
+  if (select status from orders where id = oid) <> 'paid' or (select conversation_id from orders where id = oid) <> conv
+     or (select due_at - paid_at from orders o where id = oid) <> make_interval(hours => (select sla_hours from services s join orders o on o.service_id = s.id where o.id = oid)) then
+    raise exception 'FAIL activate_order status/due_at'; end if;
+  if (select count(*) from conversation_members where conversation_id = conv) <> 2 then raise exception 'FAIL members'; end if;
+  if (select count(*) from messages where conversation_id = conv and kind = 'system' and body like '%بستان%' and body like '%• gender: أنثى%' and body not like '%empty%') <> 1 then
+    raise exception 'FAIL dream system message'; end if;
+  if (select count(*) from ledger_entries where order_id = oid) <> 2 then raise exception 'FAIL ledger rows'; end if;
+  if (select count(*) from notifications where user_id = '00000000-0000-0000-0000-00000000000b' and data ->> 'order_id' = oid::text) <> 1 then
+    raise exception 'FAIL new-order notification'; end if;
+  perform set_config('test.o25', oid::text, false);
+  perform set_config('test.c25', conv::text, false);
+end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000d');
+set role authenticated;
+do $$ begin
+  begin perform activate_order(current_setting('test.o25')::uuid); raise exception 'FAIL client activated order';
+  exception when insufficient_privilege then null; end;
+  begin perform bundle_refund_cents(current_setting('test.o25')::uuid); raise exception 'FAIL client read refund amount';
+  exception when insufficient_privilege then null; end;
+  begin perform start_call_session(current_setting('test.c25')::uuid, 15); raise exception 'FAIL client opened call session';
+  exception when insufficient_privilege then null; end;
+end $$;
+-- 25b. chat pushes collapse into one unread notification per chat (10 min window)
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+insert into messages (conversation_id, body) values (current_setting('test.c25')::uuid, 'أهلاً بك');
+insert into messages (conversation_id, body) values (current_setting('test.c25')::uuid, 'سأرسل التفسير قريباً');
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000d');
+do $$ declare before int; begin
+  if (select count(*) from notifications where data ->> 'type' = 'message' and data ->> 'conversation_id' = current_setting('test.c25')) <> 1
+     or (select body from notifications where data ->> 'type' = 'message' and data ->> 'conversation_id' = current_setting('test.c25')) <> 'سأرسل التفسير قريباً' then
+    raise exception 'FAIL chat notifications not collapsed'; end if;
+  before := (my_unread_counts() ->> 'notifications')::int;
+  update notifications set read_at = now() where data ->> 'type' = 'message' and data ->> 'conversation_id' = current_setting('test.c25');
+  if (my_unread_counts() ->> 'notifications')::int <> before - 1 then raise exception 'FAIL unread counts'; end if;
+end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+insert into messages (conversation_id, body) values (current_setting('test.c25')::uuid, 'رسالة بعد القراءة');
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000d');
+do $$ begin
+  if (select count(*) from notifications where data ->> 'type' = 'message' and data ->> 'conversation_id' = current_setting('test.c25')) <> 2 then
+    raise exception 'FAIL new notification after read'; end if;
+end $$;
+-- 25c. column privacy on profiles
+do $$ begin
+  begin perform stripe_account_id from profiles where id = auth.uid(); raise exception 'FAIL stripe_account_id readable';
+  exception when insufficient_privilege then null; end;
+  begin perform commission_override from profiles limit 1; raise exception 'FAIL commission_override readable';
+  exception when insufficient_privilege then null; end;
+  begin perform * from profiles limit 1; raise exception 'FAIL select * on profiles';
+  exception when insufficient_privilege then null; end;
+  if (select display_name from profiles where id = '00000000-0000-0000-0000-00000000000b') is null then raise exception 'FAIL normal profile read'; end if;
+  if (my_payout_status() ->> 'connected')::boolean then raise exception 'FAIL payout status'; end if;
+  begin perform admin_commission_overrides(array[auth.uid()]); raise exception 'FAIL non-admin read overrides';
+  exception when others then if sqlerrm like 'FAIL%' then raise; end if; end;
+  update profiles set display_name = 'Dalia' where id = auth.uid();
+end $$;
+reset role;
+set role anon;
+do $$ begin
+  begin perform stripe_account_id from profiles limit 1; raise exception 'FAIL anon reads stripe_account_id';
+  exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+select set_config('request.jwt.claim.role', 'service_role', false);
+update profiles set commission_override = 12.5, stripe_account_id = 'acct_test' where id = '00000000-0000-0000-0000-00000000000b';
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+set role authenticated;
+do $$ begin
+  if not (my_payout_status() ->> 'connected')::boolean then raise exception 'FAIL own payout status'; end if;
+end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+do $$ begin
+  if (select commission_override from admin_commission_overrides(array['00000000-0000-0000-0000-00000000000b'::uuid])) <> 12.5 then
+    raise exception 'FAIL admin overrides'; end if;
+end $$;
+-- 25d. broadcasts: one RPC, silent inbox rows, admin only
+do $$ declare n int; begin
+  n := admin_broadcast('users', '  تحديث  ', 'نسخة جديدة متاحة');
+  if n <> (select count(*) from profiles where role = 'user') or n = 0 then raise exception 'FAIL broadcast recipients %', n; end if;
+  if (select recipients from broadcasts order by created_at desc limit 1) <> n then raise exception 'FAIL broadcast row'; end if;
+  if admin_broadcast(null, 'لك', 'رسالة خاصة', '00000000-0000-0000-0000-00000000000c') <> 1 then raise exception 'FAIL targeted broadcast'; end if;
+end $$;
+reset role;
+do $$ begin
+  if exists (select 1 from notifications where data ->> 'type' = 'broadcast' and coalesce(data ->> 'silent', '') <> 'true') then
+    raise exception 'FAIL broadcast rows not silent'; end if;
+  if (select count(*) from notifications where title = 'تحديث' and body = 'نسخة جديدة متاحة') <> (select count(*) from profiles where role = 'user') then
+    raise exception 'FAIL broadcast inbox'; end if;
+end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+set role authenticated;
+do $$ begin
+  begin perform admin_broadcast('all', 'x', 'y'); raise exception 'FAIL non-admin broadcast';
+  exception when others then if sqlerrm like 'FAIL%' then raise; end if; end;
+end $$;
+-- 25e. complaint replies: admins notified once per 10 min; 30 user messages a day
+reset role;
+insert into complaints (id, user_id, subject, created_at) values ('00000000-0000-0000-0000-0000000000e5', '00000000-0000-0000-0000-00000000000c', 'تأخر', now() - interval '1 hour');
+set role authenticated;
+select add_complaint_message('00000000-0000-0000-0000-0000000000e5', 'أي جديد؟');
+select add_complaint_message('00000000-0000-0000-0000-0000000000e5', 'أرجو الرد');
+reset role;
+do $$ begin
+  if (select count(*) from notifications where data ->> 'complaint_id' = '00000000-0000-0000-0000-0000000000e5')
+     <> (select count(*) from profiles where role = 'admin') then raise exception 'FAIL complaint reply notifications not throttled'; end if;
+  insert into complaint_messages (complaint_id, sender, author_id, body)
+  select '00000000-0000-0000-0000-0000000000e5', 'user', '00000000-0000-0000-0000-00000000000c', 'x' from generate_series(1, 30);
+end $$;
+set role authenticated;
+do $$ begin
+  begin perform add_complaint_message('00000000-0000-0000-0000-0000000000e5', 'رسالة 31'); raise exception 'FAIL complaint message cap';
+  exception when others then if sqlerrm <> 'too_many_messages' then raise; end if; end;
+end $$;
+-- 25f. support tickets: at most 5 open per user, subject trimmed
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000d');
+do $$ declare i int; conv uuid; begin
+  for i in 1..6 loop
+    begin
+      conv := open_support_ticket(repeat('س', 300), 'مساعدة');
+      if length((select subject from conversations where id = conv)) <> 160 then raise exception 'FAIL subject not trimmed'; end if;
+    exception when others then
+      if sqlerrm <> 'too_many_open_tickets' then raise; end if;
+      if (select count(*) from conversations where kind = 'support' and created_by = auth.uid() and is_open) <> 5 then
+        raise exception 'FAIL ticket cap at wrong count'; end if;
+      exit;
+    end;
+    if i = 6 then raise exception 'FAIL sixth open ticket allowed'; end if;
+  end loop;
+end $$;
+-- 25g. offers: daily cap + expiry checked in SQL
+reset role;
+do $$ declare used int; begin
+  perform set_config('request.jwt.claim.role', 'service_role', false);
+  select count(*) into used from offers where mofaser_id = '00000000-0000-0000-0000-00000000000b' and created_at > now() - interval '24 hours';
+  update app_settings set max_offers_per_day = used + 1 where id = 1;
+  insert into offers (mofaser_id, title, body, expires_at) values ('00000000-0000-0000-0000-00000000000b', 'عرض', 'خصم', now() + interval '3 days');
+  begin
+    insert into offers (mofaser_id, title, body) values ('00000000-0000-0000-0000-00000000000b', 'عرض 2', 'خصم');
+    raise exception 'FAIL offer cap';
+  exception when others then if sqlerrm <> 'daily_offer_limit' then raise; end if; end;
+  update app_settings set max_offers_per_day = used + 5 where id = 1;
+  begin
+    insert into offers (mofaser_id, title, body, expires_at) values ('00000000-0000-0000-0000-00000000000b', 'عرض', 'خصم', now() + interval '40 days');
+    raise exception 'FAIL far expiry';
+  exception when others then if sqlerrm <> 'invalid_expiry' then raise; end if; end;
+  update app_settings set max_offers_per_day = 2 where id = 1;
+end $$;
+-- 25h. bundle refund mode + SLA grace + call sessions
+do $$ declare mid uuid := '00000000-0000-0000-0000-00000000000b'; u uuid := '00000000-0000-0000-0000-00000000000d';
+             sid uuid; src uuid; o2 uuid; o3 uuid; s record; begin
+  perform set_config('request.jwt.claim.role', 'service_role', false);
+  insert into services (mofaser_id, kind, title, price_cents, bundle_size) values (mid, 'text', 'باقة أربعة', 8000, 4) returning id into sid;
+  insert into orders (user_id, mofaser_id, service_id, service_kind, dream_text, price_cents, currency, commission_percent, commission_cents, mofaser_earnings_cents, payment_method, status)
+  values (u, mid, sid, 'text', 'رأيت أني أطير فوق البحر', 8000, 'SAR', 20, 1600, 6400, 'card', 'paid') returning id into src;
+  if bundle_refund_cents(src) <> 8000 then raise exception 'FAIL full mode'; end if;
+  update app_settings set bundle_refund_mode = 'unused_only' where id = 1;
+  if bundle_refund_cents(src) <> 8000 then raise exception 'FAIL unanswered bundle refunds all'; end if;
+  update orders set status = 'answered', answered_at = now() where id = src;
+  insert into orders (user_id, mofaser_id, service_id, service_kind, dream_text, price_cents, currency, commission_percent, commission_cents, mofaser_earnings_cents, payment_method)
+  values (u, mid, sid, 'text', 'رأيت أني أطير فوق البحر', 0, 'SAR', 20, 0, 0, 'credit') returning id into o2;
+  insert into orders (user_id, mofaser_id, service_id, service_kind, dream_text, price_cents, currency, commission_percent, commission_cents, mofaser_earnings_cents, payment_method)
+  values (u, mid, sid, 'text', 'رأيت أني أطير فوق البحر', 0, 'SAR', 20, 0, 0, 'credit') returning id into o3;
+  update orders set status = 'cancelled' where id = o3;
+  -- used: the bundle order + one live credit order = 2 of 4
+  if bundle_refund_cents(src) <> 4000 then raise exception 'FAIL unused share %', bundle_refund_cents(src); end if;
+  if bundle_refund_cents(current_setting('test.o25')::uuid) <> 9000 then raise exception 'FAIL non-bundle refund'; end if;
+  update app_settings set bundle_refund_mode = 'full' where id = 1;
+  begin update app_settings set bundle_refund_mode = 'half' where id = 1; raise exception 'FAIL bad refund mode';
+  exception when check_violation then null; end;
+  -- partial-refund notice in English
+  update profiles set locale = 'en' where id = u;
+  insert into notifications (user_id, title, body) values (u, 'تم استرداد المبلغ', 'أعدنا لك قيمة الأسئلة غير المستخدمة من باقتك');
+  if (select body from notifications where user_id = u order by id desc limit 1) <> 'We refunded the unused questions of your bundle' then
+    raise exception 'FAIL partial refund text'; end if;
+  update profiles set locale = 'ar' where id = u;
+  -- call sessions: first token opens it, later ones keep the same end
+  select * into s from start_call_session(current_setting('test.c25')::uuid, 15);
+  if s.ends_at < now() + interval '14 minutes' or s.ends_at > now() + interval '16 minutes' then raise exception 'FAIL call session length'; end if;
+  if (select ends_at from start_call_session(current_setting('test.c25')::uuid, 60)) <> s.ends_at then raise exception 'FAIL call session reset'; end if;
+  update call_sessions set ends_at = now() - interval '1 minute';
+  perform end_overdue_calls();
+  -- SLA grace: in-progress orders wait sla_grace_hours after the deadline
+  update orders set status = 'in_progress', due_at = now() - interval '72 hours' where id = current_setting('test.o25')::uuid;
+  update app_settings set sla_grace_hours = 100 where id = 1;
+  perform housekeeping();
+  if (select status from orders where id = current_setting('test.o25')::uuid) <> 'in_progress' then raise exception 'FAIL grace hours ignored'; end if;
+  update app_settings set sla_grace_hours = 48 where id = 1;
+  perform housekeeping();
+  if (select status from orders where id = current_setting('test.o25')::uuid) <> 'refund_pending' then raise exception 'FAIL grace refund'; end if;
+  raise notice 'ok 25: admin policies + audit follow-ups';
 end $$;
 reset role;
 select housekeeping();
