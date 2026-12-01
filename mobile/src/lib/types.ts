@@ -15,8 +15,6 @@ export interface Profile {
   is_available: boolean;
   is_verified: boolean;
   is_suspended: boolean;
-  commission_override: number | null;
-  stripe_account_id: string | null;
   rating_avg: number;
   rating_count: number;
   followers_count: number;
@@ -31,6 +29,15 @@ export interface Profile {
   /** interpreter consents to dreamers publishing their interpretations in the public feed */
   allow_public_feed: boolean;
 }
+
+/**
+ * Columns clients may read (stripe_account_id and commission_override are not
+ * granted to clients; see migration 20261201000020). Never select "*" from profiles.
+ */
+export const PROFILE_COLUMNS =
+  "id, role, display_name, avatar_url, bio, specialties, languages, is_available, is_verified, is_suspended, " +
+  "rating_avg, rating_count, followers_count, completed_orders, avg_response_minutes, locale, " +
+  "years_experience, contact_hours, daily_free_quota, fulfilled_count, profile_views, allow_public_feed";
 
 export interface Service {
   id: string;

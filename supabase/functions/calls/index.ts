@@ -1,11 +1,24 @@
 // Voice calls via LiveKit (WebRTC, DTLS-SRTP encrypted). Only issued for
 // consultation orders bought as `voice_call`, for admin<->mofaser channels and
-// support. Token TTL is limited to the purchased minutes to cap cost.
-import { AccessToken } from "npm:livekit-server-sdk@2";
-import { admin, HttpError, json, requireFeature, requireUser, serve } from "../_shared/http.ts";
+// support.
+//
+// Call length is enforced server-side for consultations: the first token opens
+// a row in public.call_sessions (ends_at = now + purchased minutes); later
+// tokens only get the remaining time and are refused once it is used up. A
+// per-minute pure-SQL cron job (public.end_overdue_calls) calls this function
+// with `end_overdue` only when a session ran past its end; the LiveKit room is
+// then deleted, which disconnects everyone.
+import { AccessToken, RoomServiceClient } from "npm:livekit-server-sdk@2";
+import { admin, HttpError, isServiceCall, json, requireFeature, requireUser, serve } from "../_shared/http.ts";
 
 serve(async (req, body) => {
   const db = admin();
+
+  if (body.action === "end_overdue") {
+    if (!isServiceCall(req)) throw new HttpError(401, "service only");
+    return json({ ended: await endOverdue(db) });
+  }
+
   const caller = await requireUser(req, db);
   const conversationId: string = body.conversation_id;
 
@@ -16,20 +29,27 @@ serve(async (req, body) => {
   const { data: conv } = await db.from("conversations").select("kind, is_open").eq("id", conversationId).single();
   if (!conv?.is_open) throw new HttpError(409, "conversation closed");
 
-  let minutes = 30;
+  let seconds = 35 * 60; // admin/support channels: 30 min + 5 min grace
   if (conv.kind === "consultation") {
     const { data: order } = await db.from("orders").select("service_kind, status, call_minutes")
       .eq("conversation_id", conversationId).single();
     if (!order || order.service_kind !== "voice_call") throw new HttpError(403, "voice calls are not part of this service");
     if (!["paid", "in_progress", "answered"].includes(order.status)) throw new HttpError(409, "order not active");
-    minutes = order.call_minutes ?? 15;
     await requireFeature(db, "voice_calls");
+    const { data: sessions, error } = await db.rpc("start_call_session", {
+      conv: conversationId, minutes: order.call_minutes ?? 15,
+    });
+    if (error) throw error;
+    const session = (sessions as { ends_at: string; ended_at: string | null }[] | null)?.[0];
+    if (!session) throw new HttpError(500, "no call session");
+    seconds = Math.floor((new Date(session.ends_at).getTime() - Date.now()) / 1000);
+    if (session.ended_at || seconds <= 0) throw new HttpError(409, "call time used up");
   }
 
   const at = new AccessToken(Deno.env.get("LIVEKIT_API_KEY"), Deno.env.get("LIVEKIT_API_SECRET"), {
     identity: caller.user.id,
     name: caller.profile.display_name,
-    ttl: `${minutes + 5}m`,
+    ttl: seconds,
   });
   at.addGrant({ room: conversationId, roomJoin: true, canPublish: true, canSubscribe: true, canPublishData: false });
   const token = await at.toJwt();
@@ -50,5 +70,30 @@ serve(async (req, body) => {
     })));
   }
 
-  return json({ token, url: Deno.env.get("LIVEKIT_URL"), max_minutes: minutes });
+  return json({ token, url: Deno.env.get("LIVEKIT_URL"), max_minutes: Math.max(1, Math.ceil(seconds / 60)) });
 });
+
+/** Deletes the LiveKit room of every overdue call session and marks it ended. */
+async function endOverdue(db: ReturnType<typeof admin>): Promise<number> {
+  const { data: due } = await db.from("call_sessions").select("id, conversation_id, ends_at")
+    .is("ended_at", null).lt("ends_at", new Date().toISOString()).order("ends_at").limit(100);
+  if (!due?.length) return 0;
+  // RoomServiceClient talks HTTP(S) to the same host the app connects to over WebSocket.
+  const host = (Deno.env.get("LIVEKIT_URL") ?? "").replace(/^ws(s?):\/\//, "http$1://");
+  const rooms = new RoomServiceClient(host, Deno.env.get("LIVEKIT_API_KEY"), Deno.env.get("LIVEKIT_API_SECRET"));
+  const ended: string[] = [];
+  for (const s of due) {
+    try {
+      await rooms.deleteRoom(s.conversation_id);
+      ended.push(s.id);
+    } catch (e) {
+      // Room already gone (nobody joined / everyone left) counts as ended; give up
+      // on other errors after 10 minutes so the cron job doesn't wake us forever.
+      const msg = String((e as Error)?.message ?? e).toLowerCase();
+      if (msg.includes("not found") || msg.includes("404") || Date.parse(s.ends_at) < Date.now() - 10 * 60_000) ended.push(s.id);
+      else console.error("deleteRoom failed", s.conversation_id, e);
+    }
+  }
+  if (ended.length) await db.from("call_sessions").update({ ended_at: new Date().toISOString() }).in("id", ended);
+  return ended.length;
+}

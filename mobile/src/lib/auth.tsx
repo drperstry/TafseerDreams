@@ -2,7 +2,7 @@ import type { Session } from "@supabase/supabase-js";
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { getLocale } from "./i18n";
 import { supabase } from "./supabase";
-import type { Profile } from "./types";
+import { PROFILE_COLUMNS, type Profile } from "./types";
 
 interface AuthState {
   session: Session | null;
@@ -20,8 +20,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const loadProfile = useCallback(async (uid: string | undefined) => {
     if (!uid) return setProfile(null);
-    const { data } = await supabase.from("profiles").select("*").eq("id", uid).single();
-    const p = data as Profile | null;
+    const { data } = await supabase.from("profiles").select(PROFILE_COLUMNS).eq("id", uid).single();
+    const p = data as unknown as Profile | null;
     // Keep profiles.locale in step with the app language (server-side notifications use it).
     // One write only when they differ, e.g. a new account on an English device.
     const lang = getLocale();

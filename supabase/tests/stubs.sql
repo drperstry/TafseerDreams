@@ -12,3 +12,7 @@ create function net.http_post(url text, headers jsonb, body jsonb) returns bigin
 create function cron.schedule(n text, s text, c text) returns bigint language sql as $$ select 1::bigint $$;
 create publication supabase_realtime;
 grant usage on schema auth, storage to authenticated, service_role, anon; grant execute on all functions in schema auth to authenticated, service_role, anon;
+-- Supabase grants table privileges through default privileges at CREATE time, so a
+-- migration's later REVOKE (e.g. column privacy on profiles) sticks, as in production.
+alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
+alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;

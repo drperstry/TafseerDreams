@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Alert } from "react-native";
 import { Button, Chip, Input, Row, Screen, Txt } from "@/components/ui";
 import { t } from "@/lib/i18n";
-import { callFn } from "@/lib/supabase";
+import { supabase } from "@/lib/supabase";
 
 export default function Broadcast() {
   const [audience, setAudience] = useState<"mofasers" | "users" | "all">("mofasers");
@@ -13,15 +13,12 @@ export default function Broadcast() {
   async function send() {
     if (!title.trim() || !message.trim()) return;
     setBusy(true);
-    try {
-      const res = await callFn<{ recipients: number }>("push", { action: "broadcast", audience, title: title.trim(), message: message.trim() });
-      Alert.alert(t("ok"), String(res.recipients));
-      setTitle(""); setMessage("");
-    } catch (e: any) {
-      Alert.alert(t("error"), e.message);
-    } finally {
-      setBusy(false);
-    }
+    // One SQL call writes the broadcast + every inbox row; pushes go out in bulk from the server.
+    const { data, error } = await supabase.rpc("admin_broadcast", { audience, title: title.trim(), body: message.trim() });
+    setBusy(false);
+    if (error) return Alert.alert(t("error"), error.message);
+    Alert.alert(t("ok"), String(data ?? 0));
+    setTitle(""); setMessage("");
   }
 
   return (

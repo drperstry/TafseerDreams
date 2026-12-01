@@ -28,7 +28,7 @@ export default function Support() {
     setBusy(true);
     const { data, error } = await supabase.rpc("open_support_ticket", { subject: subject.trim(), first_message: message.trim() });
     setBusy(false);
-    if (error) return Alert.alert(t("error"), error.message);
+    if (error) return Alert.alert(t("error"), error.message.includes("too_many_open_tickets") ? t("tooManyOpenTickets") : error.message);
     setSubject(""); setMessage("");
     router.push(`/chat/${data}`);
   }

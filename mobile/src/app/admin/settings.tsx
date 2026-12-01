@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Alert, Switch } from "react-native";
-import { Button, Card, Input, Row, Screen, Txt } from "@/components/ui";
+import { Button, Card, Chip, Input, Row, Screen, Txt } from "@/components/ui";
 import { FEATURE_KEYS, featuresFromSettings, useFeatures, type Features } from "@/lib/features";
 import { toLatinDigits } from "@/lib/format";
 import { t } from "@/lib/i18n";
@@ -36,6 +36,8 @@ export default function Settings() {
     const n = (v: string) => parseInt(toLatinDigits(v ?? ""), 10);
     const pct = parseFloat(toLatinDigits(s.commission_percent ?? "").replace(",", "."));
     if (!(pct >= 0 && pct <= 100)) return Alert.alert(t("error"), t("commission"));
+    const grace = n(s.sla_grace_hours);
+    if (!(grace >= 0 && grace <= 720)) return Alert.alert(t("error"), t("slaGraceHours"));
     const { error } = await supabase.from("app_settings").update({
       commission_percent: pct,
       currency: s.currency.toUpperCase(),
@@ -48,6 +50,8 @@ export default function Settings() {
       bank_name: s.bank_name || null,
       bank_account_name: s.bank_account_name || null,
       bank_iban: s.bank_iban ? s.bank_iban.replace(/\s/g, "").toUpperCase() : null,
+      sla_grace_hours: grace,
+      bundle_refund_mode: s.bundle_refund_mode === "unused_only" ? "unused_only" : "full",
       ...Object.fromEntries(FEATURE_KEYS.map((k) => [`feature_${k}`, features[k]])),
       updated_at: new Date().toISOString(),
     }).eq("id", 1);
@@ -74,6 +78,20 @@ export default function Settings() {
         <Input key={key} label={label === "IBAN" ? "IBAN" : t(label)} value={s[key] ?? ""} onChangeText={(v) => setS({ ...s, [key]: v })}
           keyboardType={["currency", "support_email", "app_name", "bank_name", "bank_account_name", "bank_iban"].includes(key) ? "default" : "decimal-pad"} />
       ))}
+      <Txt bold size={18}>{t("refundPolicies")}</Txt>
+      <Card>
+        <Input label={t("slaGraceHours")} value={s.sla_grace_hours ?? ""} keyboardType="number-pad"
+          onChangeText={(v) => setS({ ...s, sla_grace_hours: v })} />
+        <Txt muted size={13}>{t("slaGraceHint")}</Txt>
+        <Txt>{t("bundleRefundMode")}</Txt>
+        <Row style={{ flexWrap: "wrap" }}>
+          <Chip text={t("bundleRefundFull")} selected={s.bundle_refund_mode !== "unused_only"}
+            onPress={() => setS({ ...s, bundle_refund_mode: "full" })} />
+          <Chip text={t("bundleRefundUnused")} selected={s.bundle_refund_mode === "unused_only"}
+            onPress={() => setS({ ...s, bundle_refund_mode: "unused_only" })} />
+        </Row>
+        <Txt muted size={13}>{t("bundleRefundHint")}</Txt>
+      </Card>
       <Button title={t("save")} onPress={save} />
     </Screen>
   );

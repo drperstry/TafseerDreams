@@ -39,7 +39,7 @@ export default function Offers() {
       setTitle(""); setBody(""); setDiscount("");
       load();
     } catch (e: any) {
-      Alert.alert(t("error"), e.message);
+      Alert.alert(t("error"), String(e.message).includes("daily offer limit") ? t("offerLimitReached") : e.message);
     } finally {
       setBusy(false);
     }
