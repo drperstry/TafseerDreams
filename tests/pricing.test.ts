@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { computeCommission, dueDate, isChargeable } from "../supabase/functions/_shared/pricing";
+import { computeCommission, dueDate, isChargeable, resolveTierPrice } from "../supabase/functions/_shared/pricing";
 import { chunk, maskContactInfo } from "../supabase/functions/_shared/text";
 
 describe("computeCommission", () => {
@@ -48,5 +48,41 @@ describe("helpers", () => {
   });
   it("chunk splits arrays", () => {
     expect(chunk([1, 2, 3, 4, 5], 2)).toEqual([[1, 2], [3, 4], [5]]);
+  });
+});
+
+describe("resolveTierPrice", () => {
+  const service = { kind: "text", priceCents: 3000, bundleSize: 1 };
+  const tiers = [
+    { hours: 6, price_cents: 7000, active: true },
+    { hours: 24, price_cents: 4000, active: true },
+    { hours: 48, price_cents: 2500, active: false },
+  ];
+  const allowedHours = [6, 24, 48];
+  it("uses the service price without a tier", () => {
+    expect(resolveTierPrice({ service, tiers, allowedHours })).toEqual({ priceCents: 3000, tierHours: null });
+    expect(resolveTierPrice({ service, tiers, allowedHours, tierHours: null, useCredit: true }).priceCents).toBe(3000);
+  });
+  it("uses the tier row price, never a client price", () => {
+    expect(resolveTierPrice({ service, tiers, allowedHours, tierHours: 6 })).toEqual({ priceCents: 7000, tierHours: 6 });
+    expect(resolveTierPrice({ service, tiers, allowedHours, tierHours: 24 }).priceCents).toBe(4000);
+  });
+  it("tier price then goes through offers and commission", () => {
+    const { priceCents } = resolveTierPrice({ service, tiers, allowedHours, tierHours: 6 });
+    const c = computeCommission({ priceCents, platformPercent: 20, discountPercent: 10 });
+    expect(c.priceCents).toBe(6300);
+    expect(c.commissionCents + c.mofaserEarningsCents).toBe(6300);
+  });
+  it("rejects inactive, missing, disallowed and non-eligible tiers", () => {
+    const bad = (o: Partial<Parameters<typeof resolveTierPrice>[0]>) =>
+      expect(() => resolveTierPrice({ service, tiers, allowedHours, tierHours: 6, ...o })).toThrow("tier_unavailable");
+    bad({ tierHours: 48 }); // inactive
+    bad({ tierHours: 12 }); // no row
+    bad({ allowedHours: [24, 48] }); // admin removed 6h
+    bad({ tierHours: 6.5 });
+    bad({ useCredit: true });
+    bad({ service: { ...service, bundleSize: 3 } });
+    bad({ service: { ...service, kind: "voice_call" } });
+    bad({ service: { ...service, priceCents: 0 } }); // free services have no tiers
   });
 });

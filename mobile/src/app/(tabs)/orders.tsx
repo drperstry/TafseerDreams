@@ -6,7 +6,7 @@ import { useAuth } from "@/lib/auth";
 import { useFeatures } from "@/lib/features";
 import { shareToFeed } from "@/lib/feed";
 import { money, timeAgo } from "@/lib/format";
-import { serviceKindLabel, t } from "@/lib/i18n";
+import { serviceKindLabel, t, withinHoursLabel } from "@/lib/i18n";
 import { supabase } from "@/lib/supabase";
 import { space } from "@/lib/theme";
 
@@ -77,7 +77,7 @@ export default function Orders() {
             <Txt bold>{isMofaser ? (o.is_anonymous ? t("dreamer") : "") : o.mofaser?.display_name}</Txt>
             <Badge text={t(`status_${o.status}` as any)} tone={tone(o.status)} />
           </Row>
-          <Txt muted size={13}>{o.services?.title ?? serviceKindLabel(o.service_kind)} · {money(isMofaser ? o.mofaser_earnings_cents : o.price_cents, o.currency)} · {timeAgo(o.created_at)}</Txt>
+          <Txt muted size={13}>{o.services?.title ?? serviceKindLabel(o.service_kind)} · {money(isMofaser ? o.mofaser_earnings_cents : o.price_cents, o.currency)}{o.tier_hours ? ` · ${withinHoursLabel(o.tier_hours)}` : ""} · {timeAgo(o.created_at)}</Txt>
           <Txt numberOfLines={2}>{o.dream_text}</Txt>
           <Row style={{ flexWrap: "wrap" }}>
             {!isMofaser && o.status === "pending_payment" ? (o.bank_submitted_at
@@ -97,6 +97,8 @@ export default function Orders() {
             {!isMofaser && ["answered", "completed"].includes(o.status) && features.public_feed ? (o.public_dreams
               ? <Button title={t(`feedStatus_${o.public_dreams.status}` as any)} variant="ghost" onPress={() => router.push(`/feed/${o.public_dreams.id}`)} />
               : <Button title={t("feedShare")} variant="secondary" onPress={() => shareToFeed(o.id, (pid) => { load(); router.push(`/feed/${pid}`); })} />) : null}
+            {!isMofaser && o.status === "refunded" && o.service_kind === "text" && features.new_orders && features.text_orders ? (
+              <Button title={t("reassignOrder")} variant="secondary" onPress={() => router.push({ pathname: "/order/new", params: { reassign: o.id } })} />) : null}
             {!isMofaser && o.status !== "pending_payment" && features.complaints ? (
               <Button title={t("fileComplaint")} variant="ghost" onPress={() => router.push({ pathname: "/complaints/new", params: { orderId: o.id } })} />) : null}
           </Row>

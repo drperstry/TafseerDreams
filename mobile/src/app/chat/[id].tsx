@@ -9,7 +9,7 @@ import { shareToFeed } from "@/lib/feed";
 import { clock, dateTime } from "@/lib/format";
 import { FONT } from "@/lib/fonts";
 import { useFontScale } from "@/lib/fontScale";
-import { isRTL, t } from "@/lib/i18n";
+import { isRTL, t, withinHoursLabel } from "@/lib/i18n";
 import { supabase } from "@/lib/supabase";
 import { radius, softShadow, space, useTheme } from "@/lib/theme";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -40,7 +40,7 @@ export default function Chat() {
   const loadMeta = useCallback(async () => {
     const [cv, ord, members] = await Promise.all([
       supabase.from("conversations").select("kind, is_open, subject").eq("id", id).single(),
-      supabase.from("orders").select("id, status, service_kind, user_id, mofaser_id, is_anonymous, followups_used, ai_summary_opt_in, ai_summary, services(max_followups), call_slots(starts_at), public_dreams(id, status)").eq("conversation_id", id).maybeSingle(),
+      supabase.from("orders").select("id, status, service_kind, tier_hours, user_id, mofaser_id, is_anonymous, followups_used, ai_summary_opt_in, ai_summary, services(max_followups), call_slots(starts_at), public_dreams(id, status)").eq("conversation_id", id).maybeSingle(),
       supabase.from("conversation_members").select("user_id, profiles(display_name, role)").eq("conversation_id", id).neq("user_id", profile!.id),
     ]);
     setConv(cv.data);
@@ -155,7 +155,10 @@ export default function Chat() {
       {order ? (
         <View style={{ padding: space(3), marginHorizontal: space(3), marginTop: space(1), borderRadius: radius, backgroundColor: c.card, gap: space(2), ...softShadow(c) }}>
           <Row style={{ justifyContent: "space-between" }}>
-            <Badge text={t(`status_${order.status}` as any)} tone="accent" />
+            <Row>
+              <Badge text={t(`status_${order.status}` as any)} tone="accent" />
+              {order.tier_hours ? <Badge text={withinHoursLabel(order.tier_hours)} /> : null}
+            </Row>
             {isMofaserHere && ["paid", "in_progress"].includes(order.status) ? <Button title={t("markAnswered")} onPress={() => orderAction("mark_order_answered")} loading={acting} style={{ paddingVertical: 8 }} /> : null}
             {!isMofaserHere && order.status === "answered" ? <Button title={t("confirmComplete")} onPress={() => orderAction("complete_order")} loading={acting} style={{ paddingVertical: 8 }} /> : null}
           </Row>
@@ -186,6 +189,10 @@ export default function Chat() {
           {bookable && !isMofaserHere ? (
             <Button title={slot ? t("changeCallTime") : t("bookCallTime")} variant="secondary" style={{ paddingVertical: 8 }}
               onPress={() => router.push({ pathname: "/call/book", params: { order: order.id, mofaser: order.mofaser_id } })} />
+          ) : null}
+          {order.user_id === profile?.id && order.status === "refunded" && order.service_kind === "text" && features.new_orders && features.text_orders ? (
+            <Button title={t("reassignOrder")} variant="secondary" style={{ paddingVertical: 8 }}
+              onPress={() => router.push({ pathname: "/order/new", params: { reassign: order.id } })} />
           ) : null}
           {order.user_id === profile?.id && ["answered", "completed"].includes(order.status) && features.public_feed ? (order.public_dreams
             ? <Button title={t(`feedStatus_${order.public_dreams.status}` as any)} variant="ghost" style={{ paddingVertical: 8 }}

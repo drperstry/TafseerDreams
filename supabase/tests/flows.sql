@@ -1179,6 +1179,100 @@ do $$ declare missing text; begin
   if missing is not null then raise exception 'FAIL profile columns not granted: %', missing; end if;
   raise notice 'ok 32: profile column grants';
 end $$;
+-- 29. speed tiers: interpreter sets tier prices (allowed hours + min price),
+--     orders are checked against the tier, due_at follows the tier, SLA refund offers reassign
+reset role;
+do $$ declare sid uuid; bsid uuid; begin
+  perform set_config('request.jwt.claim.role', 'service_role', false);
+  update profiles set is_suspended = false where id = '00000000-0000-0000-0000-00000000000b';
+  insert into services (mofaser_id, kind, title, price_cents, sla_hours) values ('00000000-0000-0000-0000-00000000000b', 'text', 'tiered', 3000, 72) returning id into sid;
+  insert into services (mofaser_id, kind, title, price_cents, bundle_size) values ('00000000-0000-0000-0000-00000000000b', 'text', 'tier bundle', 9000, 3) returning id into bsid;
+  perform set_config('test.ts', sid::text, false);
+  perform set_config('test.tsb', bsid::text, false);
+  perform set_config('request.jwt.claim.role', 'authenticated', false);
+end $$;
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+do $$ declare sid uuid := current_setting('test.ts')::uuid; begin
+  insert into service_tiers (service_id, hours, price_cents) values (sid, 6, 6000), (sid, 24, 4000);
+  begin insert into service_tiers (service_id, hours, price_cents) values (sid, 12, 5000); raise exception 'FAIL hours not allowed';
+  exception when others then if sqlerrm like 'FAIL%' then raise; end if; end;
+  begin insert into service_tiers (service_id, hours, price_cents) values (sid, 48, 100); raise exception 'FAIL tier below min price';
+  exception when others then if sqlerrm like 'FAIL%' then raise; end if; end;
+  begin insert into service_tiers (service_id, hours, price_cents) values (current_setting('test.tsb')::uuid, 6, 6000); raise exception 'FAIL tier on bundle';
+  exception when others then if sqlerrm like 'FAIL%' then raise; end if; end;
+  begin insert into service_tiers (service_id, hours, price_cents)
+    select id, 6, 6000 from services where kind = 'voice_call' and mofaser_id = auth.uid() limit 1;
+    if found then raise exception 'FAIL tier on voice call'; end if;
+  exception when others then if sqlerrm like 'FAIL%' then raise; end if; end;
+  update service_tiers set price_cents = 6500 where service_id = sid and hours = 6;
+end $$;
+reset role;
+update app_settings set feature_speed_tiers = false where id = 1;
+set role authenticated;
+do $$ begin
+  insert into service_tiers (service_id, hours, price_cents) values (current_setting('test.ts')::uuid, 48, 3000);
+  raise exception 'FAIL tier with feature off';
+exception when others then if sqlerrm like 'FAIL%' then raise; end if;
+end $$;
+reset role;
+update app_settings set feature_speed_tiers = true where id = 1;
+-- dreamer reads tiers, cannot write them; a stranger interpreter cannot either
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+do $$ declare sid uuid := current_setting('test.ts')::uuid; begin
+  if (select count(*) from service_tiers where service_id = sid) <> 2 then raise exception 'FAIL dreamer reads tiers'; end if;
+  update service_tiers set price_cents = 600 where service_id = sid;
+  if exists (select 1 from service_tiers where price_cents = 600) then raise exception 'FAIL dreamer edited tier'; end if;
+  begin insert into service_tiers (service_id, hours, price_cents) values (sid, 48, 3000); raise exception 'FAIL dreamer created tier';
+  exception when others then if sqlerrm like 'FAIL%' then raise; end if; end;
+end $$;
+reset role;
+do $$ declare sid uuid := current_setting('test.ts')::uuid; u uuid := '00000000-0000-0000-0000-00000000000c'; mid uuid := '00000000-0000-0000-0000-00000000000b'; o uuid; d timestamptz; begin
+  perform set_config('request.jwt.claim.role', 'service_role', false);
+  -- tier price can't be exceeded, unknown tier / credit / free rejected
+  begin
+    insert into orders (user_id, mofaser_id, service_id, service_kind, dream_text, price_cents, currency, commission_percent, commission_cents, mofaser_earnings_cents, payment_method, tier_hours)
+    values (u, mid, sid, 'text', 'رأيت أني أطير فوق البحر', 9000, 'SAR', 20, 1800, 7200, 'card', 6);
+    raise exception 'FAIL tier overpriced';
+  exception when others then if sqlerrm like 'FAIL%' then raise; end if;
+    if sqlerrm <> 'tier_unavailable' then raise exception 'FAIL wrong error %', sqlerrm; end if; end;
+  begin
+    insert into orders (user_id, mofaser_id, service_id, service_kind, dream_text, price_cents, currency, commission_percent, commission_cents, mofaser_earnings_cents, payment_method, tier_hours)
+    values (u, mid, sid, 'text', 'رأيت أني أطير فوق البحر', 3000, 'SAR', 20, 600, 2400, 'card', 48);
+    raise exception 'FAIL missing tier';
+  exception when others then if sqlerrm like 'FAIL%' then raise; end if; end;
+  begin
+    insert into orders (user_id, mofaser_id, service_id, service_kind, dream_text, price_cents, currency, commission_percent, commission_cents, mofaser_earnings_cents, payment_method, tier_hours)
+    values (u, mid, sid, 'text', 'رأيت أني أطير فوق البحر', 0, 'SAR', 20, 0, 0, 'free', 6);
+    raise exception 'FAIL free tier';
+  exception when others then if sqlerrm like 'FAIL%' then raise; end if; end;
+  -- a valid 6h tier order: due in 6h (service SLA is 72h)
+  insert into orders (user_id, mofaser_id, service_id, service_kind, dream_text, price_cents, currency, commission_percent, commission_cents, mofaser_earnings_cents, payment_method, tier_hours)
+  values (u, mid, sid, 'text', 'رأيت أني أطير فوق البحر', 6500, 'SAR', 20, 1300, 5200, 'card', 6) returning id into o;
+  perform activate_order(o);
+  select due_at into d from orders where id = o;
+  if d < now() + interval '5 hours 59 minutes' or d > now() + interval '6 hours 1 minute' then raise exception 'FAIL tier due_at %', d; end if;
+  -- missed deadline -> refund_pending -> refunded: dreamer is offered to resend
+  update orders set due_at = now() - interval '1 minute' where id = o;
+  perform housekeeping();
+  if (select status from orders where id = o) <> 'refund_pending' then raise exception 'FAIL tier SLA'; end if;
+  update orders set status = 'refunded' where id = o;
+  if not exists (select 1 from notifications where user_id = u and data ->> 'type' = 'reassign' and data ->> 'order_id' = o::text) then
+    raise exception 'FAIL reassign notification'; end if;
+  -- admin can restrict the allowed hours; bad values rejected
+  update app_settings set speed_tier_hours = '{24,48}' where id = 1;
+  begin
+    insert into orders (user_id, mofaser_id, service_id, service_kind, dream_text, price_cents, currency, commission_percent, commission_cents, mofaser_earnings_cents, payment_method, tier_hours)
+    values (u, mid, sid, 'text', 'رأيت أني أطير فوق البحر', 6500, 'SAR', 20, 1300, 5200, 'card', 6);
+    raise exception 'FAIL tier hours no longer allowed';
+  exception when others then if sqlerrm like 'FAIL%' then raise; end if; end;
+  begin update app_settings set speed_tier_hours = '{0}' where id = 1; raise exception 'FAIL bad tier hours';
+  exception when check_violation then null; end;
+  update app_settings set speed_tier_hours = '{6,24,48}' where id = 1;
+  perform set_config('request.jwt.claim.role', 'authenticated', false);
+  raise notice 'ok 29: speed tiers';
+end $$;
 reset role;
 select housekeeping();
 \echo ALL FLOW TESTS PASSED

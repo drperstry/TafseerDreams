@@ -11,6 +11,7 @@ const cases: Record<string, unknown>[] = [
   { type: "story", story_id: "s1" },
   { type: "complaint", complaint_id: "k1" },
   { type: "bank_transfer" },
+  { type: "reassign", order_id: "o1" },
   { type: "broadcast" },
   {},
 ];
@@ -23,6 +24,7 @@ describe("notificationPath (web push url)", () => {
   it("routes chats and falls back to the inbox", () => {
     expect(pushPath({ type: "message", conversation_id: "c1" })).toBe("/chat/c1");
     expect(pushPath({ type: "order" })).toBe("/orders");
+    expect(pushPath({ type: "reassign", order_id: "o1" })).toBe("/order/new?reassign=o1");
     expect(pushPath({ type: "broadcast" })).toBe("/notifications");
   });
 });

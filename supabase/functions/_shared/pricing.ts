@@ -42,3 +42,37 @@ export function isChargeable(priceCents: number, currency: string): boolean {
 export function dueDate(from: Date, slaHours: number): Date {
   return new Date(from.getTime() + slaHours * 3_600_000);
 }
+
+export interface TierService {
+  kind: string;
+  priceCents: number;
+  bundleSize: number;
+}
+export interface TierRow {
+  hours: number;
+  price_cents: number;
+  active: boolean;
+}
+
+/**
+ * Base price of an order before offers/commission. No tier (null/undefined) =
+ * the service's own price. A speed tier is only for paid single (non-bundle)
+ * text services, never with a bundle credit, must be an admin-allowed hour
+ * value and an active tier row of that service. Throws "tier_unavailable".
+ * Mirrored in SQL (public.guard_order_tier).
+ */
+export function resolveTierPrice(input: {
+  service: TierService;
+  tiers: TierRow[];
+  allowedHours: number[];
+  tierHours?: number | null;
+  useCredit?: boolean;
+}): { priceCents: number; tierHours: number | null } {
+  const { service, tierHours } = input;
+  if (tierHours == null) return { priceCents: service.priceCents, tierHours: null };
+  const ok = Number.isInteger(tierHours) && !input.useCredit && service.kind === "text" &&
+    service.bundleSize <= 1 && service.priceCents > 0 && input.allowedHours.includes(tierHours);
+  const tier = ok ? input.tiers.find((t) => t.hours === tierHours && t.active && t.price_cents > 0) : undefined;
+  if (!tier) throw new Error("tier_unavailable");
+  return { priceCents: tier.price_cents, tierHours };
+}
