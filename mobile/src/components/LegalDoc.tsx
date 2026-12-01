@@ -5,6 +5,7 @@ import { Linking, Pressable, View } from "react-native";
 import { Seo } from "@/components/Seo";
 import { Card, Hero, Row, Screen, Txt } from "@/components/ui";
 import { SUPPORT_EMAIL, SUPPORT_WHATSAPP } from "@/lib/config";
+import { useHydrated } from "@/lib/hydrated";
 import { clip } from "@/lib/seo";
 import { getLocale, setLocale, t } from "@/lib/i18n";
 import { LEGAL } from "@/lib/legal";
@@ -28,7 +29,7 @@ export function LegalDoc({ kind, children }: { kind: DocKind; children?: ReactNo
   return (
     <Screen>
       <Stack.Screen options={{ title: doc.title }} />
-      <Seo title={doc.title} description={clip(doc.intro)} path={`/${kind}`} />
+      <Seo title={doc.title} description={clip(doc.intro)} path={self} />
       <Hero title={doc.title} subtitle={doc.updated}>
         <Txt size={14} style={{ color: c.heroText }}>{doc.intro}</Txt>
       </Hero>
@@ -76,10 +77,13 @@ export function SupportContacts() {
 /** Small text link with an icon (sign-in footer, legal pages). */
 export function LegalLink({ icon, text, onPress }: { icon: keyof typeof Ionicons.glyphMap; text: string; onPress: () => void }) {
   const c = useTheme();
+  // The icon font is not loaded while the web build prerenders: draw the glyph after hydration
+  // (same-size placeholder before), or the prerendered HTML would not match the browser.
+  const hydrated = useHydrated();
   return (
     <Pressable accessibilityRole="link" accessibilityLabel={text} onPress={onPress} hitSlop={8} style={{ padding: space(1) }}>
       <Row gap={1}>
-        <Ionicons name={icon} size={16} color={c.primary} />
+        {hydrated ? <Ionicons name={icon} size={16} color={c.primary} /> : <View style={{ width: 16, height: 16 }} />}
         <Txt size={13} style={{ color: c.primary }}>{text}</Txt>
       </Row>
     </Pressable>
