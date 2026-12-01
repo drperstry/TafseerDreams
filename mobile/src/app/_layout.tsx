@@ -65,6 +65,13 @@ function RootStack() {
         <Stack.Screen name="stories/[id]" options={{ title: t("storiesTitle") }} />
         <Stack.Screen name="stories/share" options={{ title: t("shareStory") }} />
         <Stack.Screen name="stories/mofaser/[id]" options={{ title: t("storiesTitle") }} />
+        <Stack.Screen name="symbols/index" options={{ title: t("symbolsTitle") }} />
+        <Stack.Screen name="symbols/[id]" options={{ title: t("symbolsTitle") }} />
+        <Stack.Screen name="feed/index" options={{ title: t("feedTitle") }} />
+        <Stack.Screen name="feed/[id]" options={{ title: t("feedTitle") }} />
+        <Stack.Screen name="admin/symbols" options={{ title: t("symbolsTitle") }} />
+        <Stack.Screen name="admin/symbol" options={{ title: t("symbolAdd") }} />
+        <Stack.Screen name="admin/feed" options={{ title: t("feedReview") }} />
       </Stack.Protected>
     </Stack>
   );

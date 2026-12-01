@@ -57,6 +57,8 @@ External: Stripe (Connect, Apple/Google Pay) · Expo Push (APNs/FCM) · LiveKit 
 | `complaints`, `complaint_messages` | Complaints in-app + WhatsApp, SLA escalation |
 | `fulfilled_stories`, `story_favorites`, `story_reads` | «رؤى تحققت» public stories |
 | `call_slots` | Interpreter-published call times, booked by dreamers |
+| `dream_symbols` | «رموز الأحلام» dictionary (admin-curated; generated `name_norm` / `search_key` / `letter` columns) |
+| `public_dreams` | «رؤى مفسَّرة» public feed: anonymous snapshot of an answered order (dream + interpreter reply) |
 
 ## 4. Key flows
 
@@ -67,6 +69,8 @@ External: Stripe (Connect, Apple/Google Pay) · Expo Push (APNs/FCM) · LiveKit 
 - **Complaints:** `open_complaint` / `add_complaint_message` / `set_complaint_status`. A trigger then notifies the user and calls `whatsapp` to send the message. Inbound WhatsApp goes through the `whatsapp` webhook to `whatsapp_inbound()`.
 - **Calls:** `calls` issues a LiveKit token scoped to one room, with a TTL equal to the purchased minutes.
 - **Language:** the app stores its language in AsyncStorage and keeps `profiles.locale` in sync on sign-in and when the user switches language.
+- **Dream symbols** (`feature_symbols`): admins write `dream_symbols` directly (RLS: admins only; everyone, anon too, reads published rows). `normalize_ar()` (immutable SQL: strips tashkeel/tatweel, unifies أ/إ/آ/ٱ→ا, ى→ي, ة→ه) and `symbol_key()` (also drops a leading «ال») feed stored generated columns; `letter` is the first letter of the key. `search_symbols(q, letter, lim, off)` is security invoker (RLS applies, admins also see drafts), escapes LIKE wildcards and orders prefix matches first, then `sort`, then the key. No seed content: admins curate it in Manage → Manage dream symbols.
+- **Public feed** (`feature_public_feed`): after an order is `answered`/`completed`, the dreamer calls `share_to_public_feed(oid)` (security definer). It refuses when the interpreter turned off `profiles.allow_public_feed` (default true, set in Profile), snapshots `orders.dream_text` and the interpreter's own text messages in that order's chat (joined, capped at 6000 chars), masks both with `mask_contact_info()` and queues the post for review (re-sharing refreshes the snapshot and goes back to review). `review_public_dream()` (admins) publishes/rejects and notifies the dreamer (and the interpreter on publish; English via the `notifications_feed_en` trigger). `delete_my_public_dream()` withdraws. `user_id` is not in the column grants; approved posts are hidden again if the switch is off or the interpreter opts out (`feed_allowed()` in the RLS policy).
 
 ## 5. Scheduled jobs (pg_cron, pure SQL)
 

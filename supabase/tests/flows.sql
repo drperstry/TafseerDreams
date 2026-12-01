@@ -716,6 +716,143 @@ do $$ declare sid uuid := current_setting('test.bu')::uuid; oid uuid; begin
   if (select status from orders where id = '00000000-0000-0000-0000-0000000000f1') <> 'refund_pending' then raise exception 'FAIL in-progress SLA'; end if;
   raise notice 'ok 24: release audit';
 end $$;
+
+-- 26. dream symbols: Arabic normalisation, admin-only writes, search (anon too), feature switch
+reset role;
+grant usage on schema public to anon;
+do $$ begin
+  if normalize_ar('  أَحْمَـــد  إِيمان آمنة ٱلقمر مكتبةٌ مُصطفى ') <> 'احمد ايمان امنه القمر مكتبه مصطفي' then
+    raise exception 'FAIL normalize_ar: %', normalize_ar('  أَحْمَـــد  إِيمان آمنة ٱلقمر مكتبةٌ مُصطفى '); end if;
+  if symbol_key('الأَسَد') <> 'اسد' or symbol_key('ألوان') <> 'الوان' or symbol_key('الم') <> 'الم' then raise exception 'FAIL symbol_key'; end if;
+end $$;
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+do $$ begin
+  begin insert into dream_symbols (name_ar, meaning_ar, published) values ('قمر', 'x', true); raise exception 'FAIL user added symbol';
+  exception when others then if sqlerrm like 'FAIL%' then raise; end if; end;
+end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+insert into dream_symbols (name_ar, name_en, meaning_ar, published) values
+  ('الأَسَد', 'Lion', 'نص تجريبي', true), ('أسنان', 'Teeth', 'نص تجريبي', true),
+  ('ثُعبان', 'Snake', 'نص تجريبي', true), ('بحر', 'Sea', 'مسودة', false), ('سدرة', null, 'نص تجريبي', true);
+do $$ begin
+  if (select letter from dream_symbols where name_en = 'Lion') <> 'ا' then raise exception 'FAIL letter'; end if;
+  if (select count(*) from search_symbols(null, null)) <> 5 then raise exception 'FAIL admin sees drafts'; end if;
+  update dream_symbols set meaning_ar = 'نص معدل' where name_en = 'Sea';
+end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+do $$ declare r record; begin
+  update dream_symbols set published = true where name_en = 'Sea';  -- no effect for users
+  if exists (select 1 from dream_symbols where name_en = 'Sea') then raise exception 'FAIL draft visible'; end if;
+  if (select count(*) from search_symbols(null, 'أ')) <> 2 then raise exception 'FAIL letter filter'; end if;
+  select * into r from search_symbols('اسد') limit 1;
+  if r.name_en is distinct from 'Lion' then raise exception 'FAIL prefix first: %', r.name_ar; end if;
+  if not exists (select 1 from search_symbols('الاسد') where name_en = 'Lion') then raise exception 'FAIL article search'; end if;
+  if not exists (select 1 from search_symbols('ثعبان') where name_en = 'Snake') then raise exception 'FAIL tashkeel search'; end if;
+  if not exists (select 1 from search_symbols('teeth') where name_en = 'Teeth') then raise exception 'FAIL english search'; end if;
+  if exists (select 1 from search_symbols('%')) then raise exception 'FAIL like wildcard not escaped'; end if;
+  if (select count(*) from search_symbols(null, null, 2, 2)) <> 2 then raise exception 'FAIL paging'; end if;
+end $$;
+reset role;
+update app_settings set feature_symbols = false where id = 1;
+set role authenticated;
+do $$ begin
+  begin perform search_symbols('اسد'); raise exception 'FAIL symbols switch';
+  exception when others then if sqlerrm like 'FAIL%' then raise; end if; end;
+  if exists (select 1 from dream_symbols) then raise exception 'FAIL symbols readable when off'; end if;
+end $$;
+reset role;
+update app_settings set feature_symbols = true where id = 1;
+select set_config('request.jwt.claim.sub', '', false), set_config('request.jwt.claim.role', 'anon', false);
+set role anon;
+do $$ begin
+  if (select count(*) from search_symbols(null, null)) <> 4 then raise exception 'FAIL anon symbols search'; end if;
+  begin insert into dream_symbols (name_ar, meaning_ar) values ('قمر', 'x'); raise exception 'FAIL anon wrote symbol';
+  exception when others then if sqlerrm like 'FAIL%' then raise; end if; end;
+  raise notice 'ok 26: dream symbols';
+end $$;
+
+-- 27. public feed: interpreter consent, snapshot of the reply (masked), review, privacy, withdraw
+reset role;
+revoke all on public.public_dreams from anon, authenticated;
+grant select (id, order_id, mofaser_id, dream_text, interpretation, status, created_at, updated_at, published_at)
+  on public.public_dreams to anon, authenticated;
+update orders set status = 'completed', dream_text = 'رأيت أني أطير فوق البحر، كلمني 0551234567'
+ where id = '00000000-0000-0000-0000-0000000000f1';
+update profiles set allow_public_feed = false where id = '00000000-0000-0000-0000-00000000000b';
+update profiles set locale = 'en' where id = '00000000-0000-0000-0000-00000000000c';
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+do $$ begin
+  begin perform share_to_public_feed('00000000-0000-0000-0000-0000000000f1'); raise exception 'FAIL shared without interpreter consent';
+  exception when others then if sqlerrm like 'FAIL%' then raise; end if;
+    if sqlerrm <> 'interpreter_opted_out' then raise exception 'FAIL wrong error %', sqlerrm; end if; end;
+end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+update profiles set allow_public_feed = true where id = auth.uid();
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000d');
+do $$ begin
+  begin perform share_to_public_feed('00000000-0000-0000-0000-0000000000f1'); raise exception 'FAIL shared someone else''s order';
+  exception when others then if sqlerrm like 'FAIL%' then raise; end if; end;
+end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+do $$ declare pid uuid; p record; begin
+  pid := share_to_public_feed('00000000-0000-0000-0000-0000000000f1');
+  select dream_text, interpretation, status into p from public_dreams where id = pid;
+  if p.status <> 'pending' then raise exception 'FAIL post pending'; end if;
+  if p.dream_text like '%0551234567%' then raise exception 'FAIL dream not masked'; end if;
+  if p.interpretation not like '%الطيران فوق البحر%' then raise exception 'FAIL interpretation snapshot: %', p.interpretation; end if;
+  if p.interpretation like '%سؤال متابعة%' then raise exception 'FAIL dreamer text in interpretation'; end if;
+  perform set_config('test.pid', pid::text, false);
+end $$;
+do $$ begin
+  begin update public_dreams set status = 'approved' where id = current_setting('test.pid')::uuid; raise exception 'FAIL user could update post';
+  exception when insufficient_privilege then null; end;
+  if (select status from public_dreams where id = current_setting('test.pid')::uuid) <> 'pending' then raise exception 'FAIL self-approved'; end if;
+end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000d');
+do $$ begin
+  if exists (select 1 from public_dreams) then raise exception 'FAIL pending post visible'; end if;
+  begin perform review_public_dream(current_setting('test.pid')::uuid, true); raise exception 'FAIL non-admin approved';
+  exception when others then if sqlerrm like 'FAIL%' then raise; end if; end;
+end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+select review_public_dream(current_setting('test.pid')::uuid, true);
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000d');
+do $$ declare pid uuid := current_setting('test.pid')::uuid; begin
+  if not exists (select 1 from public_dreams where id = pid and status = 'approved') then raise exception 'FAIL approved post hidden'; end if;
+  begin perform user_id from public_dreams where id = pid; raise exception 'FAIL dreamer id readable';
+  exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+do $$ begin
+  if not exists (select 1 from notifications where user_id = '00000000-0000-0000-0000-00000000000c'
+                  and title = '🌙 Your dream was published in "Interpreted dreams"') then raise exception 'FAIL english decision notification'; end if;
+  if not exists (select 1 from notifications where user_id = '00000000-0000-0000-0000-00000000000b'
+                  and title = '🌙 نُشر تفسيرك في «رؤى مفسَّرة»') then raise exception 'FAIL interpreter notification'; end if;
+end $$;
+select set_config('request.jwt.claim.sub', '', false), set_config('request.jwt.claim.role', 'anon', false);
+set role anon;
+do $$ begin
+  if not exists (select 1 from public_dreams where status = 'approved') then raise exception 'FAIL anon feed'; end if;
+end $$;
+reset role;
+update profiles set allow_public_feed = false where id = '00000000-0000-0000-0000-00000000000b';
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000d');
+do $$ begin
+  if exists (select 1 from public_dreams) then raise exception 'FAIL opted-out interpreter post visible'; end if;
+end $$;
+reset role;
+update profiles set allow_public_feed = true where id = '00000000-0000-0000-0000-00000000000b';
+update profiles set locale = 'ar' where id = '00000000-0000-0000-0000-00000000000c';
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+do $$ declare pid uuid := current_setting('test.pid')::uuid; begin
+  perform delete_my_public_dream(pid);
+  if exists (select 1 from public_dreams where id = pid) then raise exception 'FAIL withdraw'; end if;
+  raise notice 'ok 27: public feed';
+end $$;
 reset role;
 select housekeeping();
 \echo ALL FLOW TESTS PASSED

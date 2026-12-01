@@ -4,6 +4,7 @@ import { Alert, FlatList, View } from "react-native";
 import { Badge, Button, Card, Empty, Input, Row, StarPicker, Txt } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { useFeatures } from "@/lib/features";
+import { shareToFeed } from "@/lib/feed";
 import { money, timeAgo } from "@/lib/format";
 import { serviceKindLabel, t } from "@/lib/i18n";
 import { supabase } from "@/lib/supabase";
@@ -24,7 +25,7 @@ export default function Orders() {
   const load = useCallback(async () => {
     setRefreshing(true);
     const { data } = await supabase.from("orders")
-      .select("*, services(title), mofaser:profiles!orders_mofaser_id_fkey(display_name), reviews(rating), fulfilled_stories(id, status)")
+      .select("*, services(title), mofaser:profiles!orders_mofaser_id_fkey(display_name), reviews(rating), fulfilled_stories(id, status), public_dreams(id, status)")
       .eq(isMofaser ? "mofaser_id" : "user_id", profile!.id)
       .or("status.neq.pending_payment,payment_method.eq.bank_transfer")
       .order("created_at", { ascending: false }).limit(100);
@@ -93,6 +94,9 @@ export default function Orders() {
             {!isMofaser && o.dream_fulfilled_at && features.fulfilled_stories ? (o.fulfilled_stories
               ? <Button title={`✨ ${t(`storyStatus_${o.fulfilled_stories.status}` as any)}`} variant="ghost" onPress={() => router.push(`/stories/${o.fulfilled_stories.id}`)} />
               : <Button title={`✨ ${t("shareStory")}`} onPress={() => router.push({ pathname: "/stories/share", params: { orderId: o.id } })} />) : null}
+            {!isMofaser && ["answered", "completed"].includes(o.status) && features.public_feed ? (o.public_dreams
+              ? <Button title={t(`feedStatus_${o.public_dreams.status}` as any)} variant="ghost" onPress={() => router.push(`/feed/${o.public_dreams.id}`)} />
+              : <Button title={t("feedShare")} variant="secondary" onPress={() => shareToFeed(o.id, (pid) => { load(); router.push(`/feed/${pid}`); })} />) : null}
             {!isMofaser && o.status !== "pending_payment" && features.complaints ? (
               <Button title={t("fileComplaint")} variant="ghost" onPress={() => router.push({ pathname: "/complaints/new", params: { orderId: o.id } })} />) : null}
           </Row>

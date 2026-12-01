@@ -12,6 +12,8 @@ export function routeFromNotificationData(data: Record<string, any> | undefined)
       return data.conversation_id ? router.navigate(`/chat/${data.conversation_id}`) : router.navigate("/orders");
     case "offer":
       return router.navigate(`/mofaser/${data.mofaser_id}?offer=${data.offer_id}`);
+    case "public_dream":
+      return router.navigate(`/feed/${data.post_id}`);
     case "story":
       return router.navigate(`/stories/${data.story_id}`);
     case "complaint":

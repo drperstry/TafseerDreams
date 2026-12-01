@@ -28,6 +28,8 @@ export interface Profile {
   daily_free_quota: number | null;
   fulfilled_count: number;
   profile_views: number;
+  /** interpreter consents to dreamers publishing their interpretations in the public feed */
+  allow_public_feed: boolean;
 }
 
 export interface Service {
