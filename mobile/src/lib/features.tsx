@@ -7,12 +7,13 @@ export const FEATURE_KEYS = [
   "new_orders", "text_orders", "voice_calls", "express", "offers",
   "follows", "reviews", "mofaser_applications", "support_tickets", "passkeys", "google_signin",
   "phone_signin", "bank_transfer", "complaints", "fulfilled_stories", "bundles", "ai_summary", "symbols", "public_feed", "speed_tiers",
+  "mada",
 ] as const;
 export type FeatureKey = (typeof FEATURE_KEYS)[number];
 export type Features = Record<FeatureKey, boolean>;
 
-// Until the row loads: everything on except switches that default to off in SQL.
-const allOn = { ...Object.fromEntries(FEATURE_KEYS.map((k) => [k, true])), ai_summary: false } as Features;
+// Until the row loads: everything on except switches that default to off in SQL (ai_summary, mada).
+const allOn = { ...Object.fromEntries(FEATURE_KEYS.map((k) => [k, true])), ai_summary: false, mada: false } as Features;
 
 /** Turn an app_settings row into feature switches; missing columns count as on. */
 export function featuresFromSettings(row: Record<string, unknown> | null | undefined): Features {

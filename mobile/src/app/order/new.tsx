@@ -6,6 +6,8 @@ import { APP_NAME } from "@/lib/config";
 import { useFeatures } from "@/lib/features";
 import { money } from "@/lib/format";
 import { serviceKindLabel, t, withinHoursLabel } from "@/lib/i18n";
+import { hostedReturnUrl, openHostedCheckout } from "@/lib/hosted-pay";
+import { finishMoyasarPayment } from "@/lib/moyasar";
 import { usePay } from "@/lib/pay";
 import { callFn, supabase } from "@/lib/supabase";
 import { space, useTheme } from "@/lib/theme";
@@ -32,7 +34,7 @@ export default function NewOrder() {
   const [payReady, setPayReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [discount, setDiscount] = useState(0);
-  const [method, setMethod] = useState<"wallet" | "card" | "bank_transfer" | null>(null);
+  const [method, setMethod] = useState<"wallet" | "card" | "bank_transfer" | "mada" | null>(null);
   const [credits, setCredits] = useState(0);
   const [useCredit, setUseCredit] = useState(true);
   const [tiers, setTiers] = useState<ServiceTier[]>([]);
@@ -79,10 +81,12 @@ export default function NewOrder() {
     });
   }, [serviceId, offerId, pay.isSupported]);
 
-  const methods = [
+  const methods: { key: "wallet" | "card" | "bank_transfer" | "mada"; label: string; icon?: keyof typeof Ionicons.glyphMap }[] = [
     ...(payReady ? [{ key: "wallet" as const, label: Platform.OS === "ios" ? " Apple Pay" : "Google Pay" }] : []),
     ...(pay.cardSupported ? [{ key: "card" as const, label: `💳 ${t("payCard")}` }] : []),
     ...(features.bank_transfer ? [{ key: "bank_transfer" as const, label: `🏦 ${t("payBank")}` }] : []),
+    // Moyasar hosted page: mada, Visa/Mastercard, Apple Pay, STC Pay (same flow on native and web).
+    ...(features.mada ? [{ key: "mada" as const, label: t("payMada"), icon: "card-outline" as const }] : []),
   ];
   const withCredit = features.bundles && credits > 0 && useCredit;
   // Tiers: paid single text services only, never with a bundle credit (the server checks the same).
@@ -94,7 +98,8 @@ export default function NewOrder() {
     if (dream.trim().length < 10) return Alert.alert(t("writeDream"));
     setBusy(true);
     try {
-      const res = await callFn<{ order_id: string; client_secret?: string; amount_cents?: number; currency?: string; free: boolean; bank?: Record<string, string | null> }>("payments", {
+      const returnUrl = chosen === "mada" ? hostedReturnUrl() : undefined;
+      const res = await callFn<{ order_id: string; client_secret?: string; checkout_url?: string; amount_cents?: number; currency?: string; free: boolean; bank?: Record<string, string | null> }>("payments", {
         action: "create_order",
         use_credit: withCredit || undefined,
         method: chosen === "wallet" ? (Platform.OS === "ios" ? "apple_pay" : "google_pay") : chosen ?? "card",
@@ -105,9 +110,19 @@ export default function NewOrder() {
         is_anonymous: anonymous,
         ai_summary_opt_in: features.ai_summary && aiSummary,
         dreamer_context: { [t("dreamerGender")]: gender, [t("maritalStatus")]: marital, [t("dreamTime")]: when },
+        return_url: returnUrl,
       });
       if (!res.free && chosen === "bank_transfer") {
         router.replace({ pathname: "/order/bank", params: { orderId: res.order_id, amount: String(res.amount_cents ?? 0), currency: res.currency ?? "SAR", bank: JSON.stringify(res.bank ?? {}) } });
+        return;
+      }
+      if (!res.free && chosen === "mada" && res.checkout_url) {
+        const how = await openHostedCheckout(res.checkout_url, returnUrl!);
+        if (how === "redirected") return; // web: the orders tab finishes on return
+        const outcome = await finishMoyasarPayment(res.order_id, how === "returned");
+        if (outcome === "cancelled") return;
+        Alert.alert(outcome === "paid" ? t("paymentDone") : t("payWebProcessing"));
+        router.replace("/orders");
         return;
       }
       if (!res.free) {
@@ -125,7 +140,8 @@ export default function NewOrder() {
     } catch (e: any) {
       Alert.alert(t("error"), e.message === "free_quota_reached" ? t("freeQuotaReached")
         : e.message === "no_bundle_credit" ? t("noBundleCredit")
-        : e.message === "tier_unavailable" ? t("tierUnavailable") : e.message);
+        : e.message === "tier_unavailable" ? t("tierUnavailable")
+        : e.message === "mada_unavailable" ? t("madaUnavailable") : e.message);
     } finally {
       setBusy(false);
     }
@@ -224,9 +240,9 @@ export default function NewOrder() {
           <>
             <Txt muted size={13}>{t("paymentMethod")}</Txt>
             <Row style={{ flexWrap: "wrap" }}>
-              {methods.map((m) => <Chip key={m.key} text={m.label} selected={chosen === m.key} onPress={() => setMethod(m.key)} />)}
+              {methods.map((m) => <Chip key={m.key} text={m.label} icon={m.icon} selected={chosen === m.key} onPress={() => setMethod(m.key)} />)}
             </Row>
-            <Button title={chosen === "wallet" ? pay.buttonTitle : chosen === "card" ? t("payCardButton") : t("payBankButton")}
+            <Button title={chosen === "wallet" ? pay.buttonTitle : chosen === "card" ? t("payCardButton") : chosen === "mada" ? t("payMadaButton") : t("payBankButton")}
               onPress={submit} loading={busy} disabled={!chosen} />
           </>
         )}

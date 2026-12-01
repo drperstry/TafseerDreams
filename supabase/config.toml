@@ -32,6 +32,9 @@ auth_token = "env(TWILIO_AUTH_TOKEN)"
 [functions.stripe-webhook]
 verify_jwt = false
 
+[functions.moyasar-webhook]
+verify_jwt = false
+
 [functions.passkey]
 verify_jwt = false
 

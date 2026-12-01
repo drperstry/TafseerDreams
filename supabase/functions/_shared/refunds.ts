@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { stripe } from "./stripe.ts";
+import { refundMoyasarOrder } from "./moyasar.ts";
 
 export async function refundOrder(db: SupabaseClient, orderId: string, reason: string): Promise<void> {
   const { data: order } = await db.from("orders").select("*").eq("id", orderId).single();
@@ -13,8 +14,12 @@ export async function refundOrder(db: SupabaseClient, orderId: string, reason: s
   const partial = amount < order.price_cents;
 
   // Bank transfers have no card processor: an admin must send the money back by hand.
-  const manual = amount > 0 && !order.payment_intent_id;
-  if (amount > 0 && order.payment_intent_id) {
+  const moyasar = order.payment_provider === "moyasar" && !!order.provider_payment_id;
+  const manual = amount > 0 && !order.payment_intent_id && !moyasar;
+  if (amount > 0 && moyasar) {
+    // Mada / Moyasar: refunds only what is still unrefunded, so a retry is safe.
+    await refundMoyasarOrder(order.provider_payment_id, amount);
+  } else if (amount > 0 && order.payment_intent_id) {
     // Idempotent at Stripe, so a retry after a failure below is safe.
     await stripe.refunds.create(
       {

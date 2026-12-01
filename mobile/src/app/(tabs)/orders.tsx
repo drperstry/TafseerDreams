@@ -1,12 +1,13 @@
-import { router, useFocusEffect } from "expo-router";
-import { useCallback, useState } from "react";
-import { Alert, FlatList, View } from "react-native";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Alert, FlatList, Platform, View } from "react-native";
 import { Badge, Button, Card, Empty, Input, Row, StarPicker, Txt } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { useFeatures } from "@/lib/features";
 import { shareToFeed } from "@/lib/feed";
 import { money, timeAgo } from "@/lib/format";
 import { serviceKindLabel, t, withinHoursLabel } from "@/lib/i18n";
+import { finishMoyasarPayment } from "@/lib/moyasar";
 import { supabase } from "@/lib/supabase";
 import { space } from "@/lib/theme";
 
@@ -33,6 +34,23 @@ export default function Orders() {
     setRefreshing(false);
   }, [isMofaser, profile]);
   useFocusEffect(useCallback(() => { load(); }, [load]));
+
+  // Web: back from the Moyasar (mada) page with ?pay_order=…&moyasar=success|back.
+  const { pay_order: payOrder, moyasar } = useLocalSearchParams<{ pay_order?: string; moyasar?: string }>();
+  const finished = useRef<string | null>(null);
+  useEffect(() => {
+    if (Platform.OS !== "web" || !payOrder || !moyasar || finished.current === payOrder) return;
+    finished.current = payOrder;
+    router.setParams({ pay_order: undefined, moyasar: undefined });
+    finishMoyasarPayment(payOrder, moyasar === "success")
+      .then((o) => {
+        if (o === "paid") Alert.alert(t("paymentDone"));
+        else if (o === "pending") Alert.alert(t("payWebProcessing"));
+        else Alert.alert(t("madaNotCompleted"));
+        load();
+      })
+      .catch((e) => Alert.alert(t("error"), e.message));
+  }, [payOrder, moyasar, load]);
 
   async function markFulfilled(id: string) {
     const { error } = await supabase.rpc("mark_dream_fulfilled", { oid: id });

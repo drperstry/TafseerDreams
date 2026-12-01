@@ -68,7 +68,7 @@ supabase secrets set STRIPE_SECRET_KEY=sk_... STRIPE_WEBHOOK_SECRET=whsec_... \
   PASSKEY_ORIGINS="https://tafseer.app,android:apk-key-hash:<hash>" \
   APP_LINK_BASE=tafseer:// EXPO_ACCESS_TOKEN=...
 supabase functions deploy payments push passkey calls account maintenance
-supabase functions deploy stripe-webhook whatsapp --no-verify-jwt
+supabase functions deploy stripe-webhook moyasar-webhook whatsapp --no-verify-jwt
 ```
 In Auth → Email Templates, make the "Magic Link" template show `{{ .Token }}` so users get a 6-digit code.
 
@@ -96,7 +96,7 @@ After that, admins assign every other role inside the app.
 - Turn on Connect (Express) so mofasers get paid out automatically.
 - Add a webhook to `https://<ref>.supabase.co/functions/v1/stripe-webhook` for these events: `payment_intent.succeeded`, `payment_intent.canceled`, `charge.dispute.created`.
 - App Store: consultations are *real-time person-to-person services* (guideline 3.1.3(d)), so Apple Pay can be used instead of In-App Purchase.
-- Saudi alternative: Moyasar or HyperPay also support Apple Pay and mada. Only `payments/index.ts` and `stripe-webhook` would need swapping.
+- Saudi alternative: Moyasar (mada, Visa/Mastercard, Apple Pay, STC Pay) is built in as an extra method behind the `feature_mada` switch — see docs/KEYS_SETUP.md.
 
 ### 3. Passkeys
 Host `https://<PASSKEY_RP_ID>/.well-known/apple-app-site-association` (with `webcredentials.apps: ["<TEAMID>.app.tafseer.mobile"]`) and `/.well-known/assetlinks.json` for Android.

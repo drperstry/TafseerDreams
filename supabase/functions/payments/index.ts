@@ -9,6 +9,7 @@ import { computeCommission, isChargeable, resolveTierPrice } from "../_shared/pr
 import { stripe } from "../_shared/stripe.ts";
 import { activateOrder } from "../_shared/orders.ts";
 import { refundOrder } from "../_shared/refunds.ts";
+import { cancelMoyasarInvoice, createMoyasarCheckout, settleMoyasarOrder } from "../_shared/moyasar.ts";
 
 serve(async (req, body) => {
   const db = admin();
@@ -19,9 +20,10 @@ serve(async (req, body) => {
       const { service_id, dream_text, dreamer_context, offer_id, is_anonymous } = body;
       // use_credit: pay with a prepaid bundle credit (SQL trigger orders_bundle_redeem takes one or rejects).
       const useCredit = body.use_credit === true;
-      const method: string = ["apple_pay", "google_pay", "card", "bank_transfer"].includes(body.method) ? body.method : "apple_pay";
+      const method: string = ["apple_pay", "google_pay", "card", "bank_transfer", "mada"].includes(body.method) ? body.method : "apple_pay";
       if (useCredit) await requireFeature(db, "bundles");
       else if (method === "bank_transfer") await requireFeature(db, "bank_transfer");
+      else if (method === "mada") await requireFeature(db, "mada");
       if (typeof dream_text !== "string" || dream_text.trim().length < 10) throw new HttpError(400, "dream_text too short");
       const context = cleanContext(dreamer_context);
 
@@ -114,6 +116,13 @@ serve(async (req, body) => {
         });
       }
 
+      if (method === "mada") {
+        // Moyasar hosted invoice (mada, Visa/Mastercard, Apple Pay, STC Pay); moyasar-webhook activates.
+        const checkout = await createMoyasarCheckout(db, { id: order.id, price_cents: c.priceCents, currency: settings.currency },
+          service.title ?? "تفسير رؤيا", body.return_url);
+        return json({ order_id: order.id, free: false, amount_cents: c.priceCents, currency: settings.currency, ...checkout });
+      }
+
       // Destination charge when the mofaser finished Connect onboarding: Stripe
       // splits funds automatically (no manual payout work = lower ops cost).
       const intent = await stripe.paymentIntents.create({
@@ -190,7 +199,24 @@ serve(async (req, body) => {
       return json({ ok: true });
     }
 
+    case "sync_moyasar": {
+      // The dreamer came back from the Moyasar page: read the invoice once (no polling).
+      const { data: o } = await db.from("orders")
+        .select("id, status, user_id, price_cents, currency, payment_provider, provider_payment_id")
+        .eq("id", body.order_id).eq("user_id", caller.user.id).eq("payment_provider", "moyasar").maybeSingle();
+      if (!o) throw new HttpError(404, "order not found");
+      return json({ status: await settleMoyasarOrder(db, o) });
+    }
+
     case "cancel_pending": {
+      const { data: mo } = await db.from("orders")
+        .select("id, status, user_id, price_cents, currency, payment_provider, provider_payment_id")
+        .eq("id", body.order_id).eq("user_id", caller.user.id).eq("payment_provider", "moyasar").maybeSingle();
+      if (mo?.status === "pending_payment" && mo.provider_payment_id) {
+        // Paid already (closed the page before the redirect)? Then activate instead of cancelling.
+        if (await settleMoyasarOrder(db, mo) !== "pending_payment") return json({ ok: true, paid: true });
+        await cancelMoyasarInvoice(mo.provider_payment_id);
+      }
       const { data: rows } = await db.from("orders").update({ status: "cancelled" })
         .eq("id", body.order_id).eq("user_id", caller.user.id).eq("status", "pending_payment").select("payment_intent_id");
       const pi = rows?.[0]?.payment_intent_id;

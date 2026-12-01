@@ -476,6 +476,12 @@ const ar = {
   reassignPick: "اختر مفسراً آخر لرؤياك. نص الرؤيا محفوظ ويمكنك تعديله.",
   reassignNone: "لا يوجد مفسرون متاحون الآن. حاول لاحقاً.",
   changeInterpreter: "تغيير المفسر",
+  // Mada / Moyasar
+  feat_mada: "الدفع بمدى والبطاقات السعودية (ميسر)",
+  payMada: "مدى / بطاقة سعودية",
+  payMadaButton: "ادفع عبر مدى",
+  madaUnavailable: "الدفع بمدى غير متاح لهذا المبلغ أو العملة. اختر طريقة دفع أخرى.",
+  madaNotCompleted: "لم يكتمل الدفع، ولم يُخصم أي مبلغ. يمكنك المحاولة مرة أخرى.",
 };
 type Dict = typeof ar;
 export type TKey = keyof Dict;
@@ -953,6 +959,12 @@ const en: Dict = {
   reassignPick: "Choose another interpreter for your dream. Your dream text is kept and you can edit it.",
   reassignNone: "No interpreters are available right now. Please try again later.",
   changeInterpreter: "Change interpreter",
+  // Mada / Moyasar
+  feat_mada: "Mada and Saudi card payments (Moyasar)",
+  payMada: "mada / Saudi card",
+  payMadaButton: "Pay with mada",
+  madaUnavailable: "mada isn't available for this amount or currency. Please choose another payment method.",
+  madaNotCompleted: "The payment wasn't completed and you were not charged. You can try again.",
 };
 const dicts = { ar, en };
 export type Locale = keyof typeof dicts;
