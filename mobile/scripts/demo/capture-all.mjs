@@ -43,8 +43,11 @@ function serve(dir) {
     const p = decodeURIComponent(new URL(req.url, "http://x").pathname);
     let file = join(dir, p);
     if (!file.startsWith(dir) || !existsSync(file) || statSync(file).isDirectory()) {
-      const html = join(dir, `${p.replace(/\/$/, "")}.html`);
-      file = existsSync(html) ? html : join(dir, "index.html");
+      // Route like Vercel (cleanUrls + rewrites): /a -> a.html or a/index.html; /a/<id> -> a/[id].html.
+      const clean = p.replace(/\/$/, "");
+      const parent = clean.slice(0, clean.lastIndexOf("/"));
+      const candidates = [join(dir, `${clean}.html`), join(dir, clean, "index.html"), join(dir, `${parent}/[id].html`)];
+      file = candidates.find((c) => existsSync(c) && statSync(c).isFile()) ?? join(dir, "index.html");
     }
     res.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream" });
     res.end(readFileSync(file));

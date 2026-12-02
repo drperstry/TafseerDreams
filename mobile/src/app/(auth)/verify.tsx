@@ -2,12 +2,15 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { Alert } from "react-native";
 import { Button, Input, Screen, Txt } from "@/components/ui";
+import { useHydrated } from "@/lib/hydrated";
 import { t } from "@/lib/i18n";
 import { toLatinDigits } from "@/lib/format";
 import { supabase } from "@/lib/supabase";
 
 export default function Verify() {
   const { email, phone, channel } = useLocalSearchParams<{ email?: string; phone?: string; channel?: "whatsapp" | "sms" }>();
+  // The web prerender has no query string: show where the code went after hydration.
+  const hydrated = useHydrated();
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -40,8 +43,8 @@ export default function Verify() {
   return (
     <Screen>
       <Txt size={22} bold style={{ marginTop: 80 }}>{t("code")}</Txt>
-      {phone ? <Txt muted>{channel === "sms" ? t("codeSentSms") : t("codeSentWhatsapp")}</Txt> : null}
-      <Txt muted style={{ writingDirection: "ltr" }}>{phone ?? email}</Txt>
+      {hydrated && phone ? <Txt muted>{channel === "sms" ? t("codeSentSms") : t("codeSentWhatsapp")}</Txt> : null}
+      {hydrated ? <Txt muted style={{ writingDirection: "ltr" }}>{phone ?? email}</Txt> : null}
       <Input
         value={code}
         onChangeText={(v) => { const d = toLatinDigits(v).replace(/\D/g, "").slice(0, 8); setCode(d); if (d.length === 6) verify(d); }}

@@ -39,7 +39,7 @@ export function buildFixtures(lang = "ar") {
     avatar_url: null, bio: null, specialties: [], languages: ["ar"], is_available: true, is_verified: false,
     is_suspended: false, rating_avg: 0, rating_count: 0, followers_count: 0, completed_orders: 0,
     avg_response_minutes: null, locale: lang, years_experience: null, contact_hours: null, daily_free_quota: null,
-    fulfilled_count: 0, profile_views: 0, allow_public_feed: true,
+    fulfilled_count: 0, profile_views: 0, allow_public_feed: true, terms_accepted_at: "2026-11-01T09:00:00Z",
   };
   const mofasers = [
     {
