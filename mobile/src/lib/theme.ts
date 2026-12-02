@@ -26,6 +26,7 @@ const light = {
   bubbleMineText: "#FFFFFF",
   bubbleOther: "#FFFFFF",
   bubbleOtherText: "#1C2B36",
+  switchThumb: "#FFFFFF",
 };
 const dark: typeof light = {
   bg: "#0E161C",
@@ -50,6 +51,7 @@ const dark: typeof light = {
   bubbleMineText: "#08202A",
   bubbleOther: "#1C2A34",
   bubbleOtherText: "#E9F2F6",
+  switchThumb: "#F4F8FA",
 };
 export type Theme = typeof light;
 export const themes = { light, dark };

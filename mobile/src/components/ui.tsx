@@ -307,8 +307,8 @@ export function Toggle(props: SwitchProps) {
     <View style={{ direction: "ltr", flexShrink: 0 }}>
       <Switch
         trackColor={{ false: c.border, true: c.primary }}
-        thumbColor="#FFFFFF"
-        {...({ activeThumbColor: "#FFFFFF" } as object)}
+        thumbColor={c.switchThumb}
+        {...({ activeThumbColor: c.switchThumb } as object)}
         ios_backgroundColor={c.border}
         {...props}
       />

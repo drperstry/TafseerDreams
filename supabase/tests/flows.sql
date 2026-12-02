@@ -990,7 +990,7 @@ do $$ begin
   exception when insufficient_privilege then null; end;
   begin perform bundle_refund_cents(current_setting('test.o25')::uuid); raise exception 'FAIL client read refund amount';
   exception when insufficient_privilege then null; end;
-  begin perform start_call_session(current_setting('test.c25')::uuid, 15); raise exception 'FAIL client opened call session';
+  begin perform start_call_session(current_setting('test.c25')::uuid, 15, auth.uid()); raise exception 'FAIL client opened call session';
   exception when insufficient_privilege then null; end;
 end $$;
 -- 25b. chat pushes collapse into one unread notification per chat (10 min window)
@@ -1146,10 +1146,19 @@ do $$ declare mid uuid := '00000000-0000-0000-0000-00000000000b'; u uuid := '000
   if (select body from notifications where user_id = u order by id desc limit 1) <> 'We refunded the unused questions of your bundle' then
     raise exception 'FAIL partial refund text'; end if;
   update profiles set locale = 'ar' where id = u;
-  -- call sessions: first token opens it, later ones keep the same end
-  select * into s from start_call_session(current_setting('test.c25')::uuid, 15);
+  -- call sessions: the first participant waits (no clock), the other one starts the
+  -- paid minutes, later tokens keep the same end
+  select * into s from start_call_session(current_setting('test.c25')::uuid, 15,
+    (select user_id from orders where conversation_id = current_setting('test.c25')::uuid limit 1));
+  if s.ends_at is not null then raise exception 'FAIL call clock started before both joined'; end if;
+  select * into s from start_call_session(current_setting('test.c25')::uuid, 15,
+    (select user_id from orders where conversation_id = current_setting('test.c25')::uuid limit 1));
+  if s.ends_at is not null then raise exception 'FAIL same participant started the clock'; end if;
+  select * into s from start_call_session(current_setting('test.c25')::uuid, 15,
+    (select mofaser_id from orders where conversation_id = current_setting('test.c25')::uuid limit 1));
   if s.ends_at < now() + interval '14 minutes' or s.ends_at > now() + interval '16 minutes' then raise exception 'FAIL call session length'; end if;
-  if (select ends_at from start_call_session(current_setting('test.c25')::uuid, 60)) <> s.ends_at then raise exception 'FAIL call session reset'; end if;
+  if (select ends_at from start_call_session(current_setting('test.c25')::uuid, 60,
+      (select user_id from orders where conversation_id = current_setting('test.c25')::uuid limit 1))) <> s.ends_at then raise exception 'FAIL call session reset'; end if;
   update call_sessions set ends_at = now() - interval '1 minute';
   perform end_overdue_calls();
   -- SLA grace: in-progress orders wait sla_grace_hours after the deadline

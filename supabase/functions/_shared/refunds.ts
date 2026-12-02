@@ -28,15 +28,25 @@ export async function refundOrder(db: SupabaseClient, orderId: string, reason: s
       // Mada / Moyasar: refunds only what is still unrefunded, so a retry is safe.
       await refundMoyasarOrder(order.provider_payment_id, amount);
     } else if (amount > 0 && order.payment_intent_id) {
-      // Idempotent at Stripe, so a retry is safe.
-      await stripe.refunds.create(
-        {
-          payment_intent: order.payment_intent_id,
-          ...(partial ? { amount } : {}),
-          reverse_transfer: true, refund_application_fee: true, metadata: { reason },
-        },
-        { idempotencyKey: `refund-${orderId}` },
-      );
+      // Like Moyasar: refund only what is still unrefunded, so a retry is safe even when the
+      // prorated amount changed since the last attempt (a fixed idempotency key with a
+      // different amount is rejected by Stripe and would leave the order stuck).
+      const pi = await stripe.paymentIntents.retrieve(order.payment_intent_id);
+      const prior = await stripe.refunds.list({ payment_intent: order.payment_intent_id, limit: 100 });
+      const done = prior.data.filter((r) => r.status !== "failed" && r.status !== "canceled").reduce((n, r) => n + r.amount, 0);
+      const left = amount - done;
+      if (left > 0) {
+        await stripe.refunds.create(
+          {
+            payment_intent: order.payment_intent_id,
+            amount: left,
+            // Only destination charges (Connect) have a transfer / application fee to reverse.
+            reverse_transfer: !!pi.transfer_data, refund_application_fee: !!pi.application_fee_amount,
+            metadata: { reason },
+          },
+          { idempotencyKey: `refund-${orderId}-${done}-${left}` },
+        );
+      }
     }
   } catch (e) {
     // Release the claim and queue it for the maintenance retry.
@@ -60,7 +70,11 @@ export async function refundOrder(db: SupabaseClient, orderId: string, reason: s
   // Fixed Arabic texts: translated for English users by SQL notification triggers.
   let userTitle = "تم استرداد المبلغ";
   let userBody: string;
-  if (order.price_cents > 0 && amount === 0) {
+  if (order.price_cents === 0) {
+    // Free or bundle-credit order: no money moved (a credit goes back to the bundle in SQL).
+    userTitle = "تم إلغاء طلب";
+    userBody = reason === "sla" ? "انتهت مهلة الرد" : "ألغت الإدارة الطلب";
+  } else if (amount === 0) {
     userTitle = "تم إلغاء طلب";
     userBody = "استُخدمت الباقة بالكامل، فلا يوجد مبلغ متبقٍ للاسترداد";
   } else if (partial) {

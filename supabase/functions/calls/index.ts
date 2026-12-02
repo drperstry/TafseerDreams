@@ -41,14 +41,21 @@ serve(async (req, body) => {
     if (!order || order.service_kind !== "voice_call") throw new HttpError(403, "voice calls are not part of this service");
     if (!["paid", "in_progress", "answered"].includes(order.status)) throw new HttpError(409, "order not active");
     await requireFeature(db, "voice_calls");
+    // The paid minutes start when the second participant asks to join (start_call_session).
     const { data: sessions, error } = await db.rpc("start_call_session", {
-      conv: conversationId, minutes: order.call_minutes ?? 15,
+      conv: conversationId, minutes: order.call_minutes ?? 15, member: caller.user.id,
     });
     if (error) throw error;
-    const session = (sessions as { ends_at: string; ended_at: string | null }[] | null)?.[0];
+    const session = (sessions as { ends_at: string | null; ended_at: string | null }[] | null)?.[0];
     if (!session) throw new HttpError(500, "no call session");
-    seconds = Math.floor((new Date(session.ends_at).getTime() - Date.now()) / 1000);
-    if (session.ended_at || seconds <= 0) throw new HttpError(409, "call time used up");
+    if (session.ended_at) throw new HttpError(409, "call time used up");
+    if (session.ends_at) {
+      seconds = Math.floor((new Date(session.ends_at).getTime() - Date.now()) / 1000);
+      if (seconds <= 0) throw new HttpError(409, "call time used up");
+    } else {
+      // Waiting for the other participant: the token only needs to cover the wait to join.
+      seconds = 30 * 60;
+    }
   }
 
   const at = new AccessToken(Deno.env.get("LIVEKIT_API_KEY"), Deno.env.get("LIVEKIT_API_SECRET"), {
