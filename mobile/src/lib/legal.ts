@@ -13,7 +13,7 @@ export const LEGAL_UPDATED = "2026-12-01";
 
 const privacyAr: LegalDoc = {
   title: "سياسة الخصوصية",
-  updated: "آخر تحديث: 1 ديسمبر 2026",
+  updated: "آخر تحديث: 2 ديسمبر 2026",
   intro:
     "تشرح هذه السياسة البيانات التي يجمعها تطبيق «رموز الرؤى» وكيف نستخدمها ونحميها، وما لديك من خيارات. باستخدامك التطبيق فإنك توافق على ما ورد فيها.",
   sections: [
@@ -33,7 +33,7 @@ const privacyAr: LegalDoc = {
       h: "ما لا نجمعه",
       p: [
         "• لا يدعم التطبيق رفع الصور أو الملفات أو الرسائل الصوتية بأي شكل؛ المحادثة نصية فقط.",
-        "• المكالمات الصوتية المباشرة لا تُسجَّل ولا تُحفظ. تتم عبر خدمة LiveKit بغرفة خاصة لكل طلب وصلاحية تنتهي بانتهاء الدقائق المشتراة.",
+        "• المكالمات الصوتية المباشرة تُسجَّل صوتيًا وتُحفظ، بعد موافقة صريحة من الطرفين قبل كل مكالمة. تتم عبر خدمة LiveKit بغرفة خاصة لكل طلب، ويُحفظ التسجيل في تخزين خاص غير عام. لا يستمع إليه إلا طرفا المكالمة، وإدارة التطبيق عند الحاجة (مثل الشكاوى والنزاعات والجودة).",
         "• لا نستخدم إعلانات ولا نبيع بياناتك لأي طرف.",
       ],
     },
@@ -66,7 +66,7 @@ const privacyAr: LegalDoc = {
         "• Twilio: إرسال رمز التحقق إلى جوالك عبر واتساب أو رسالة نصية.",
         "• Meta (WhatsApp Cloud API): استقبال الشكاوى والرد عليها عبر واتساب إن تواصلت معنا من خلاله، بما في ذلك رقمك ونص رسالتك.",
         "• Expo و Apple و Google: إيصال الإشعارات إلى جهازك.",
-        "• LiveKit: نقل الصوت في المكالمات المباشرة دون تسجيل.",
+        "• LiveKit: نقل الصوت في المكالمات المباشرة وتسجيلها (بموافقة الطرفين).",
         "• Google و Apple: تسجيل الدخول بحسابك لديهما إن اخترته.",
       ],
     },
@@ -74,6 +74,7 @@ const privacyAr: LegalDoc = {
       h: "مدة الاحتفاظ",
       p: [
         "• تُحذف الإشعارات تلقائيًا بعد 120 يومًا.",
+        "• تُحذف تسجيلات المكالمات تلقائيًا بعد مدة الحفظ التي تحددها الإدارة (90 يومًا افتراضيًا).",
         "• تُحذف رموز التحقق المؤقتة لمفاتيح المرور فور انتهاء صلاحيتها.",
         "• نحتفظ بسجلات الطلبات والمدفوعات والأرباح لأغراض محاسبية ونظامية حتى بعد حذف الحساب، دون بياناتك الشخصية.",
         "• تبقى بقية البيانات ما دام حسابك قائمًا.",
@@ -108,7 +109,7 @@ const privacyAr: LegalDoc = {
 
 const privacyEn: LegalDoc = {
   title: "Privacy policy",
-  updated: "Last updated: 1 December 2026",
+  updated: "Last updated: 2 December 2026",
   intro:
     "This policy explains what data the “رموز الرؤى” app collects, how we use and protect it, and the choices you have. By using the app you agree to it.",
   sections: [
@@ -128,7 +129,7 @@ const privacyEn: LegalDoc = {
       h: "What we don't collect",
       p: [
         "• The app has no image, file or voice-note uploads of any kind; chat is text only.",
-        "• Live voice calls are not recorded or stored. They run through LiveKit in a private room per order, with access that ends when the purchased minutes end.",
+        "• Live voice calls are recorded and stored, after both participants give explicit consent before each call. They run through LiveKit in a private room per order, and the recording is kept in private (non-public) storage. Only the two participants can listen to it, plus the app's admins when needed (complaints, disputes, quality).",
         "• We show no ads and never sell your data.",
       ],
     },
@@ -161,7 +162,7 @@ const privacyEn: LegalDoc = {
         "• Twilio: sending your sign-in code by WhatsApp or SMS.",
         "• Meta (WhatsApp Cloud API): receiving and answering complaints over WhatsApp if you contact us that way, including your number and message.",
         "• Expo, Apple and Google: delivering push notifications.",
-        "• LiveKit: carrying audio for live calls, without recording.",
+        "• LiveKit: carrying and recording audio for live calls (with both participants' consent).",
         "• Google and Apple: signing in with your account there, if you choose it.",
       ],
     },
@@ -169,6 +170,7 @@ const privacyEn: LegalDoc = {
       h: "Retention",
       p: [
         "• Notifications are deleted automatically after 120 days.",
+        "• Call recordings are deleted automatically after the retention period set by the admins (90 days by default).",
         "• Temporary passkey challenges are deleted as soon as they expire.",
         "• Order, payment and earnings records are kept for accounting and legal reasons even after account deletion, without your personal details.",
         "• Other data is kept while your account exists.",
@@ -203,7 +205,7 @@ const privacyEn: LegalDoc = {
 
 const termsAr: LegalDoc = {
   title: "شروط الاستخدام",
-  updated: "آخر تحديث: 1 ديسمبر 2026",
+  updated: "آخر تحديث: 2 ديسمبر 2026",
   intro:
     "باستخدامك تطبيق «رموز الرؤى» فإنك توافق على هذه الشروط. يربط التطبيق بين أصحاب الرؤى ومفسّرين مستقلين، ويتولى الدفع والمحادثة بينهم.",
   sections: [
@@ -245,7 +247,7 @@ const termsAr: LegalDoc = {
       p: [
         "• تبقى رؤاك ورسائلك ملكًا لك، وتمنحنا إذنًا بمعالجتها لتقديم الخدمة فقط.",
         "• عند مشاركة قصة في «رؤى تحققت» فإنك تأذن بنشرها دون اسمك بعد المراجعة، ويمكنك حذفها لاحقًا.",
-        "• التطبيق نصي فقط ولا يدعم رفع الصور أو الملفات أو الرسائل الصوتية. المكالمات المباشرة لا تُسجَّل.",
+        "• التطبيق نصي فقط ولا يدعم رفع الصور أو الملفات أو الرسائل الصوتية. المكالمات المباشرة تُسجَّل وتُحفظ بعد موافقة الطرفين.",
       ],
     },
     {
@@ -269,7 +271,7 @@ const termsAr: LegalDoc = {
 
 const termsEn: LegalDoc = {
   title: "Terms of use",
-  updated: "Last updated: 1 December 2026",
+  updated: "Last updated: 2 December 2026",
   intro:
     "By using the “رموز الرؤى” app you agree to these terms. The app connects dreamers with independent interpreters and handles payment and chat between them.",
   sections: [
@@ -311,7 +313,7 @@ const termsEn: LegalDoc = {
       p: [
         "• Your dreams and messages remain yours; you allow us to process them only to provide the service.",
         "• When you share a “Dreams that came true” story, you allow us to publish it without your name after review; you can delete it later.",
-        "• The app is text-only, with no image, file or voice-note uploads. Live calls are not recorded.",
+        "• The app is text-only, with no image, file or voice-note uploads. Live calls are recorded and kept, after both participants consent.",
       ],
     },
     {
@@ -338,7 +340,7 @@ const termsEn: LegalDoc = {
 // Must match supabase/functions/account (delete_account).
 const deleteAr: LegalDoc = {
   title: "حذف الحساب",
-  updated: "آخر تحديث: 1 ديسمبر 2026",
+  updated: "آخر تحديث: 2 ديسمبر 2026",
   intro: "يمكنك حذف حسابك في «رموز الرؤى» بنفسك في أي وقت، من التطبيق أو من موقع الويب، دون التواصل معنا.",
   sections: [
     {
@@ -376,7 +378,7 @@ const deleteAr: LegalDoc = {
 
 const deleteEn: LegalDoc = {
   title: "Delete your account",
-  updated: "Last updated: 1 December 2026",
+  updated: "Last updated: 2 December 2026",
   intro: "You can delete your “رموز الرؤى” account yourself at any time, in the app or on the website, without contacting us.",
   sections: [
     {

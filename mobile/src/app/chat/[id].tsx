@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, FlatList, KeyboardAvoidingView, Platform, Pressable, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Badge, Button, Row, Txt, IconText } from "@/components/ui";
+import { CallRecordings } from "@/components/recordings";
 import { useAuth } from "@/lib/auth";
 import { useFeatures } from "@/lib/features";
 import { shareToFeed } from "@/lib/feed";
@@ -251,6 +252,7 @@ export default function Chat() {
         </View>
       ) : null}
 
+      <View style={{ marginHorizontal: space(3), marginTop: space(1) }}><CallRecordings conversationId={id} /></View>
       <FlatList
         ref={listRef}
         inverted

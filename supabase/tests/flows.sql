@@ -1434,6 +1434,44 @@ select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
 select unblock_user('00000000-0000-0000-0000-00000000000b');
 reset role;
 do $$ begin raise notice 'ok 36: security follow-ups'; end $$;
+-- 37. call recording: private bucket, members + admins read recordings, clients can't write
+reset role;
+insert into call_recordings (conversation_id, storage_path, status)
+values ('00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-0000000000c1/test.ogg', 'ready');
+insert into call_consents (conversation_id, user_id) values ('00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-00000000000c');
+do $$ begin
+  if not exists (select 1 from storage.buckets where id = 'call-recordings' and public = false) then raise exception 'FAIL recordings bucket'; end if;
+  if not (select feature_call_recording from app_settings where id = 1) then raise exception 'FAIL recording switch default'; end if;
+end $$;
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+do $$ begin
+  if not exists (select 1 from call_recordings where conversation_id = '00000000-0000-0000-0000-0000000000c1') then raise exception 'FAIL member cannot see recording'; end if;
+  if not exists (select 1 from call_consents where user_id = auth.uid()) then raise exception 'FAIL own consent hidden'; end if;
+  begin insert into call_recordings (conversation_id, storage_path) values ('00000000-0000-0000-0000-0000000000c1', 'x.ogg'); raise exception 'FAIL client wrote recording';
+  exception when insufficient_privilege then null; end;
+  begin insert into call_consents (conversation_id, user_id) values ('00000000-0000-0000-0000-0000000000c1', auth.uid()); raise exception 'FAIL client wrote consent';
+  exception when insufficient_privilege then null; end;
+end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000d');
+do $$ begin
+  if exists (select 1 from call_recordings) then raise exception 'FAIL outsider sees recordings'; end if;
+  if exists (select 1 from call_consents) then raise exception 'FAIL outsider sees consents'; end if;
+end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+do $$ begin
+  if not exists (select 1 from call_recordings) then raise exception 'FAIL admin cannot see recordings'; end if;
+end $$;
+reset role;
+do $$ begin
+  update app_settings set audio_retention_days = 1 where id = 1;
+  update call_recordings set created_at = now() - interval '3 days';
+  if not recordings_expired() then raise exception 'FAIL expired recordings not detected'; end if;
+  update app_settings set audio_retention_days = 90 where id = 1;
+  if recordings_expired() then raise exception 'FAIL retention ignored'; end if;
+  delete from call_recordings; delete from call_consents;
+  raise notice 'ok 37: call recording';
+end $$;
 reset role;
 select housekeeping();
 \echo ALL FLOW TESTS PASSED

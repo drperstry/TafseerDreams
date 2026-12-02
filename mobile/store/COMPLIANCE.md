@@ -23,7 +23,7 @@ Last reviewed: 2026-12-01 (migration 27).
 | **4.8 Login services** | Google sign-in is offered, so **Sign in with Apple** is shown on iOS. It uses the official `AppleAuthenticationButton` (black in light mode, white in dark mode), sits above Google, asks only for name and email (the email can be hidden), and saves the name to `display_name` on the first sign-in. The admin switch `feature_apple_signin` must stay on while Google is on. | `src/lib/apple.ts`, `src/components/AppleSignInButton.tsx`, `app.config.ts` (`ios.usesAppleSignIn`), `docs/KEYS_SETUP.md` §6b |
 | **5.1.1(i) Privacy policy** | Public `/privacy`, linked from sign-in, Profile and the store listing. It names every processor: Supabase, Stripe, Moyasar, Twilio, Meta WhatsApp, Expo/Apple/Google push, LiveKit, Anthropic (AI summary), Google/Apple sign-in. | `src/lib/legal.ts`, `src/app/privacy.tsx` |
 | **5.1.1(v) Account deletion** | Profile → Delete account deletes the account in the app (after active orders finish). The public `/delete-account` page explains what is deleted and what is kept, and how to delete on the web. For Sign in with Apple accounts, deletion also revokes the Apple tokens (`appleid.apple.com/auth/revoke`) using the refresh token kept from sign-in (`apple_tokens`, server-only; needs the `APPLE_*` secrets). | `src/app/(tabs)/profile.tsx`, `supabase/functions/account/index.ts`, `src/app/delete-account.tsx`, `supabase/functions/_shared/apple.ts` |
-| **5.1.1 Purpose strings** | Microphone: live voice consultations, calls not recorded (ar + en). Camera: needed only because the WebRTC binary links camera APIs; the string says the camera is not used. The Face ID string was removed because SecureStore biometrics are not used. | `app.config.ts`, `locales/*.json` |
+| **5.1.1 Purpose strings** | Microphone: live voice consultations, calls recorded with consent (ar + en). Camera: needed only because the WebRTC binary links camera APIs; the string says the camera is not used. The Face ID string was removed because SecureStore biometrics are not used. | `app.config.ts`, `locales/*.json` |
 | **5.1.2(i) Data shared with third-party AI** | The AI summary is off by default (`feature_ai_summary`). The dreamer turns it on per request, with a note that the dream text goes to an external AI provider. Anthropic is named in the privacy policy. | `src/app/order/new.tsx` (`aiSummaryPrivacy`), `src/lib/legal.ts` |
 | **Privacy manifest** (required since May 2024) | `NSPrivacyTracking: false`, no tracking domains. Required-reason APIs: UserDefaults CA92.1, FileTimestamp C617.1, SystemBootTime 35F9.1, DiskSpace E174.1. The collected data types match section 3. Expo, React Native and Stripe pods also ship their own manifests, which Xcode merges. | `app.config.ts` → `ios.privacyManifests` |
 | **Export compliance** | `ITSAppUsesNonExemptEncryption = false`. The app uses only HTTPS/TLS and WebRTC DTLS-SRTP, which are exempt. | `app.config.ts` → `ios.config.usesNonExemptEncryption` |
@@ -64,7 +64,7 @@ Last reviewed: 2026-12-01 (migration 27).
 | Identifiers → **User ID** | Yes | Yes | No | App Functionality | account id |
 | Identifiers → **Device ID** | Yes | Yes | No | App Functionality | push notification token |
 | Usage Data → **Product Interaction** | Yes | Yes | No | App Functionality | interpreter profile views (once per visitor per day) and response times |
-| Audio Data | **No** | — | — | — | live calls are relayed in real time by LiveKit and never recorded or stored |
+| User Content → **Audio Data** | Yes | Yes | No | App Functionality, Customer Support | live calls are recorded (with both participants' consent before each call) and kept for the participants and admins until `audio_retention_days` |
 | Location, Contacts, Health, Browsing, Search history, Sensitive info, Diagnostics, Photos/Videos | No | — | — | — | — |
 
 ## 4. Google Play Data safety answers
@@ -84,7 +84,7 @@ Last reviewed: 2026-12-01 (migration 27).
 | Financial info → Payment info | Yes (Stripe, Google Pay) | Optional (bank transfer possible) | No | App functionality, Fraud prevention |
 | Financial info → Other financial info | Yes (bank-transfer name/reference) | Optional | No | App functionality |
 | Messages → Other in-app messages | Yes | Required for consultations | No | App functionality |
-| Audio → Voice or sound recordings | Yes (live call audio) | Optional | **Yes**, streamed only, not recorded | App functionality |
+| Audio → Voice or sound recordings | Yes (live call recordings) | Optional (only if the user makes a call) | No (recordings are stored) | App functionality, Fraud prevention / dispute handling |
 | App activity → Other user-generated content | Yes | Required for orders | No | App functionality |
 | App activity → App interactions | Yes (profile views) | Required | No | Analytics (shown to interpreters) |
 | Device or other IDs | Yes (push token) | Optional | No | App functionality (notifications) |
@@ -130,7 +130,7 @@ SAFETY (Guideline 1.2)
 - Contact details in messages are masked automatically; stories and public posts are reviewed before publishing.
 
 OTHER
-- Microphone is used only during live voice calls; calls are not recorded. The camera is never used.
+- Microphone is used only during live voice calls. Calls are recorded only after each participant accepts an in-app notice ("This call is recorded") before the call; recordings are private (participants + admins) and deleted after the retention period. The camera is never used.
 - No image, file or voice-note uploads anywhere in the app.
 - Account deletion: Profile → Delete account (also explained at https://<web-domain>/delete-account).
 - Support: https://<web-domain>/help

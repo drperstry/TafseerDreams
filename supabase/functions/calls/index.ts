@@ -1,4 +1,6 @@
-// Voice calls via LiveKit (WebRTC, DTLS-SRTP encrypted). Only issued for
+// Voice calls via LiveKit (WebRTC, DTLS-SRTP encrypted). Calls are recorded with consent
+// (feature_call_recording): a token needs `consent: true`, and once both participants have
+// consented the room is recorded to Storage (_shared/recording.ts, migration 034). Only issued for
 // consultation orders bought as `voice_call`, for admin<->mofaser channels and
 // support.
 //
@@ -10,6 +12,7 @@
 // then deleted, which disconnects everyone.
 import { AccessToken, RoomServiceClient } from "npm:livekit-server-sdk@2";
 import { admin, HttpError, isServiceCall, json, requireFeature, requireUser, serve } from "../_shared/http.ts";
+import { recordingUrl, startRecording } from "../_shared/recording.ts";
 
 serve(async (req, body) => {
   const db = admin();
@@ -20,6 +23,22 @@ serve(async (req, body) => {
   }
 
   const caller = await requireUser(req, db);
+
+  if (body.action === "recording_url") {
+    // Playback for participants of the call's conversation and admins only.
+    const { data: rec } = await db.from("call_recordings").select("conversation_id, storage_path, status")
+      .eq("id", String(body.recording_id ?? "")).maybeSingle();
+    if (!rec) throw new HttpError(404, "not found");
+    if (caller.profile.role !== "admin") {
+      const { data: m } = await db.from("conversation_members").select("user_id")
+        .eq("conversation_id", rec.conversation_id).eq("user_id", caller.user.id).maybeSingle();
+      if (!m) throw new HttpError(403, "not allowed");
+    }
+    const url = rec.status === "failed" ? null : await recordingUrl(db, rec.storage_path);
+    if (!url) throw new HttpError(409, "recording_not_ready");
+    return json({ url });
+  }
+
   const conversationId: string = body.conversation_id;
 
   const { data: member } = await db.from("conversation_members").select("user_id")
@@ -34,13 +53,22 @@ serve(async (req, body) => {
     if (blocked === true) throw new HttpError(403, "user_blocked");
   }
 
+  // Calls are recorded (owner decision): each participant must accept that first.
+  const { data: recordingOn } = await db.rpc("feature_enabled", { flag: "call_recording" });
+  if (recordingOn !== false) {
+    if (body.consent !== true) throw new HttpError(412, "recording_consent_required");
+    await db.from("call_consents").insert({ conversation_id: conversationId, user_id: caller.user.id });
+  }
+
+  let orderId: string | null = null;
   let seconds = 35 * 60; // admin/support channels: 30 min + 5 min grace
   if (conv.kind === "consultation") {
-    const { data: order } = await db.from("orders").select("service_kind, status, call_minutes")
+    const { data: order } = await db.from("orders").select("id, service_kind, status, call_minutes")
       .eq("conversation_id", conversationId).single();
     if (!order || order.service_kind !== "voice_call") throw new HttpError(403, "voice calls are not part of this service");
     if (!["paid", "in_progress", "answered"].includes(order.status)) throw new HttpError(409, "order not active");
     await requireFeature(db, "voice_calls");
+    orderId = order.id;
     // The paid minutes start when the second participant asks to join (start_call_session).
     const { data: sessions, error } = await db.rpc("start_call_session", {
       conv: conversationId, minutes: order.call_minutes ?? 15, member: caller.user.id,
@@ -65,6 +93,14 @@ serve(async (req, body) => {
   });
   at.addGrant({ room: conversationId, roomJoin: true, canPublish: true, canSubscribe: true, canPublishData: false });
   const token = await at.toJwt();
+
+  // Both participants consented within the last 30 minutes: record this call.
+  if (recordingOn !== false) {
+    const { count: others } = await db.from("call_consents").select("id", { count: "exact", head: true })
+      .eq("conversation_id", conversationId).neq("user_id", caller.user.id)
+      .gt("consented_at", new Date(Date.now() - 30 * 60_000).toISOString());
+    if (others) await startRecording(db, conversationId, orderId);
+  }
 
   if (body.ring) {
     const { data: others } = await db.from("conversation_members").select("user_id")
