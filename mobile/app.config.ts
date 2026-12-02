@@ -7,7 +7,7 @@ const BUNDLE_ID = process.env.APP_BUNDLE_ID ?? "app.tafseer.mobile";
 const PASSKEY_DOMAIN = process.env.EXPO_PUBLIC_PASSKEY_RP_ID ?? "tafseer.app";
 
 // Store compliance: see store/COMPLIANCE.md (App Store Review Guidelines + Google Play policies).
-const MIC_USAGE = "Used for live voice consultations with your interpreter (calls are recorded with your consent).";
+const MIC_USAGE = "Used for live voice consultations with your interpreter (calls are not recorded).";
 // react-native-webrtc links camera APIs, so iOS needs a purpose string even though calls are voice only.
 const CAMERA_USAGE = "The app does not use your camera: live consultations are voice only.";
 

@@ -1,7 +1,7 @@
 {
   "ios": {
     "CFBundleDisplayName": "رموز الرؤى",
-    "NSMicrophoneUsageDescription": "Used for live voice consultations with your interpreter (calls are recorded with your consent).",
+    "NSMicrophoneUsageDescription": "Used for live voice consultations with your interpreter (calls are not recorded).",
     "NSCameraUsageDescription": "The app does not use your camera: live consultations are voice only."
   }
 }

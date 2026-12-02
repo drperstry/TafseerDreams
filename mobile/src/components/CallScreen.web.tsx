@@ -9,8 +9,6 @@ import { Avatar, Button, Row, Txt } from "@/components/ui";
 import { duration } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import { callFn } from "@/lib/supabase";
-import { RecordingConsent } from "@/components/recordings";
-import { useFeatures } from "@/lib/features";
 import { space, useTheme } from "@/lib/theme";
 
 export default function Call() {
@@ -22,10 +20,6 @@ export default function Call() {
   const [speaking, setSpeaking] = useState(false);
   const [micOn, setMicOn] = useState(true);
   const [elapsed, setElapsed] = useState(0);
-  // Calls are recorded: nothing connects until this participant accepts.
-  const { features } = useFeatures();
-  const [consented, setConsented] = useState(false);
-  const mustAsk = features.call_recording && !consented;
 
   const ended = useRef(false);
   // Leaving fires Disconnected too: go back once, or the chat screen is popped as well.
@@ -33,7 +27,6 @@ export default function Call() {
   const end = () => { leave(); room.current?.disconnect(); };
 
   useEffect(() => {
-    if (mustAsk) return;
     let active = true;
     const r = new Room({ adaptiveStream: false, dynacast: false });
     room.current = r;
@@ -48,7 +41,7 @@ export default function Call() {
       .on(RoomEvent.Disconnected, () => { if (active) leave(); });
     (async () => {
       try {
-        const res = await callFn<{ token: string; url: string; max_minutes: number }>("calls", { conversation_id: id, ring: true, consent: features.call_recording });
+        const res = await callFn<{ token: string; url: string; max_minutes: number }>("calls", { conversation_id: id, ring: true });
         if (!active) return;
         setMaxMinutes(res.max_minutes);
         await r.connect(res.url, res.token);
@@ -60,7 +53,7 @@ export default function Call() {
       }
     })();
     return () => { active = false; r.disconnect(); };
-  }, [id, mustAsk]);
+  }, [id]);
 
   useEffect(() => {
     if (!other) return;
@@ -78,13 +71,6 @@ export default function Call() {
   }
 
   const name = other?.name || other?.identity;
-  if (mustAsk) {
-    return (
-      <View style={{ flex: 1, backgroundColor: c.bg }}>
-        <RecordingConsent onAccept={() => setConsented(true)} onCancel={() => router.back()} />
-      </View>
-    );
-  }
   return (
     <View style={{ flex: 1, backgroundColor: c.bg, alignItems: "center", justifyContent: "space-between", paddingVertical: space(20) }}>
       <View style={{ alignItems: "center", gap: space(3) }}>

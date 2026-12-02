@@ -10,8 +10,6 @@ import { Avatar, Button, Row, Txt } from "@/components/ui";
 import { duration } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import { callFn } from "@/lib/supabase";
-import { RecordingConsent } from "@/components/recordings";
-import { useFeatures } from "@/lib/features";
 import { space, useTheme } from "@/lib/theme";
 
 registerGlobals();
@@ -58,18 +56,13 @@ export default function Call() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const c = useTheme();
   const [conn, setConn] = useState<{ token: string; url: string; max_minutes: number } | null>(null);
-  // Calls are recorded: nothing connects until this participant accepts.
-  const { features } = useFeatures();
-  const [consented, setConsented] = useState(false);
-  const mustAsk = features.call_recording && !consented;
 
   useEffect(() => {
-    if (mustAsk) return;
     let active = true;
     (async () => {
       try {
         await AudioSession.startAudioSession();
-        const res = await callFn<{ token: string; url: string; max_minutes: number }>("calls", { conversation_id: id, ring: true, consent: features.call_recording });
+        const res = await callFn<{ token: string; url: string; max_minutes: number }>("calls", { conversation_id: id, ring: true });
         if (active) setConn(res);
       } catch (e: any) {
         Alert.alert(t("error"), e.message);
@@ -80,7 +73,7 @@ export default function Call() {
       active = false;
       AudioSession.stopAudioSession();
     };
-  }, [id, mustAsk]);
+  }, [id]);
 
   // Hanging up also fires onDisconnected: go back once, or the chat screen is popped as well.
   const ended = useRef(false);
@@ -88,9 +81,7 @@ export default function Call() {
 
   return (
     <SafeAreaView edges={["top", "bottom", "left", "right"]} style={{ flex: 1, backgroundColor: c.bg }}>
-      {mustAsk ? (
-        <RecordingConsent onAccept={() => setConsented(true)} onCancel={() => router.back()} />
-      ) : conn ? (
+      {conn ? (
         <LiveKitRoom serverUrl={conn.url} token={conn.token} connect audio video={false} onDisconnected={end}
           options={{ adaptiveStream: false, dynacast: false }}>
           <CallUI maxMinutes={conn.max_minutes} onEnd={end} />

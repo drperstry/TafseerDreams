@@ -40,7 +40,7 @@ Interpret your dreams with trusted interpreters, privately, with auto refunds.
 **Privacy first**
 • Requests are anonymous by default; your email and phone are never shared with interpreters.
 • Contact details in messages are masked automatically.
-• Voice calls are recorded and kept for both participants, with their consent; there are no image or file uploads.
+• Voice calls are not recorded, and there are no image or file uploads.
 
 **On-time guarantee**
 If the interpreter doesn't reply within the promised time, you're refunded in full automatically.
@@ -61,5 +61,5 @@ Full text to paste (and the reasoning behind it): `store/COMPLIANCE.md` → "App
 - Sign-in uses a one-time code: use the Supabase test phone number(s) with a fixed code (Supabase → Auth → Providers → Phone → Test OTPs) for a test dreamer and a test interpreter, and enter them in App Store Connect. Sign in with Apple also works.
 - Payments (3.1.3(d)): every paid item is a human interpreter's personal service to one dreamer (a written interpretation, or a live voice call); bundles are prepaid interpretations by the same interpreter. Nothing digital is unlocked without a person. So card / Apple Pay / mada via Stripe and Moyasar, not In-App Purchase.
 - User-generated content (1.2): Terms with zero tolerance, report any message or user, block users (chat ⋯ menu), admins alerted on every report and review within 24 hours.
-- Voice calls (LiveKit) need microphone permission only and are recorded after both participants accept a clear notice before each call. No image or file uploads.
+- Voice calls (LiveKit) need microphone permission only and are not recorded. No image or file uploads.
 - Account deletion: Profile → Delete account (also explained at `/delete-account`).
