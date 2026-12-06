@@ -402,7 +402,22 @@ export function buildFixtures(lang = "ar") {
       "google_signin", "phone_signin", "bank_transfer", "complaints", "fulfilled_stories", "bundles", "ai_summary", "symbols", "public_feed", "speed_tiers", "mada"].map((k) => [`feature_${k}`, true])),
   }];
 
+  // Admin request detail joins parties by alias (u = dreamer, m = interpreter).
+  const allProfiles = [...mofasers, ...users, ...admins];
+  const profileById = (id) => allProfiles.find((p) => p.id === id);
+  for (const o of orders) {
+    o.u = o.u ?? { id: o.user_id, display_name: profileById(o.user_id)?.display_name ?? "—" };
+    o.m = o.m ?? { id: o.mofaser_id, display_name: profileById(o.mofaser_id)?.display_name ?? "—" };
+    o.services = o.services ?? { title: services.find((x) => x.id === o.service_id)?.title ?? null };
+  }
+  const admin_audit_log = [
+    { id: 3, admin_id: ids.a1, action: "order.extend_deadline", target_type: "order", target_id: "o7", details: { from_status: "in_progress", hours: 24 }, created_at: ago(2 * HOUR), admin: { display_name: profileById(ids.a1)?.display_name } },
+    { id: 2, admin_id: ids.a1, action: "settings.update", target_type: "app_settings", target_id: "1", details: { feature_mada: { from: false, to: true } }, created_at: ago(DAY), admin: { display_name: profileById(ids.a1)?.display_name } },
+    { id: 1, admin_id: ids.a1, action: "user.update", target_type: "profile", target_id: ids.m1, details: { is_verified: true }, created_at: ago(3 * DAY), admin: { display_name: profileById(ids.a1)?.display_name } },
+  ];
+
   const tables = {
+    admin_audit_log,
     profiles: [...mofasers, ...users, ...admins],
     services, service_tiers, orders, conversations, conversation_members, messages, fulfilled_stories, story_favorites,
     public_dreams, dream_symbols, reviews, follows, offers, call_slots, ledger_entries, notifications, complaints,
@@ -440,6 +455,26 @@ export function buildFixtures(lang = "ar") {
     my_conversations: (_a, ctx) => myConversations(ctx.uid),
     suggest_mofasers: (a) => [{ id: ids.m1, response_minutes: 35 }, { id: ids.m3, response_minutes: 25 }, { id: ids.m2, response_minutes: 50 }, { id: ids.m5, response_minutes: 90 }].slice(0, a?.lim ?? 3),
     free_quota_left: () => 2,
+    admin_order_counts: () => {
+      const c = { total: orders.length, overdue: orders.filter((o) => ["paid", "in_progress"].includes(o.status) && o.due_at && Date.parse(o.due_at) < Date.now()).length,
+        bank_waiting: orders.filter((o) => o.status === "pending_payment" && o.payment_method === "bank_transfer").length };
+      for (const o of orders) c[o.status] = (c[o.status] ?? 0) + 1;
+      return c;
+    },
+    admin_search_orders: (a) => {
+      const term = (a?.q ?? "").toLowerCase();
+      return orders
+        .filter((o) => !a?.statuses || a.statuses.includes(o.status))
+        .filter((o) => !a?.overdue || (["paid", "in_progress"].includes(o.status) && o.due_at && Date.parse(o.due_at) < Date.now()))
+        .filter((o) => !term || [o.id, o.u?.display_name, o.m?.display_name, o.services?.title].some((v) => String(v ?? "").toLowerCase().includes(term)))
+        .map((o) => ({ id: o.id, status: o.status, created_at: o.created_at, paid_at: o.paid_at ?? null, due_at: o.due_at ?? null, answered_at: o.answered_at ?? null,
+          price_cents: o.price_cents, currency: o.currency ?? "SAR", payment_method: o.payment_method ?? "card", service_kind: o.service_kind, tier_hours: o.tier_hours ?? null,
+          service_title: o.services?.title ?? null, dreamer_name: o.is_anonymous ? o.u?.display_name : o.u?.display_name, interpreter_name: o.m?.display_name,
+          conversation_id: o.conversation_id ?? null, bank_submitted_at: o.bank_submitted_at ?? null,
+          is_overdue: ["paid", "in_progress"].includes(o.status) && !!o.due_at && Date.parse(o.due_at) < Date.now() }));
+    },
+    admin_order_action: (a) => orders.find((o) => o.id === a?.oid)?.status ?? "paid",
+    admin_set_feature: () => null,
     free_orders_today: () => 1,
     record_profile_view: () => null,
     record_story_read: () => null,

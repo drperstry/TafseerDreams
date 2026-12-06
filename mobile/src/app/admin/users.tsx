@@ -1,8 +1,8 @@
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Alert } from "react-native";
 import { Avatar, Badge, Button, Card, Chip, Input, Row, Screen, Txt } from "@/components/ui";
-import { timeAgo } from "@/lib/format";
+import { timeAgo, toLatinDigits } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import { supabase } from "@/lib/supabase";
 import { PROFILE_COLUMNS, type Profile, type Role } from "@/lib/types";
@@ -11,6 +11,11 @@ export default function Users() {
   const params = useLocalSearchParams<{ tab?: string }>();
   const [tab, setTab] = useState<Role | "reports">((params.tab as any) ?? "mofaser");
   const [q, setQ] = useState("");
+  const [term, setTerm] = useState("");
+  const [msg, setMsg] = useState("");
+  const [sending, setSending] = useState(false);
+  // Search as you type (debounced).
+  useEffect(() => { const h = setTimeout(() => setTerm(q.trim()), 350); return () => clearTimeout(h); }, [q]);
   const [rows, setRows] = useState<Profile[]>([]);
   const [overrides, setOverrides] = useState<Record<string, number | null>>({});
   const [reports, setReports] = useState<any[]>([]);
@@ -25,7 +30,7 @@ export default function Users() {
       return;
     }
     let query = supabase.from("profiles").select(PROFILE_COLUMNS).eq("role", tab).order("created_at", { ascending: false }).limit(100);
-    if (q.trim()) query = query.ilike("display_name", `%${q.trim()}%`);
+    if (term) query = query.ilike("display_name", `%${term.replace(/[%_]/g, "")}%`);
     const { data } = await query;
     const list = (data as unknown as Profile[]) ?? [];
     setRows(list);
@@ -34,13 +39,22 @@ export default function Users() {
       const { data: o } = await supabase.rpc("admin_commission_overrides", { ids: list.map((p) => p.id) });
       setOverrides(Object.fromEntries(((o as { id: string; commission_override: number | null }[]) ?? []).map((r) => [r.id, r.commission_override])));
     }
-  }, [tab, q]);
+  }, [tab, term]);
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
+  function confirmThen(title: string, run: () => Promise<void>) {
+    Alert.alert(title, t("reqConfirmBody"), [{ text: t("cancel"), style: "cancel" }, { text: t("confirm"), onPress: () => { run(); } }]);
+  }
   async function setRole(id: string, role: Role) {
     const { error } = await supabase.rpc("set_user_role", { target: id, new_role: role });
     if (error) Alert.alert(t("error"), error.message);
     load();
+  }
+  function saveOverride(id: string) {
+    const raw = toLatinDigits(override).replace(",", ".").trim();
+    const value = raw ? parseFloat(raw) : null;
+    if (value != null && !(value >= 0 && value <= 100)) return Alert.alert(t("error"), t("commissionRange"));
+    update(id, { commission_override: value });
   }
   async function update(id: string, patch: Partial<Profile> & { commission_override?: number | null }) {
     const { error } = await supabase.from("profiles").update(patch).eq("id", id);
@@ -52,12 +66,15 @@ export default function Users() {
     if (error) return Alert.alert(t("error"), error.message);
     router.push(`/chat/${data}`);
   }
+  // Works on every platform (Alert.prompt is iOS-only).
   async function notify(id: string) {
-    Alert.prompt?.(t("broadcast"), "", async (msg) => {
-      if (!msg) return;
-      const { error } = await supabase.rpc("admin_broadcast", { audience: "all", title: t("adminTitle"), body: msg, target: id });
-      Alert.alert(error ? t("error") : t("ok"), error?.message);
-    });
+    const body = msg.trim();
+    if (!body || sending) return;
+    setSending(true);
+    const { error } = await supabase.rpc("admin_broadcast", { audience: "all", title: t("adminTitle"), body: body.slice(0, 500), target: id });
+    setSending(false);
+    if (!error) setMsg("");
+    Alert.alert(error ? t("error") : t("ok"), error?.message);
   }
 
   return (
@@ -68,7 +85,7 @@ export default function Users() {
         <Chip text={t("admin")} selected={tab === "admin"} onPress={() => setTab("admin")} />
         <Chip text={t("reports")} selected={tab === "reports"} onPress={() => setTab("reports")} />
       </Row>
-      {tab !== "reports" ? <Input placeholder={t("search")} value={q} onChangeText={setQ} onSubmitEditing={load} /> : null}
+      {tab !== "reports" ? <Input placeholder={t("search")} value={q} onChangeText={setQ} accessibilityLabel={t("search")} /> : null}
 
       {tab === "reports" ? reports.map((r) => (
         <Card key={r.id}>
@@ -85,6 +102,7 @@ export default function Users() {
           <Row gap={3}>
             <Avatar uri={p.avatar_url} name={p.display_name} size={40} />
             <Txt bold style={{ flex: 1 }}>{p.display_name}</Txt>
+            {p.is_verified ? <Badge text={t("verifiedBadge")} tone="success" /> : null}
             {p.is_suspended ? <Badge text={t("suspend")} tone="danger" /> : null}
             {p.role === "mofaser" ? <Badge text={`${Number(p.rating_avg).toFixed(1)} / 5`} tone="accent" /> : null}
           </Row>
@@ -93,16 +111,22 @@ export default function Users() {
               {p.role === "mofaser" ? (
                 <Row>
                   <Input placeholder={t("commissionOverride")} value={override} onChangeText={setOverride} keyboardType="decimal-pad" style={{ minWidth: 140 }} />
-                  <Button title={t("save")} variant="secondary" onPress={() => update(p.id, { commission_override: override ? parseFloat(override) : null })} />
+                  <Button title={t("save")} variant="secondary" onPress={() => saveOverride(p.id)} />
                 </Row>
               ) : null}
               <Row style={{ flexWrap: "wrap" }}>
-                {p.role !== "mofaser" ? <Button title={t("makeMofaser")} variant="secondary" onPress={() => setRole(p.id, "mofaser")} /> : null}
-                {p.role !== "user" ? <Button title={t("makeUser")} variant="secondary" onPress={() => setRole(p.id, "user")} /> : null}
-                {p.role !== "admin" ? <Button title={t("makeAdmin")} variant="secondary" onPress={() => setRole(p.id, "admin")} /> : null}
-                <Button title={p.is_suspended ? t("unsuspend") : t("suspend")} variant="danger" onPress={() => update(p.id, { is_suspended: !p.is_suspended })} />
+                {p.role === "mofaser" ? <Button title={p.is_verified ? t("unmarkVerified") : t("markVerified")} icon="checkmark-circle-outline" variant="secondary"
+                  onPress={() => update(p.id, { is_verified: !p.is_verified })} /> : null}
+                {p.role !== "mofaser" ? <Button title={t("makeMofaser")} variant="secondary" onPress={() => confirmThen(t("makeMofaser"), () => setRole(p.id, "mofaser"))} /> : null}
+                {p.role !== "user" ? <Button title={t("makeUser")} variant="secondary" onPress={() => confirmThen(t("makeUser"), () => setRole(p.id, "user"))} /> : null}
+                {p.role !== "admin" ? <Button title={t("makeAdmin")} variant="secondary" onPress={() => confirmThen(t("makeAdmin"), () => setRole(p.id, "admin"))} /> : null}
+                <Button title={p.is_suspended ? t("unsuspend") : t("suspend")} variant="danger"
+                  onPress={() => confirmThen(p.is_suspended ? t("unsuspend") : t("suspend"), () => update(p.id, { is_suspended: !p.is_suspended }))} />
                 {p.role === "mofaser" ? <Button title={t("contactAdmin")} icon="chatbubble-ellipses-outline" variant="secondary" onPress={() => contact(p.id)} /> : null}
-                <Button title={t("notifications")} icon="notifications-outline" variant="secondary" onPress={() => notify(p.id)} />
+              </Row>
+              <Row>
+                <Input placeholder={t("notifyUserPlaceholder")} value={msg} onChangeText={setMsg} maxLength={500} style={{ minWidth: 180 }} />
+                <Button title={t("send")} icon="notifications-outline" variant="secondary" loading={sending} disabled={!msg.trim()} onPress={() => notify(p.id)} />
               </Row>
             </>
           ) : null}

@@ -99,6 +99,9 @@ function RootStack() {
         <Stack.Screen name="admin/settings" options={{ title: t("settings") }} />
         <Stack.Screen name="admin/broadcast" options={{ title: t("broadcast") }} />
         <Stack.Screen name="admin/orders" options={{ title: t("allOrders") }} />
+        <Stack.Screen name="admin/order/[id]" options={{ title: "" }} />
+        <Stack.Screen name="admin/features" options={{ title: t("featuresTitle") }} />
+        <Stack.Screen name="admin/audit" options={{ title: t("auditTitle") }} />
         <Stack.Screen name="admin/analytics" options={{ title: t("analytics") }} />
         <Stack.Screen name="order/bank" options={{ title: t("payBank") }} />
         <Stack.Screen name="complaints/index" options={{ title: t("complaints") }} />
@@ -113,6 +116,19 @@ function RootStack() {
         <Stack.Screen name="blocked" options={{ title: t("blockedUsers") }} />
       </Stack.Protected>
     </Stack>
+  );
+}
+
+/** Any uncaught render error lands here instead of a blank app (expo-router error boundary). */
+export function ErrorBoundary({ error, retry }: { error: Error; retry: () => Promise<void> }) {
+  const c = useTheme();
+  return (
+    <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 16, padding: 24, backgroundColor: c.bg }}>
+      <Txt bold size={20} style={{ textAlign: "center" }}>{t("crashTitle")}</Txt>
+      <Txt muted style={{ textAlign: "center" }}>{t("crashBody")}</Txt>
+      {__DEV__ ? <Txt muted size={12} selectable style={{ textAlign: "center" }}>{error.message}</Txt> : null}
+      <Button title={t("retry")} onPress={() => { retry(); }} />
+    </View>
   );
 }
 

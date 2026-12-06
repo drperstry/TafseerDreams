@@ -120,13 +120,16 @@ const SHOTS = [
   { slug: "admin-applications", route: "/admin/applications", persona: "admin", title: T("طلبات الانضمام", "Applications"), desc: "Approve or reject interpreter applications." },
   { slug: "admin-users", route: "/admin/users", persona: "admin", title: T("المستخدمون", "Users"), desc: "Interpreters, users and admins: roles, suspension, commission override, contact." },
   { slug: "admin-reports", route: "/admin/users?tab=reports", persona: "admin", title: T("البلاغات", "Reports"), desc: "Reported chat messages: suspend the user or resolve." },
-  { slug: "admin-orders", route: "/admin/orders", persona: "admin", title: T("كل الطلبات", "All orders"), desc: "All orders by status; confirm or reject bank transfers, refund orders." },
+  { slug: "admin-orders", route: "/admin/orders", persona: "admin", title: T("الطلبات", "Requests"), desc: "Every request by status with live counts, search and paging; opens the request detail." },
   { slug: "admin-complaints", route: "/complaints", persona: "admin", title: T("الشكاوى (الإدارة)", "Complaints (admin)"), desc: "Complaint queue with SLA stats and status filters." },
   { slug: "admin-broadcast", route: "/admin/broadcast", persona: "admin", title: T("إرسال تعميم", "Broadcast"), desc: "Send an announcement to interpreters, users or everyone.",
     fill: [[0, T("تحديث جديد في التطبيق", "New app update")], [1, T("أضفنا قاموس رموز الأحلام، تصفّحه الآن من الصفحة الرئيسية.", "We added the dream symbols dictionary — open it from the home screen.")]] },
   { slug: "admin-symbols", route: "/admin/symbols", persona: "admin", title: T("إدارة الرموز", "Manage symbols"), desc: "Manage the dream-symbols dictionary, drafts included." },
   { slug: "admin-symbol", route: "/admin/symbol?id=sym-qamar", persona: "admin", title: T("تعديل رمز", "Edit symbol"), desc: "Create or edit one symbol (Arabic/English name and meaning, publish switch)." },
   { slug: "admin-feed", route: "/admin/feed", persona: "admin", title: T("مراجعة المنشورات", "Feed review"), desc: "Review queue for dreams shared to the public feed." },
+  { slug: "admin-request", route: "/admin/order/o7", persona: "admin", title: T("تفاصيل الطلب", "Request detail"), desc: "One request: parties, money, timeline, dream, actions allowed in its status and its audit history." },
+  { slug: "admin-features", route: "/admin/features", persona: "admin", title: T("تشغيل الميزات وإيقافها", "Features"), desc: "Feature switches grouped by area; each change applies at once and is recorded in the audit log." },
+  { slug: "admin-audit", route: "/admin/audit", persona: "admin", title: T("سجل الإجراءات", "Audit log"), desc: "Who changed what and when: settings, features, accounts, request actions and refunds." },
   { slug: "admin-settings", route: "/admin/settings", persona: "admin", title: T("الإعدادات", "Settings"), desc: "Feature switches, commission, prices, bank details, speed tiers and refund policies." },
 ];
 

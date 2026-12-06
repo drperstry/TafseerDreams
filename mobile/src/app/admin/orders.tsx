@@ -1,75 +1,86 @@
-import { router, useFocusEffect } from "expo-router";
-import { useCallback, useState } from "react";
-import { Alert } from "react-native";
-import { Badge, Button, Card, Chip, Row, Screen, Txt } from "@/components/ui";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ScrollView, View } from "react-native";
+import { Badge, Button, Card, Chip, Empty, Icon, Input, Loading, Row, Screen, Txt } from "@/components/ui";
+import { REQUEST_TABS, STATUS_TONE, tabCount, type RequestRow, type RequestTabKey } from "@/lib/admin";
 import { money, timeAgo } from "@/lib/format";
-import { t } from "@/lib/i18n";
-import { callFn, supabase } from "@/lib/supabase";
+import { isRTL, serviceKindLabel, t, withinHoursLabel } from "@/lib/i18n";
+import { supabase } from "@/lib/supabase";
+import { space, useTheme } from "@/lib/theme";
 
-const FILTERS = [["filterBank", ["pending_payment"]], ["filterActive", ["paid", "in_progress"]], ["filterAnswered", ["answered"]], ["filterDone", ["completed"]], ["filterRefunds", ["refund_pending", "refunded"]]] as const;
+const PAGE = 30;
 
-export default function AdminOrders() {
-  const [f, setF] = useState(0);
-  const [rows, setRows] = useState<any[]>([]);
-  const load = useCallback(async () => {
-    let q = supabase.from("orders")
-      .select("*, u:profiles!orders_user_id_fkey(display_name), m:profiles!orders_mofaser_id_fkey(display_name)")
-      .in("status", FILTERS[f][1] as unknown as string[]);
-    if (f === 0) q = q.eq("payment_method", "bank_transfer");
-    const { data } = await q.order("created_at", { ascending: false }).limit(100);
-    setRows(data ?? []);
-  }, [f]);
-  useFocusEffect(useCallback(() => { load(); }, [load]));
+// Admin › Requests: every order by status, with counts, search and paging.
+export default function AdminRequests() {
+  const c = useTheme();
+  const params = useLocalSearchParams<{ tab?: string }>();
+  const [tab, setTab] = useState<RequestTabKey>((REQUEST_TABS.find((x) => x.key === params.tab)?.key ?? "all") as RequestTabKey);
+  const [q, setQ] = useState("");
+  const [term, setTerm] = useState("");
+  const [rows, setRows] = useState<RequestRow[]>([]);
+  const [counts, setCounts] = useState<Record<string, number>>({});
+  const [loading, setLoading] = useState(true);
+  const [more, setMore] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const reqId = useRef(0);
 
-  function refund(id: string) {
-    Alert.alert(t("refund"), "", [
-      { text: t("cancel"), style: "cancel" },
-      { text: t("refund"), style: "destructive", onPress: async () => {
-        try { await callFn("payments", { action: "refund", order_id: id }); load(); }
-        catch (e: any) { Alert.alert(t("error"), e.message); }
-      } },
+  // Debounced search.
+  useEffect(() => { const h = setTimeout(() => setTerm(q.trim()), 350); return () => clearTimeout(h); }, [q]);
+
+  const load = useCallback(async (append = false) => {
+    const id = ++reqId.current;
+    const def = REQUEST_TABS.find((x) => x.key === tab)!;
+    if (!append) setLoading(true);
+    const [list, cnt] = await Promise.all([
+      supabase.rpc("admin_search_orders", {
+        statuses: def.statuses as string[] | null, q: term || null, overdue: "overdue" in def && def.overdue === true,
+        lim: PAGE, off: append ? rows.length : 0,
+      }),
+      append ? Promise.resolve({ data: null, error: null }) : supabase.rpc("admin_order_counts"),
     ]);
-  }
+    if (id !== reqId.current) return; // a newer search replaced this one
+    setLoading(false);
+    if (list.error) { setError(list.error.message); return; }
+    setError(null);
+    const data = (list.data as RequestRow[]) ?? [];
+    setRows((prev) => (append ? [...prev, ...data] : data));
+    setMore(data.length === PAGE);
+    if (cnt.data) setCounts(cnt.data as Record<string, number>);
+  }, [tab, term, rows.length]);
 
-  const [busyId, setBusyId] = useState<string | null>(null);
-  async function bank(action: "confirm_bank_transfer" | "reject_bank_transfer", id: string) {
-    if (busyId) return;
-    setBusyId(id);
-    try { await callFn("payments", { action, order_id: id }); load(); }
-    catch (e: any) { Alert.alert(t("error"), e.message); }
-    finally { setBusyId(null); }
-  }
+  useFocusEffect(useCallback(() => { load(false); }, [tab, term])); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <Screen onRefresh={load}>
-      <Row style={{ flexWrap: "wrap" }}>{FILTERS.map(([name], i) => <Chip key={name} text={t(name)} selected={f === i} onPress={() => setF(i)} />)}</Row>
-      {rows.map((o) => {
-        const late = o.due_at && new Date(o.due_at) < new Date() && ["paid", "in_progress"].includes(o.status);
-        return (
-          <Card key={o.id}>
-            <Row style={{ justifyContent: "space-between" }}>
-              <Txt bold>{o.u?.display_name} → {o.m?.display_name}</Txt>
-              <Badge text={late ? t("late") : t(`status_${o.status}` as any)} tone={late ? "danger" : "accent"} />
+    <Screen onRefresh={() => load(false)}>
+      <Input placeholder={t("reqSearch")} value={q} onChangeText={setQ} autoCapitalize="none" accessibilityLabel={t("reqSearch")} />
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space(2) }}>
+        {REQUEST_TABS.map((x) => (
+          <Chip key={x.key} text={`${t(x.label)} · ${tabCount(x, counts)}`} selected={tab === x.key} onPress={() => setTab(x.key)} />
+        ))}
+      </ScrollView>
+      {error ? <Card><Txt style={{ color: c.danger }}>{error}</Txt><Button title={t("retry")} variant="secondary" onPress={() => load(false)} /></Card> : null}
+      {loading ? <View style={{ height: 120 }}><Loading /></View> : !rows.length ? <Empty text={t("reqNone")} /> : rows.map((o) => (
+        <Card key={o.id} onPress={() => router.push(`/admin/order/${o.id}`)} accessibilityLabel={`${o.dreamer_name ?? ""}, ${o.interpreter_name ?? ""}`}>
+          <Row style={{ justifyContent: "space-between", flexWrap: "wrap" }}>
+            <Row gap={1.5} style={{ flexWrap: "wrap" }}>
+              <Badge text={t(`status_${o.status}` as any)} tone={STATUS_TONE[o.status] ?? "muted"} />
+              {o.is_overdue ? <Badge text={t("reqTabOverdue")} tone="danger" /> : null}
+              {o.status === "pending_payment" && o.payment_method === "bank_transfer" && o.bank_submitted_at ? <Badge text={t("reqBankWaiting")} tone="accent" /> : null}
             </Row>
-            <Txt muted size={13}>{money(o.price_cents, o.currency)} · {t("commission")}: {money(o.commission_cents, o.currency)} · {timeAgo(o.created_at)}</Txt>
-            {o.payment_method === "bank_transfer" && o.status === "pending_payment" ? (
-              <Card style={{ padding: 12 }}>
-                <Txt size={13}>{t("bankSenderName")}: <Txt bold size={13}>{o.bank_sender_name ?? "—"}</Txt></Txt>
-                <Txt size={13}>{t("bankReference")}: <Txt bold size={13}>{o.bank_reference ?? "—"}</Txt></Txt>
-                {!o.bank_submitted_at ? <Txt muted size={12}>{t("bankNotSubmitted")}</Txt> : null}
-                <Row>
-                  <Button title={t("bankConfirm")} onPress={() => bank("confirm_bank_transfer", o.id)} loading={busyId === o.id} style={{ flex: 1 }} />
-                  <Button title={t("reject")} variant="danger" onPress={() => bank("reject_bank_transfer", o.id)} disabled={busyId === o.id} style={{ flex: 1 }} />
-                </Row>
-              </Card>
-            ) : null}
-            <Row>
-              {o.conversation_id ? <Button title={t("openChat")} variant="secondary" onPress={() => router.push(`/chat/${o.conversation_id}`)} /> : null}
-              {!["refunded", "cancelled", "pending_payment"].includes(o.status) ? <Button title={t("refund")} variant="danger" onPress={() => refund(o.id)} /> : null}
-            </Row>
-          </Card>
-        );
-      })}
+            <Txt muted size={12}>{timeAgo(o.created_at)}</Txt>
+          </Row>
+          <Txt bold numberOfLines={1}>{o.service_title ?? serviceKindLabel(o.service_kind)}</Txt>
+          <Row gap={1.5}>
+            <Icon name="person-outline" size={14} color={c.muted} />
+            <Txt muted size={13} numberOfLines={1} style={{ flexShrink: 1 }}>{`${o.dreamer_name ?? "—"}  ${isRTL() ? "←" : "→"}  ${o.interpreter_name ?? "—"}`}</Txt>
+          </Row>
+          <Row style={{ justifyContent: "space-between" }}>
+            <Txt size={13}>{money(o.price_cents, o.currency)}{o.tier_hours ? ` · ${withinHoursLabel(o.tier_hours)}` : ""}</Txt>
+            <Txt muted size={11} style={{ writingDirection: "ltr" }}>#{o.id.slice(0, 8)}</Txt>
+          </Row>
+        </Card>
+      ))}
+      {more && !loading ? <Button title={t("loadMore")} variant="ghost" onPress={() => load(true)} /> : null}
     </Screen>
   );
 }

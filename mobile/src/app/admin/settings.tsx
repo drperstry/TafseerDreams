@@ -1,7 +1,8 @@
+import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import { Alert } from "react-native";
-import { Button, Card, Chip, Input, Row, Screen, Txt, Toggle } from "@/components/ui";
-import { FEATURE_KEYS, featuresFromSettings, useFeatures, type Features } from "@/lib/features";
+import { Button, Card, Chip, Input, Row, Screen, Txt } from "@/components/ui";
+import { useFeatures } from "@/lib/features";
 import { toLatinDigits } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import { supabase } from "@/lib/supabase";
@@ -23,16 +24,15 @@ const fields = [
 export default function Settings() {
   const { refresh } = useFeatures();
   const [s, setS] = useState<Record<string, string>>({});
-  const [features, setFeatures] = useState<Features>(featuresFromSettings(null));
   useEffect(() => {
     supabase.from("app_settings").select("*").eq("id", 1).single().then(({ data }) => {
       setS(Object.fromEntries(Object.entries(data ?? {}).map(([k, v]) => [k, v == null ? "" : String(v)])));
-      setFeatures(featuresFromSettings(data));
     });
   }, []);
 
+  const [busy, setBusy] = useState(false);
   async function save() {
-    if (s.currency == null) return; // settings not loaded yet
+    if (s.currency == null || busy) return; // settings not loaded yet / already saving
     const n = (v: string) => parseInt(toLatinDigits(v ?? ""), 10);
     const pct = parseFloat(toLatinDigits(s.commission_percent ?? "").replace(",", "."));
     if (!(pct >= 0 && pct <= 100)) return Alert.alert(t("error"), t("commission"));
@@ -41,6 +41,7 @@ export default function Settings() {
     // Allowed speed-tier hours, e.g. "6, 24, 48" (Arabic digits/commas accepted).
     const tierHours = [...new Set(toLatinDigits(s.speed_tier_hours ?? "").split(/[\s,،]+/).filter(Boolean).map((v) => parseInt(v, 10)))].sort((a, b) => a - b);
     if (!tierHours.length || tierHours.length > 6 || tierHours.some((h) => !(h >= 1 && h <= 168))) return Alert.alert(t("error"), t("speedTierHours"));
+    setBusy(true);
     const { error } = await supabase.from("app_settings").update({
       commission_percent: pct,
       currency: s.currency.toUpperCase(),
@@ -56,25 +57,19 @@ export default function Settings() {
       sla_grace_hours: grace,
       speed_tier_hours: tierHours,
       bundle_refund_mode: s.bundle_refund_mode === "unused_only" ? "unused_only" : "full",
-      ...Object.fromEntries(FEATURE_KEYS.map((k) => [`feature_${k}`, features[k]])),
       updated_at: new Date().toISOString(),
     }).eq("id", 1);
+    setBusy(false);
     if (!error) await refresh();
     Alert.alert(error ? t("error") : t("saved"), error?.message);
   }
 
   return (
     <Screen>
-      <Txt bold size={18}>{t("features")}</Txt>
-      <Txt muted size={13}>{t("featuresHint")}</Txt>
-      <Card>
-        {FEATURE_KEYS.map((k) => (
-          <Row key={k} style={{ justifyContent: "space-between" }}>
-            <Txt style={{ flex: 1 }}>{t(`feat_${k}`)}</Txt>
-            <Toggle value={features[k]} onValueChange={(v) => setFeatures({ ...features, [k]: v })}
-              accessibilityLabel={t(`feat_${k}`)} />
-          </Row>
-        ))}
+      {/* Feature switches live on their own screen and apply one at a time (no stale overwrite here). */}
+      <Card onPress={() => router.push("/admin/features")} accessibilityLabel={t("featuresTitle")}>
+        <Txt bold>{t("featuresTitle")}</Txt>
+        <Txt muted size={13}>{t("featuresHint")}</Txt>
       </Card>
       <Txt bold size={18}>{t("settings")}</Txt>
       <Txt muted size={13}>{t("commissionHint")}</Txt>
@@ -102,7 +97,7 @@ export default function Settings() {
         </Row>
         <Txt muted size={13}>{t("bundleRefundHint")}</Txt>
       </Card>
-      <Button title={t("save")} onPress={save} />
+      <Button title={t("save")} onPress={save} loading={busy} />
     </Screen>
   );
 }
