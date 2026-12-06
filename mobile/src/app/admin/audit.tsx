@@ -1,5 +1,5 @@
 import { router, useFocusEffect } from "expo-router";
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { ScrollView } from "react-native";
 import { Button, Card, Chip, Empty, Row, Screen, Txt } from "@/components/ui";
 import { AUDIT_LABEL } from "@/lib/admin";
@@ -44,14 +44,17 @@ export default function AdminAudit() {
   const [f, setF] = useState(0);
   const [rows, setRows] = useState<Entry[]>([]);
   const [more, setMore] = useState(false);
+  const reqId = useRef(0);
 
   const load = useCallback(async (append = false) => {
+    const id = ++reqId.current;
     let q = supabase.from("admin_audit_log")
       .select("id, action, target_type, target_id, details, created_at, admin:profiles!admin_audit_log_admin_id_fkey(display_name)")
       .order("created_at", { ascending: false }).range(append ? rows.length : 0, (append ? rows.length : 0) + PAGE - 1);
     const type = FILTERS[f][1];
     if (type) q = q.eq("target_type", type);
     const { data } = await q;
+    if (id !== reqId.current) return; // a newer filter/page replaced this request
     const list = (data as unknown as Entry[]) ?? [];
     setRows((prev) => (append ? [...prev, ...list] : list));
     setMore(list.length === PAGE);

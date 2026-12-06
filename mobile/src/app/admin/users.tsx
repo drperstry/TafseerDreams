@@ -98,7 +98,7 @@ export default function Users() {
           </Row>
         </Card>
       )) : rows.map((p) => (
-        <Card key={p.id} onPress={() => { setOpen(open === p.id ? null : p.id); setOverride(overrides[p.id]?.toString() ?? ""); }}>
+        <Card key={p.id} onPress={() => { setOpen(open === p.id ? null : p.id); setOverride(overrides[p.id]?.toString() ?? ""); setMsg(""); }}>
           <Row gap={3}>
             <Avatar uri={p.avatar_url} name={p.display_name} size={40} />
             <Txt bold style={{ flex: 1 }}>{p.display_name}</Txt>

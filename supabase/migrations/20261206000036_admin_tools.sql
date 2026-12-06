@@ -94,13 +94,16 @@ revoke execute on function public.admin_order_counts() from public, anon;
 grant execute on function public.admin_order_counts() to authenticated;
 
 create or replace function public.admin_search_orders(statuses text[] default null, q text default null, overdue boolean default false,
-                                                      lim int default 30, off int default 0)
+                                                      lim int default 30, off int default 0, bank_waiting boolean default false)
 returns table (id uuid, status text, created_at timestamptz, paid_at timestamptz, due_at timestamptz, answered_at timestamptz,
                price_cents int, currency text, payment_method text, service_kind text, tier_hours int,
                service_title text, dreamer_name text, interpreter_name text, conversation_id uuid,
                bank_submitted_at timestamptz, is_overdue boolean)
 language plpgsql stable security definer set search_path = public as $$
-declare term text := nullif(trim(coalesce(q, '')), '');
+declare
+  -- "#1a2b3c4d" (as the app shows an id) searches by id; LIKE wildcards in the term are literal.
+  term text := nullif(ltrim(trim(coalesce(q, '')), '#'), '');
+  pat text := replace(replace(replace(term, '\', '\\'), '%', '\%'), '_', '\_');
 begin
   if not public.is_admin() then raise exception 'admin only' using errcode = '42501'; end if;
   return query
@@ -114,16 +117,18 @@ begin
     left join public.profiles mu on mu.id = o.mofaser_id
    where (statuses is null or o.status::text = any (statuses))
      and (not coalesce(overdue, false) or (o.status in ('paid', 'in_progress') and o.due_at < now()))
+     and (not coalesce(bank_waiting, false)
+          or (o.status = 'pending_payment' and o.payment_method = 'bank_transfer' and o.bank_submitted_at is not null))
      and (term is null
-          or o.id::text like lower(term) || '%'
-          or du.display_name ilike '%' || term || '%'
-          or mu.display_name ilike '%' || term || '%'
-          or s.title ilike '%' || term || '%')
+          or o.id::text like lower(pat) || '%'
+          or du.display_name ilike '%' || pat || '%'
+          or mu.display_name ilike '%' || pat || '%'
+          or s.title ilike '%' || pat || '%')
    order by o.created_at desc
    limit least(greatest(coalesce(lim, 30), 1), 100) offset greatest(coalesce(off, 0), 0);
 end $$;
-revoke execute on function public.admin_search_orders(text[], text, boolean, int, int) from public, anon;
-grant execute on function public.admin_search_orders(text[], text, boolean, int, int) to authenticated;
+revoke execute on function public.admin_search_orders(text[], text, boolean, int, int, boolean) from public, anon;
+grant execute on function public.admin_search_orders(text[], text, boolean, int, int, boolean) to authenticated;
 
 -- 4. Safe order actions (money moves only through the payments function) -------
 create or replace function public.admin_order_action(oid uuid, action text, hours int default null, note text default null)
@@ -146,7 +151,15 @@ begin
     update public.orders set status = 'completed', completed_at = now() where id = oid;
   elsif action = 'cancel_unpaid' then
     if o.status <> 'pending_payment' then raise exception 'only unpaid orders can be cancelled here'; end if;
+    -- An open card / mada checkout could still be paid after the cancel (charged, then refunded):
+    -- those are stopped by the payments function and housekeeping, not here.
+    if o.payment_intent_id is not null or o.provider_payment_id is not null then
+      raise exception 'order has an open card checkout; it is cancelled automatically';
+    end if;
     update public.orders set status = 'cancelled' where id = oid;
+    insert into public.notifications (user_id, title, body, data)
+    values (o.user_id, 'أُلغي الطلب غير المدفوع', 'ألغت الإدارة طلبك لأن الدفع لم يكتمل. تواصل مع الدعم إن كنت دفعت المبلغ',
+            jsonb_build_object('type', 'order', 'order_id', oid));
   else
     raise exception 'unknown action %', action;
   end if;
@@ -165,13 +178,16 @@ begin
   if new.title = 'تم تمديد مهلة الطلب' and exists (select 1 from public.profiles where id = new.user_id and locale = 'en') then
     new.title := 'Order deadline extended';
     new.body := regexp_replace(new.body, '^أضافت الإدارة (\d+) ساعة لمهلة الرد$', 'The admin added \1 hours to the reply deadline');
+  elsif new.title = 'أُلغي الطلب غير المدفوع' and exists (select 1 from public.profiles where id = new.user_id and locale = 'en') then
+    new.title := 'Unpaid request cancelled';
+    new.body := 'The admin cancelled your request because payment was not completed. Contact support if you paid.';
   end if;
   return new;
 end $$;
 revoke execute on function public.admin_tools_notification_en() from public, anon, authenticated;
 drop trigger if exists notifications_admin_tools_en on public.notifications;
 create trigger notifications_admin_tools_en before insert on public.notifications
-  for each row when (new.title = 'تم تمديد مهلة الطلب')
+  for each row when (new.title in ('تم تمديد مهلة الطلب', 'أُلغي الطلب غير المدفوع'))
   execute function public.admin_tools_notification_en();
 
 -- Search helpers: trigram-free, but the name/title filters only run on admin screens.

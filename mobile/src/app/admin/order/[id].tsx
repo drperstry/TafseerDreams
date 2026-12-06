@@ -13,14 +13,14 @@ type Order = {
   completed_at: string | null; due_at: string | null; price_cents: number; commission_cents: number; mofaser_earnings_cents: number;
   currency: string; payment_method: string | null; payment_provider: string | null; tier_hours: number | null; service_kind: string;
   dream_text: string; is_anonymous: boolean; conversation_id: string | null; bank_sender_name: string | null; bank_reference: string | null;
-  bank_submitted_at: string | null; refund_started_at: string | null;
+  bank_submitted_at: string | null; refund_started_at: string | null; payment_intent_id: string | null; provider_payment_id: string | null;
   services: { title: string } | null; u: { id: string; display_name: string } | null; m: { id: string; display_name: string } | null;
 };
 type Audit = { id: number; action: string; created_at: string; details: Record<string, unknown>; admin: { display_name: string } | null };
 
 const COLS = "id, status, created_at, paid_at, first_response_at, answered_at, completed_at, due_at, price_cents, commission_cents, " +
   "mofaser_earnings_cents, currency, payment_method, payment_provider, tier_hours, service_kind, dream_text, is_anonymous, conversation_id, " +
-  "bank_sender_name, bank_reference, bank_submitted_at, refund_started_at, services(title), " +
+  "bank_sender_name, bank_reference, bank_submitted_at, refund_started_at, payment_intent_id, provider_payment_id, services(title), " +
   "u:profiles!orders_user_id_fkey(id, display_name), m:profiles!orders_mofaser_id_fkey(id, display_name)";
 
 // Admin › Request detail: timeline, parties, money and the actions allowed in this status.
@@ -31,6 +31,7 @@ export default function AdminRequest() {
   const [audit, setAudit] = useState<Audit[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
   const [missing, setMissing] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     const [ord, log] = await Promise.all([
@@ -38,6 +39,8 @@ export default function AdminRequest() {
       supabase.from("admin_audit_log").select("id, action, created_at, details, admin:profiles!admin_audit_log_admin_id_fkey(display_name)")
         .eq("target_type", "order").eq("target_id", id).order("created_at", { ascending: false }).limit(20),
     ]);
+    if (ord.error && ord.error.code !== "22P02") { setLoadError(ord.error.message); return; } // network/server error (22P02 = bad id): offer a retry, not "not found"
+    setLoadError(null);
     setO(ord.data as unknown as Order | null);
     setMissing(!ord.data);
     setAudit((log.data as unknown as Audit[]) ?? []);
@@ -58,6 +61,7 @@ export default function AdminRequest() {
   const confirm = (title: string, onYes: () => void, destructive = false) =>
     Alert.alert(title, t("reqConfirmBody"), [{ text: t("cancel"), style: "cancel" }, { text: t("confirm"), style: destructive ? "destructive" : "default", onPress: onYes }]);
 
+  if (loadError && !o) return <Screen><Txt style={{ color: c.danger }}>{loadError}</Txt><Button title={t("retry")} variant="secondary" onPress={load} /></Screen>;
   if (missing) return <Screen><Txt muted>{t("reqNotFound")}</Txt></Screen>;
   if (!o) return <Loading />;
 
@@ -133,7 +137,7 @@ export default function AdminRequest() {
         ) : null}
         {o.status === "answered" ? <Button title={t("reqMarkCompleted")} icon="checkmark-done-outline" variant="secondary" loading={busy === "mark_completed"}
           onPress={() => confirm(t("reqMarkCompleted"), () => action("mark_completed"))} /> : null}
-        {o.status === "pending_payment" ? <Button title={t("reqCancelUnpaid")} icon="close-circle-outline" variant="danger" loading={busy === "cancel_unpaid"}
+        {o.status === "pending_payment" && !o.payment_intent_id && !o.provider_payment_id ? <Button title={t("reqCancelUnpaid")} icon="close-circle-outline" variant="danger" loading={busy === "cancel_unpaid"}
           onPress={() => confirm(t("reqCancelUnpaid"), () => action("cancel_unpaid"), true)} /> : null}
         {!["refunded", "cancelled", "expired", "pending_payment"].includes(o.status) ? (
           <Button title={t("refund")} icon="return-down-back-outline" variant="danger" loading={busy === "refund"}

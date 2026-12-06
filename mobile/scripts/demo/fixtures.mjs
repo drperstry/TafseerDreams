@@ -457,15 +457,16 @@ export function buildFixtures(lang = "ar") {
     free_quota_left: () => 2,
     admin_order_counts: () => {
       const c = { total: orders.length, overdue: orders.filter((o) => ["paid", "in_progress"].includes(o.status) && o.due_at && Date.parse(o.due_at) < Date.now()).length,
-        bank_waiting: orders.filter((o) => o.status === "pending_payment" && o.payment_method === "bank_transfer").length };
+        bank_waiting: orders.filter((o) => o.status === "pending_payment" && o.payment_method === "bank_transfer" && o.bank_submitted_at).length };
       for (const o of orders) c[o.status] = (c[o.status] ?? 0) + 1;
       return c;
     },
     admin_search_orders: (a) => {
-      const term = (a?.q ?? "").toLowerCase();
+      const term = (a?.q ?? "").trim().replace(/^#/, "").toLowerCase();
       return orders
         .filter((o) => !a?.statuses || a.statuses.includes(o.status))
         .filter((o) => !a?.overdue || (["paid", "in_progress"].includes(o.status) && o.due_at && Date.parse(o.due_at) < Date.now()))
+        .filter((o) => !a?.bank_waiting || (o.status === "pending_payment" && o.payment_method === "bank_transfer" && o.bank_submitted_at))
         .filter((o) => !term || [o.id, o.u?.display_name, o.m?.display_name, o.services?.title].some((v) => String(v ?? "").toLowerCase().includes(term)))
         .map((o) => ({ id: o.id, status: o.status, created_at: o.created_at, paid_at: o.paid_at ?? null, due_at: o.due_at ?? null, answered_at: o.answered_at ?? null,
           price_cents: o.price_cents, currency: o.currency ?? "SAR", payment_method: o.payment_method ?? "card", service_kind: o.service_kind, tier_hours: o.tier_hours ?? null,

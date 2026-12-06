@@ -5,6 +5,7 @@ import type { TKey } from "./i18n";
 export const REQUEST_TABS = [
   { key: "all", label: "reqTabAll", statuses: null },
   { key: "pending_payment", label: "status_pending_payment", statuses: ["pending_payment"] },
+  { key: "bank_waiting", label: "reqBankWaiting", statuses: null, bankWaiting: true },
   { key: "paid", label: "status_paid", statuses: ["paid"] },
   { key: "in_progress", label: "status_in_progress", statuses: ["in_progress"] },
   { key: "overdue", label: "reqTabOverdue", statuses: null, overdue: true },
@@ -12,7 +13,7 @@ export const REQUEST_TABS = [
   { key: "completed", label: "status_completed", statuses: ["completed"] },
   { key: "refunds", label: "reqTabRefunds", statuses: ["refund_pending", "refunded"] },
   { key: "cancelled", label: "reqTabCancelled", statuses: ["cancelled", "expired"] },
-] as const satisfies readonly { key: string; label: TKey; statuses: readonly string[] | null; overdue?: boolean }[];
+] as const satisfies readonly { key: string; label: TKey; statuses: readonly string[] | null; overdue?: boolean; bankWaiting?: boolean }[];
 
 export type RequestTabKey = (typeof REQUEST_TABS)[number]["key"];
 
@@ -20,6 +21,7 @@ export type RequestTabKey = (typeof REQUEST_TABS)[number]["key"];
 export function tabCount(tab: (typeof REQUEST_TABS)[number], counts: Record<string, number>): number {
   if (tab.key === "all") return counts.total ?? 0;
   if (tab.key === "overdue") return counts.overdue ?? 0;
+  if (tab.key === "bank_waiting") return counts.bank_waiting ?? 0;
   return (tab.statuses ?? []).reduce((n, s) => n + (counts[s] ?? 0), 0);
 }
 

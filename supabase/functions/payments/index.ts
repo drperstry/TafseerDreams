@@ -178,7 +178,9 @@ serve(async (req, body) => {
       if (caller.profile.role !== "admin") throw new HttpError(403, "admin only");
       const { data: o } = await db.from("orders").select("id, user_id, status, payment_method").eq("id", body.order_id).single();
       if (!o || o.payment_method !== "bank_transfer" || o.status !== "pending_payment") throw new HttpError(409, "not a pending bank transfer");
-      await activateOrder(db, o.id);
+      // A cancel (housekeeping, the dreamer) can win the row lock just before activation.
+      const status = await activateOrder(db, o.id);
+      if (status === "cancelled") throw new HttpError(409, "order was cancelled before the transfer was confirmed; refund it by hand");
       await db.from("notifications").insert({
         user_id: o.user_id, title: "تم تأكيد الحوالة", body: "وصلت حوالتك وأُرسلت رؤياك للمفسر", data: { type: "order", order_id: o.id },
       });
@@ -203,7 +205,12 @@ serve(async (req, body) => {
     case "refund": {
       if (caller.profile.role !== "admin") throw new HttpError(403, "admin only");
       await refundOrder(db, body.order_id, body.reason ?? "admin");
-      await audit(db, caller.user.id, "order.refund", String(body.order_id), { reason: body.reason ? String(body.reason).slice(0, 300) : null });
+      // refundOrder returns quietly when there was nothing to refund (already refunded, cancelled,
+      // unpaid, or another refund holds the claim): only record refunds that happened.
+      const { data: after } = await db.from("orders").select("status").eq("id", body.order_id).maybeSingle();
+      if (after && ["refunded", "refund_pending"].includes(after.status)) {
+        await audit(db, caller.user.id, "order.refund", String(body.order_id), { reason: body.reason ? String(body.reason).slice(0, 300) : null });
+      }
       return json({ ok: true });
     }
 

@@ -81,7 +81,7 @@ function AdminHome() {
         <Tile label={t("status_paid")} value={n("paid")} icon="hourglass-outline" onPress={() => go("paid")} />
         <Tile label={t("status_in_progress")} value={n("in_progress")} icon="create-outline" onPress={() => go("in_progress")} />
         <Tile label={t("reqTabOverdue")} value={n("overdue")} icon="alert-circle-outline" tone="danger" onPress={() => go("overdue")} />
-        <Tile label={t("reqBankWaiting")} value={n("bank_waiting")} icon="business-outline" onPress={() => go("pending_payment")} />
+        <Tile label={t("reqBankWaiting")} value={n("bank_waiting")} icon="business-outline" onPress={() => go("bank_waiting")} />
         <Tile label={t("status_refund_pending")} value={n("refund_pending")} icon="return-down-back-outline" tone="danger" onPress={() => go("refunds")} />
         <Tile label={t("reqTabAll")} value={n("total")} icon="receipt-outline" onPress={() => go("all")} />
       </Row>

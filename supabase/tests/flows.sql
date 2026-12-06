@@ -1506,6 +1506,33 @@ do $$ declare oid uuid := current_setting('test.o38')::uuid; begin
   raise notice 'ok 38: admin tools';
 end $$;
 reset role;
+-- 39. admin cancel of unpaid requests: refused while a card/mada checkout is open; dreamer notified otherwise
+reset role;
+do $$ declare a uuid; b uuid; begin
+  perform set_config('request.jwt.claim.role', 'service_role', false);
+  insert into orders (user_id, mofaser_id, service_id, service_kind, dream_text, price_cents, currency, commission_percent, commission_cents, mofaser_earnings_cents, status, payment_method, payment_intent_id)
+  select '00000000-0000-0000-0000-00000000000c', s.mofaser_id, s.id, 'text', 'رأيت أني أطير فوق البحر', 3000, 'SAR', 20, 600, 2400, 'pending_payment', 'card', 'pi_test_open'
+    from services s where s.kind = 'text' and s.active and coalesce(s.bundle_size, 1) = 1 limit 1 returning id into a;
+  insert into orders (user_id, mofaser_id, service_id, service_kind, dream_text, price_cents, currency, commission_percent, commission_cents, mofaser_earnings_cents, status, payment_method)
+  select '00000000-0000-0000-0000-00000000000c', s.mofaser_id, s.id, 'text', 'رأيت أني أطير فوق البحر', 3000, 'SAR', 20, 600, 2400, 'pending_payment', 'bank_transfer'
+    from services s where s.kind = 'text' and s.active and coalesce(s.bundle_size, 1) = 1 limit 1 returning id into b;
+  perform set_config('test.o39a', a::text, false);
+  perform set_config('test.o39b', b::text, false);
+end $$;
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+do $$ begin
+  begin perform admin_order_action(current_setting('test.o39a')::uuid, 'cancel_unpaid'); raise exception 'FAIL cancelled with open checkout';
+  exception when others then if sqlerrm like 'FAIL%' then raise; end if; end;
+  if admin_order_action(current_setting('test.o39b')::uuid, 'cancel_unpaid') <> 'cancelled' then raise exception 'FAIL bank cancel'; end if;
+end $$;
+reset role;
+do $$ begin
+  if (select status from orders where id = current_setting('test.o39a')::uuid) <> 'pending_payment' then raise exception 'FAIL open checkout order changed'; end if;
+  if not exists (select 1 from notifications where user_id = '00000000-0000-0000-0000-00000000000c'
+                  and data ->> 'order_id' = current_setting('test.o39b')) then raise exception 'FAIL dreamer not notified of cancel'; end if;
+  raise notice 'ok 39: admin cancel unpaid';
+end $$;
 reset role;
 select housekeeping();
 \echo ALL FLOW TESTS PASSED

@@ -34,13 +34,13 @@ export default function AdminRequests() {
     const [list, cnt] = await Promise.all([
       supabase.rpc("admin_search_orders", {
         statuses: def.statuses as string[] | null, q: term || null, overdue: "overdue" in def && def.overdue === true,
-        lim: PAGE, off: append ? rows.length : 0,
+        bank_waiting: "bankWaiting" in def && def.bankWaiting === true, lim: PAGE, off: append ? rows.length : 0,
       }),
       append ? Promise.resolve({ data: null, error: null }) : supabase.rpc("admin_order_counts"),
     ]);
     if (id !== reqId.current) return; // a newer search replaced this one
     setLoading(false);
-    if (list.error) { setError(list.error.message); return; }
+    if (list.error) { setError(list.error.message); if (!append) { setRows([]); setMore(false); } return; }
     setError(null);
     const data = (list.data as RequestRow[]) ?? [];
     setRows((prev) => (append ? [...prev, ...data] : data));
