@@ -182,6 +182,7 @@ serve(async (req, body) => {
       await db.from("notifications").insert({
         user_id: o.user_id, title: "تم تأكيد الحوالة", body: "وصلت حوالتك وأُرسلت رؤياك للمفسر", data: { type: "order", order_id: o.id },
       });
+      await audit(db, caller.user.id, "order.bank_confirm", o.id);
       return json({ ok: true });
     }
 
@@ -191,9 +192,10 @@ serve(async (req, body) => {
         .eq("id", body.order_id).eq("payment_method", "bank_transfer").eq("status", "pending_payment").select("user_id");
       if (rows?.length) {
         await db.from("notifications").insert({
-          user_id: rows[0].user_id, title: "لم نستلم الحوالة", body: String(body.reason ?? "تواصل مع الدعم إن كنت حوّلت المبلغ"),
+          user_id: rows[0].user_id, title: "لم نستلم الحوالة", body: String(body.reason ?? "تواصل مع الدعم إن كنت حوّلت المبلغ").slice(0, 300),
           data: { type: "order", order_id: body.order_id },
         });
+        await audit(db, caller.user.id, "order.bank_reject", String(body.order_id), { reason: body.reason ? String(body.reason).slice(0, 300) : null });
       }
       return json({ ok: true });
     }
@@ -201,6 +203,7 @@ serve(async (req, body) => {
     case "refund": {
       if (caller.profile.role !== "admin") throw new HttpError(403, "admin only");
       await refundOrder(db, body.order_id, body.reason ?? "admin");
+      await audit(db, caller.user.id, "order.refund", String(body.order_id), { reason: body.reason ? String(body.reason).slice(0, 300) : null });
       return json({ ok: true });
     }
 
@@ -246,4 +249,10 @@ function cleanContext(input: unknown): Record<string, string> {
     }
   }
   return out;
+}
+
+/** Admin action trail (public.admin_audit_log; service role writes it for money actions). */
+async function audit(db: ReturnType<typeof admin>, adminId: string, action: string, orderId: string, details: Record<string, unknown> = {}) {
+  await db.from("admin_audit_log").insert({ admin_id: adminId, action, target_type: "order", target_id: orderId, details })
+    .then(() => {}, () => {});
 }

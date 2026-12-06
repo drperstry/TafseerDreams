@@ -1444,6 +1444,68 @@ do $$ begin
   perform housekeeping();
   raise notice 'ok 37: call recording removed';
 end $$;
+-- 38. admin tools: features one by one, audit trail, request counts/search, order actions
+reset role;
+do $$ declare oid uuid; begin
+  perform set_config('request.jwt.claim.role', 'service_role', false);
+  insert into orders (user_id, mofaser_id, service_id, service_kind, dream_text, price_cents, currency, commission_percent, commission_cents, mofaser_earnings_cents, status, due_at)
+  select '00000000-0000-0000-0000-00000000000c', s.mofaser_id, s.id, 'text', 'رأيت أني أطير فوق البحر', 3000, 'SAR', 20, 600, 2400, 'paid', now() + interval '1 hour'
+    from services s where s.kind = 'text' and s.active and coalesce(s.bundle_size, 1) = 1 limit 1 returning id into oid;
+  perform set_config('test.o38', oid::text, false);
+end $$;
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+do $$ begin
+  begin perform admin_set_feature('offers', false); raise exception 'FAIL non-admin set feature';
+  exception when insufficient_privilege then null; end;
+  begin perform admin_order_counts(); raise exception 'FAIL non-admin counts';
+  exception when insufficient_privilege then null; end;
+  begin perform * from admin_search_orders(); raise exception 'FAIL non-admin search';
+  exception when insufficient_privilege then null; end;
+  if exists (select 1 from admin_audit_log) then raise exception 'FAIL non-admin reads audit'; end if;
+end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+do $$ declare c jsonb; oid uuid; st text; begin
+  perform admin_set_feature('offers', false);
+  if (select feature_offers from app_settings where id = 1) then raise exception 'FAIL feature not switched'; end if;
+  perform admin_set_feature('offers', true);
+  begin perform admin_set_feature('not_a_feature', true); raise exception 'FAIL unknown feature accepted';
+  exception when others then if sqlerrm like 'FAIL%' then raise; end if; end;
+  begin perform admin_set_feature('x; drop table orders', true); raise exception 'FAIL injection accepted';
+  exception when others then if sqlerrm like 'FAIL%' then raise; end if; end;
+  if (select count(*) from admin_audit_log where action = 'settings.update' and details ? 'feature_offers') < 2 then raise exception 'FAIL feature audit'; end if;
+
+  c := admin_order_counts();
+  if (c ->> 'total')::int < 1 then raise exception 'FAIL counts %', c; end if;
+  if not exists (select 1 from admin_search_orders(null, null)) then raise exception 'FAIL search all'; end if;
+  if exists (select 1 from admin_search_orders(array['refunded'], 'zzzz-no-match')) then raise exception 'FAIL search filter'; end if;
+
+  -- actions on a fresh order (created by the server role, below)
+  oid := current_setting('test.o38')::uuid;
+  st := admin_order_action(oid, 'extend_deadline', 24);
+  if (select due_at from orders where id = oid) < now() + interval '24 hours' then raise exception 'FAIL extend'; end if;
+  begin perform admin_order_action(oid, 'extend_deadline', 999); raise exception 'FAIL extend limit';
+  exception when others then if sqlerrm like 'FAIL%' then raise; end if; end;
+  begin perform admin_order_action(oid, 'mark_completed'); raise exception 'FAIL completed unanswered';
+  exception when others then if sqlerrm like 'FAIL%' then raise; end if; end;
+end $$;
+reset role;
+update orders set status = 'answered', answered_at = now() where id = current_setting('test.o38')::uuid;
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+do $$ declare oid uuid := current_setting('test.o38')::uuid; begin
+  if admin_order_action(oid, 'mark_completed') <> 'completed' then raise exception 'FAIL mark completed'; end if;
+  begin perform admin_order_action(oid, 'cancel_unpaid'); raise exception 'FAIL cancel paid';
+  exception when others then if sqlerrm like 'FAIL%' then raise; end if; end;
+  if (select count(*) from admin_audit_log where target_id = oid::text) <> 2 then raise exception 'FAIL order audit'; end if;
+  -- account changes are audited
+  update profiles set is_verified = not is_verified where id = '00000000-0000-0000-0000-00000000000b';
+  update profiles set is_verified = not is_verified where id = '00000000-0000-0000-0000-00000000000b';
+  if (select count(*) from admin_audit_log where action = 'user.update' and target_id = '00000000-0000-0000-0000-00000000000b' and details ? 'is_verified') < 2 then raise exception 'FAIL user audit'; end if;
+  if not exists (select 1 from admin_audit_log where action = 'user.update' and details ? 'role') then raise exception 'FAIL role change audit'; end if;
+  raise notice 'ok 38: admin tools';
+end $$;
+reset role;
 reset role;
 select housekeeping();
 \echo ALL FLOW TESTS PASSED
