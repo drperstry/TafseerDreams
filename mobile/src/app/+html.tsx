@@ -10,10 +10,12 @@ const { light, dark } = themes;
 
 // Page background before the app's styles load (no white flash in dark mode). The app
 // renders light first and switches to dark right after hydration; these match its tokens.
+// `#land-*`: compact landing page header on phones (components/Landing.tsx); !important beats Link's inline styles.
 const baseCss = `
 html,body{background-color:${light.bg};color:${light.text}}
 @media (prefers-color-scheme: dark){html,body{background-color:${dark.bg};color:${dark.text}}}
 body{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+@media (max-width: 479px){#land-lang-text{display:none}#land-signin{padding-left:12px!important;padding-right:12px!important}}
 `;
 
 export default function Root({ children }: PropsWithChildren) {

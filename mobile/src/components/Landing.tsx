@@ -31,8 +31,8 @@ function Heading({ level, size, children, style }: { level: 1 | 2 | 3; size: num
 }
 
 /** A crawlable link (<a href> on the web) styled as a button. */
-function LinkButton({ href, title, icon, variant = "primary", label }: {
-  href: Href; title: string; icon?: IconName; variant?: "primary" | "secondary"; label?: string;
+function LinkButton({ href, title, icon, variant = "primary", label, id }: {
+  href: Href; title: string; icon?: IconName; variant?: "primary" | "secondary"; label?: string; id?: string;
 }) {
   const c = useTheme();
   const k = useFontScale();
@@ -40,7 +40,7 @@ function LinkButton({ href, title, icon, variant = "primary", label }: {
   return (
     <Link href={href} asChild>
       {/* Link's Slot passes only plain styles through (no pressed-state function). */}
-      <Pressable accessibilityLabel={label} style={{
+      <Pressable id={id} accessibilityLabel={label} style={{
         backgroundColor: variant === "primary" ? c.primary : c.primarySoft, borderRadius: 999,
         paddingVertical: space(3.5), paddingHorizontal: space(6), flexDirection: "row", alignItems: "center", gap: space(2),
       }}>
@@ -148,9 +148,10 @@ export function Landing() {
         jsonLd={[organizationLd(), websiteLd(), mobileAppLd(description), faqLd(faq)]}
       />
 
-      {/* Top bar */}
+      {/* Top bar. Phone widths: `#land-*` rules in app/+html.tsx (CSS, so the prerendered page is right
+          before hydration); wraps to a second line when it still doesn't fit (320px, large text). */}
       <Section style={{ paddingTop: space(4) }}>
-        <Row style={{ justifyContent: "space-between" }}>
+        <Row style={{ justifyContent: "space-between", flexWrap: "wrap" }}>
           <Row gap={2}>
             <img src="/icons/icon.svg" width={36} height={36} alt="" style={{ borderRadius: 9 }} />
             <Txt bold size={18}>{t("brandName")}</Txt>
@@ -159,9 +160,9 @@ export function Landing() {
             <Pressable onPress={() => setLocale(getLocale() === "ar" ? "en" : "ar")} accessibilityRole="button" accessibilityLabel={t("language")}
               style={{ padding: space(2.5), flexDirection: "row", alignItems: "center", gap: space(1) }}>
               <Ionicons name="globe-outline" size={18} color={c.primary} />
-              <Txt size={14}>{t("language")}</Txt>
+              <View id="land-lang-text"><Txt size={14}>{t("language")}</Txt></View>
             </Pressable>
-            <LinkButton href="/sign-in" title={t("signIn")} variant="secondary" />
+            <LinkButton href="/sign-in" title={t("signIn")} variant="secondary" id="land-signin" />
           </Row>
         </Row>
       </Section>

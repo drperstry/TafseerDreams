@@ -52,7 +52,7 @@ The scheduled improvement routine (every 3 hours) picks the **top unchecked item
 - [x] Dream-symbols dictionary (رموز الأحلام): searchable A–Z symbol glossary, admin-curated, free (common in Arabic tafsir apps; fits the «رموز الرؤى» brand)
 - [x] Follow-ups from the 2026-12-01 release audit: enforce call length server-side (LiveKit room max duration), offer daily limit + broadcasts fan-out in SQL, move `activateOrder` into one SQL transaction, column-level privacy for `profiles` (`stripe_account_id`, `commission_override`), rate-limit complaint replies/support tickets, collapse chat pushes (one Edge call per message per recipient)
 - [x] Brand redesign without stars, moon or eye (owner request): new logo, icons, posters, notification texts
-- [ ] Landing page header at phone width (390px, Arabic): the «تسجيل الدخول» button is cut off at the screen edge
+- [x] Landing page header at phone width (390px, Arabic): the «تسجيل الدخول» button is cut off at the screen edge
 
 ## Changelog
 - 2026-11-30 — v0.1 initial platform.
@@ -99,3 +99,4 @@ The scheduled improvement routine (every 3 hours) picks the **top unchecked item
 - 2026-12-02 — Call recording cancelled (owner decision): calls are not recorded. App, functions and texts reverted to "calls are not recorded"; migration 35 removes the recording tables, switch and empty bucket added by migration 34; SQL test 37 checks they are gone.
 - 2026-12-06 — Admin tools: admin home with live request counts and grouped sections; Requests screen (status tabs with counts, search, paging) and request detail (parties, money, timeline, dream, extend deadline, mark completed, cancel unpaid, refund, bank confirm/reject, audit history); Features screen (grouped switches applied one by one, confirmation for critical ones); audit log of every admin change (settings, features, accounts, order actions, refunds); users: search as you type, verify/unverify, confirmations, notify on every platform; app-wide error screen (migration 36, SQL test 38).
 - 2026-12-26 — Brand redesign (owner request: nothing that suggests zodiac/astrology): new mark, an open book under a mihrab arch, replaces the eye + crescent + stars in every app/web/Android icon, splash, link preview, posters and store screenshots; moon/sparkle/star icons in the app replaced (book, ribbon, home…; only the review rating stars stay); 🌙/✨ removed from system messages and notifications (migration 37, SQL test 40).
+- 2026-12-26 — Landing page header on phones: the sign-in button is no longer cut off (Arabic and English); below 480px the language button shows only its globe icon and the sign-in button is narrower (CSS media query, so the prerendered page is right before hydration), and the header wraps when it still does not fit (320px, large text).
