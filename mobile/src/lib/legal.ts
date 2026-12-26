@@ -9,11 +9,11 @@ export type LegalDoc = {
   sections: { h: string; p: string[] }[];
 };
 
-export const LEGAL_UPDATED = "2026-12-01";
+export const LEGAL_UPDATED = "2026-12-27";
 
 const privacyAr: LegalDoc = {
   title: "سياسة الخصوصية",
-  updated: "آخر تحديث: 1 ديسمبر 2026",
+  updated: "آخر تحديث: 27 ديسمبر 2026",
   intro:
     "تشرح هذه السياسة البيانات التي يجمعها تطبيق «رموز الرؤى» وكيف نستخدمها ونحميها، وما لديك من خيارات. باستخدامك التطبيق فإنك توافق على ما ورد فيها.",
   sections: [
@@ -26,6 +26,7 @@ const privacyAr: LegalDoc = {
         "• الرؤى والمحادثات: نص الرؤيا وما تختار إضافته من معلومات تساعد على التفسير (مثل الجنس أو الحالة الاجتماعية أو وقت الرؤيا)، ورسائل المحادثة النصية مع المفسّر أو الدعم، والتقييمات والشكاوى والقصص التي تشاركها.",
         "• الطلبات والمدفوعات: تفاصيل الطلب والسعر وحالته. عند الدفع بالبطاقة أو Apple Pay أو Google Pay تُعالج بيانات البطاقة لدى Stripe مباشرة ولا تصل إلينا. عند التحويل البنكي نحفظ اسم المحوِّل ورقم المرجع اللذين تُدخلهما.",
         "• الإشعارات: رمز الإشعارات (Push token) لجهازك لإرسال التنبيهات.",
+        "• مسودة الرؤيا: نص الرؤيا الذي لم ترسله بعد يُحفظ على جهازك فقط ولا يصل إلينا، ويُحذف عند إرسال الطلب أو تسجيل الخروج، ولا يُستعاد بعد 7 أيام.",
         "• بيانات الاستخدام الأساسية: أوقات الطلب والرد لحساب متوسط سرعة رد المفسّر، وعدد مشاهدات صفحة المفسّر (مرة واحدة لكل زائر يوميًا).",
       ],
     },
@@ -108,7 +109,7 @@ const privacyAr: LegalDoc = {
 
 const privacyEn: LegalDoc = {
   title: "Privacy policy",
-  updated: "Last updated: 1 December 2026",
+  updated: "Last updated: 27 December 2026",
   intro:
     "This policy explains what data the “رموز الرؤى” app collects, how we use and protect it, and the choices you have. By using the app you agree to it.",
   sections: [
@@ -121,6 +122,7 @@ const privacyEn: LegalDoc = {
         "• Dreams and chats: your dream text and any optional details you add to help the interpretation (such as gender, marital status or time of the dream), text chat messages with your interpreter or support, reviews, complaints and stories you share.",
         "• Orders and payments: order details, price and status. Card, Apple Pay and Google Pay payments are processed by Stripe directly; your card details never reach us. For bank transfers we store the sender name and reference you enter.",
         "• Notifications: your device push token, to send you alerts.",
+        "• Dream draft: a dream you have not sent yet is kept only on your device and never reaches us. It is deleted when you send the request or sign out, and is not restored after 7 days.",
         "• Basic usage: request and reply times (to show an interpreter's average response time) and interpreter profile views (counted once per visitor per day).",
       ],
     },

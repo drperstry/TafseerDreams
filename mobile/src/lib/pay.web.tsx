@@ -11,6 +11,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { Alert, Modal, Pressable, ScrollView, useColorScheme, View } from "react-native";
 import { Button, Card, Txt } from "@/components/ui";
 import { STRIPE_PUBLISHABLE_KEY } from "./config";
+import { dreamDraft } from "./dream-draft";
 import { money } from "./format";
 import { getLocale, t } from "./i18n";
 import type { PayRequest, PayResult } from "./pay";
@@ -44,6 +45,7 @@ function useRedirectReturn() {
     const orderId = url.searchParams.get("pay_order");
     RETURN_PARAMS.forEach((k) => url.searchParams.delete(k));
     window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+    if (status === "succeeded" || status === "processing") dreamDraft.clear();
     if (status === "succeeded") Alert.alert(t("paymentDone"));
     else if (status === "processing") Alert.alert(t("payWebProcessing"));
     else {

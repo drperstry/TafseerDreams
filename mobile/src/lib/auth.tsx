@@ -1,5 +1,6 @@
 import type { Session } from "@supabase/supabase-js";
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import { dreamDraft } from "./dream-draft";
 import { getLocale } from "./i18n";
 import { supabase } from "./supabase";
 import { PROFILE_COLUMNS, type Profile } from "./types";
@@ -49,6 +50,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let uid: string | undefined;
     const { data: sub } = supabase.auth.onAuthStateChange((event, s) => {
       setSession(s);
+      if (event === "SIGNED_OUT") dreamDraft.clear(); // private text must not stay on a shared device
       // Hourly TOKEN_REFRESHED (and INITIAL_SESSION) must not reload the profile:
       // a new profile object re-runs every screen effect (chat resubscribes, forms reset).
       if (s?.user.id !== uid || event === "USER_UPDATED") {

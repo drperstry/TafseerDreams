@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, FlatList, Platform, View } from "react-native";
 import { Badge, Button, Card, Empty, Input, Row, StarPicker, Txt } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
+import { dreamDraft } from "@/lib/dream-draft";
 import { useFeatures } from "@/lib/features";
 import { shareToFeed } from "@/lib/feed";
 import { money, timeAgo } from "@/lib/format";
@@ -44,6 +45,7 @@ export default function Orders() {
     router.setParams({ pay_order: undefined, moyasar: undefined });
     finishMoyasarPayment(payOrder, moyasar === "success")
       .then((o) => {
+        if (o !== "cancelled") dreamDraft.clear();
         if (o === "paid") Alert.alert(t("paymentDone"));
         else if (o === "pending") Alert.alert(t("payWebProcessing"));
         else Alert.alert(t("madaNotCompleted"));

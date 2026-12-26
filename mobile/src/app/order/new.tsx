@@ -2,7 +2,9 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import { Alert, Platform, View } from "react-native";
 import { Button, Card, Chip, Empty, Input, Row, Screen, Txt, Toggle } from "@/components/ui";
+import { useAuth } from "@/lib/auth";
 import { APP_NAME } from "@/lib/config";
+import { dreamDraft } from "@/lib/dream-draft";
 import { useFeatures } from "@/lib/features";
 import { money } from "@/lib/format";
 import { serviceKindLabel, t, withinHoursLabel } from "@/lib/i18n";
@@ -24,8 +26,11 @@ export default function NewOrder() {
   const pay = usePay();
   const { features } = useFeatures();
   const c = useTheme();
+  const uid = useAuth().session?.user.id;
   const [service, setService] = useState<(Service & { profiles: { display_name: string } }) | null>(null);
   const [dream, setDream] = useState("");
+  const [draftLoaded, setDraftLoaded] = useState(false);
+  const [restored, setRestored] = useState(false);
   const [gender, setGender] = useState<string>("");
   const [marital, setMarital] = useState<string>("");
   const [when, setWhen] = useState<string>("");
@@ -41,6 +46,25 @@ export default function NewOrder() {
   const [tier, setTier] = useState<number | null>(null);
   const [prevMofaser, setPrevMofaser] = useState<string | null>(null);
   const [candidates, setCandidates] = useState<Candidate[] | null>(null);
+
+  // Bring back an unsent dream (app closed, payment cancelled…). Reassign prefills its own text instead.
+  useEffect(() => {
+    if (reassign || !uid) return;
+    let live = true;
+    dreamDraft.load(uid).then((saved) => {
+      if (!live) return;
+      if (saved) { setDream((typed) => typed || saved); setRestored(true); }
+      setDraftLoaded(true);
+    });
+    return () => { live = false; };
+  }, [reassign, uid]);
+
+  // Save on this device shortly after typing stops. Not before the load above, which would erase the draft.
+  useEffect(() => {
+    if (!draftLoaded || !uid) return;
+    const id = setTimeout(() => dreamDraft.save(uid, dream), 400);
+    return () => clearTimeout(id);
+  }, [draftLoaded, uid, dream]);
 
   // Reassign: prefill the dream from the refunded order and list other interpreters (suggest_mofasers).
   useEffect(() => {
@@ -113,6 +137,7 @@ export default function NewOrder() {
         return_url: returnUrl,
       });
       if (!res.free && chosen === "bank_transfer") {
+        await dreamDraft.clear();
         router.replace({ pathname: "/order/bank", params: { orderId: res.order_id, amount: String(res.amount_cents ?? 0), currency: res.currency ?? "SAR", bank: JSON.stringify(res.bank ?? {}) } });
         return;
       }
@@ -121,6 +146,7 @@ export default function NewOrder() {
         if (how === "redirected") return; // web: the orders tab finishes on return
         const outcome = await finishMoyasarPayment(res.order_id, how === "returned");
         if (outcome === "cancelled") return;
+        await dreamDraft.clear();
         Alert.alert(outcome === "paid" ? t("paymentDone") : t("payWebProcessing"));
         router.replace("/orders");
         return;
@@ -135,6 +161,7 @@ export default function NewOrder() {
           return;
         }
       }
+      await dreamDraft.clear();
       Alert.alert(t("paymentDone"));
       router.replace("/orders");
     } catch (e: any) {
@@ -196,6 +223,12 @@ export default function NewOrder() {
         </View>
       ) : null}
       <Input label={t("writeDream")} placeholder={t("dreamHint")} value={dream} onChangeText={setDream} multiline maxLength={6000} />
+      {restored && dream ? (
+        <Row style={{ justifyContent: "space-between" }}>
+          <Txt muted size={13} style={{ flex: 1 }}>{t("draftRestored")}</Txt>
+          <Button title={t("draftClear")} variant="ghost" onPress={() => { setDream(""); setRestored(false); }} />
+        </Row>
+      ) : null}
       <Txt muted size={13}>{t("dreamerGender")}</Txt>
       <Row>{[t("male"), t("female")].map((g) => <Chip key={g} text={g} selected={gender === g} onPress={() => setGender(g)} />)}</Row>
       <Txt muted size={13}>{t("maritalStatus")}</Txt>
