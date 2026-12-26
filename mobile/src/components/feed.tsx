@@ -23,7 +23,7 @@ export function FeedCard({ p }: { p: FeedPost }) {
           : <Txt muted size={12}>{timeAgo(p.published_at ?? p.created_at)}</Txt>}
       </Row>
       <Row gap={1}>
-        <Ionicons name="moon-outline" size={14} color={c.muted} />
+        <Ionicons name="reader-outline" size={14} color={c.muted} />
         <Txt muted size={12}>{t("theDream")}</Txt>
       </Row>
       <Txt numberOfLines={3}>{p.dream_text}</Txt>

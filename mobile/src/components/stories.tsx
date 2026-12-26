@@ -23,10 +23,10 @@ export function StoryCard({ s, compact }: { s: Story; compact?: boolean }) {
         {s.status !== "approved" ? <Badge text={t(`storyStatus_${s.status}`)} tone={s.status === "rejected" ? "danger" : "accent"} />
           : <Txt muted size={12}>{timeAgo(s.published_at ?? s.created_at)}</Txt>}
       </Row>
-      <IconText icon="moon-outline" muted size={12}>{t("theDream")}</IconText>
+      <IconText icon="reader-outline" muted size={12}>{t("theDream")}</IconText>
       <Txt numberOfLines={compact ? 2 : 3}>{s.dream_text}</Txt>
       <View style={{ backgroundColor: c.successSoft, borderRadius: 14, padding: space(3), gap: 2 }}>
-        <IconText icon="sparkles-outline" size={12} bold color={c.success}>{t("howItCameTrue")}</IconText>
+        <IconText icon="checkmark-done-outline" size={12} bold color={c.success}>{t("howItCameTrue")}</IconText>
         <Txt numberOfLines={compact ? 2 : 3}>{s.fulfillment}</Txt>
       </View>
       <Row gap={4}>
@@ -81,7 +81,7 @@ export function StoriesList({ mofaserId, showHero }: { mofaserId?: string; showH
       onRefresh={load}
       ListHeaderComponent={
         <View style={{ gap: space(3) }}>
-          {showHero ? <Hero title={t("storiesTitle")} subtitle={t("storiesSubtitle")} icon="sparkles" /> : null}
+          {showHero ? <Hero title={t("storiesTitle")} subtitle={t("storiesSubtitle")} icon="ribbon" /> : null}
           <Row style={{ flexWrap: "wrap" }}>
             {sorts.map((k) => <Chip key={k} text={t(`storySort_${k}`)} selected={sort === k} onPress={() => setSort(k)} />)}
           </Row>

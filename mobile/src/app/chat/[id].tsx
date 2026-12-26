@@ -220,7 +220,7 @@ export default function Chat() {
                 accessibilityState={{ expanded: summaryOpen }} hitSlop={6}>
                 <Row style={{ justifyContent: "space-between" }}>
                   <Row>
-                    <Ionicons name="sparkles" size={16} color={c.primary} />
+                    <Ionicons name="document-text" size={16} color={c.primary} />
                     <Txt bold>{t("aiSummary")}</Txt>
                   </Row>
                   <Ionicons name={summaryOpen ? "chevron-up" : "chevron-down"} size={18} color={c.muted} />

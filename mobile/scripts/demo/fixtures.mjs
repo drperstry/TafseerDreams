@@ -345,13 +345,13 @@ export function buildFixtures(lang = "ar") {
   let nid = 0;
   const notif = (user_id, title, body, data, at, read = true) => ({ id: ++nid, user_id, title, body, data, created_at: at, read_at: read ? at : null });
   const notifications = [
-    notif(ids.u1, L("وصل تفسير رؤياك 🌙", "Your dream has been interpreted 🌙"), L("أرسل الشيخ أبو عبدالله التفسير، اطّلعي عليه الآن.", "Sheikh Abu Abdullah sent the interpretation, take a look."), { type: "order", conversation_id: "c1" }, ago(2 * HOUR), false),
+    notif(ids.u1, L("وصل تفسير رؤياك", "Your dream has been interpreted"), L("أرسل الشيخ أبو عبدالله التفسير، اطّلعي عليه الآن.", "Sheikh Abu Abdullah sent the interpretation, take a look."), { type: "order", conversation_id: "c1" }, ago(2 * HOUR), false),
     notif(ids.u1, L("رسالة جديدة", "New message"), L("د. خالد المطيري: استلمت رؤياكِ وسأرسل التفسير قريبًا.", "Dr. Khalid: I have your dream and will reply soon."), { type: "message", conversation_id: "c2" }, ago(4 * HOUR), false),
     notif(ids.u1, L("عرض خاص 🎁", "Special offer 🎁"), L("خصم ١٥٪ من الشيخ أبو عبدالله حتى نهاية الأحد.", "15% off from Sheikh Abu Abdullah until Sunday."), { type: "offer", mofaser_id: ids.m1, offer_id: "of1" }, ago(5 * HOUR)),
-    notif(ids.u1, L("نُشرت قصتك ✨", "Your story is live ✨"), L("شكرًا لمشاركتك، قصتك الآن في «رؤى تحققت».", "Thanks for sharing, your story is now in Dreams that came true."), { type: "story", story_id: "st1" }, ago(8 * DAY)),
+    notif(ids.u1, L("نُشرت قصتك", "Your story is live"), L("شكرًا لمشاركتك، قصتك الآن في «رؤى تحققت».", "Thanks for sharing, your story is now in Dreams that came true."), { type: "story", story_id: "st1" }, ago(8 * DAY)),
     notif(ids.u1, L("تحديث على شكواك #1042", "Update on complaint #1042"), L("فريق الدعم يراجع طلبك.", "The support team is reviewing your request."), { type: "complaint", complaint_id: "cm1" }, ago(DAY)),
     notif(ids.m1, L("طلب جديد ⚡", "New express request ⚡"), L("رؤيا جديدة بانتظار تفسيرك خلال ٣ ساعات.", "A new dream is waiting for you, due within 3 hours."), { type: "order", conversation_id: "c8" }, ago(40 * MIN), false),
-    notif(ids.m1, L("تقييم جديد ★★★★★", "New 5-star review"), L("«تفسير واضح ومطمئن…»", "“A clear and reassuring interpretation…”"), { type: "order" }, ago(3 * DAY)),
+    notif(ids.m1, L("تقييم جديد", "New 5-star review"), L("«تفسير واضح ومطمئن…»", "“A clear and reassuring interpretation…”"), { type: "order" }, ago(3 * DAY)),
     notif(ids.m1, L("طلب جديد", "New request"), L("رؤيا جديدة من رائٍ مجهول الهوية.", "A new dream from an anonymous dreamer."), { type: "order", conversation_id: "c7" }, ago(7 * HOUR)),
     notif(ids.m1, L("رسالة من الإدارة", "Message from the admin team"), L("نذكّرك بتحديث مواعيد المكالمات.", "A reminder to update your call slots."), { type: "message", conversation_id: "c6" }, ago(DAY)),
     notif(ids.a1, L("تحويل بنكي بانتظار التأكيد", "Bank transfer awaiting confirmation"), L("طلب بقيمة ٣٩ ر.س من عبدالله الشهري.", "An order of SAR 39 from Abdullah Al-Shehri."), { type: "bank_transfer" }, ago(2 * HOUR), false),

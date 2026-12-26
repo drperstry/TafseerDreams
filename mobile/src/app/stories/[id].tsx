@@ -75,7 +75,7 @@ export default function StoryScreen() {
       {s.status !== "approved" ? <Badge text={t(`storyStatus_${s.status}`)} tone={s.status === "rejected" ? "danger" : "accent"} /> : null}
 
       <Card>
-        <IconText icon="moon-outline" muted size={13}>{t("theDream")}</IconText>
+        <IconText icon="reader-outline" muted size={13}>{t("theDream")}</IconText>
         <Txt size={17}>{s.dream_text}</Txt>
       </Card>
       {s.interpretation ? (
@@ -85,7 +85,7 @@ export default function StoryScreen() {
         </Card>
       ) : null}
       <Card style={{ backgroundColor: c.successSoft }}>
-        <IconText icon="sparkles-outline" size={13} bold color={c.success}>{t("howItCameTrue")}</IconText>
+        <IconText icon="checkmark-done-outline" size={13} bold color={c.success}>{t("howItCameTrue")}</IconText>
         <Txt size={17}>{s.fulfillment}</Txt>
         {s.published_at ? <Txt muted size={12}>{dateTime(s.published_at)}</Txt> : null}
       </Card>
@@ -103,7 +103,7 @@ export default function StoryScreen() {
         </Row>
         {s.status === "approved" ? (
           <Pressable hitSlop={10} accessibilityRole="button" accessibilityLabel={t("share")}
-            onPress={() => Share.share({ message: `✨ ${t("storiesTitle")}\n\n🌙 ${s.dream_text}\n\n✨ ${s.fulfillment}` })}>
+            onPress={() => Share.share({ message: `${t("storiesTitle")}\n\n${t("theDream")}: ${s.dream_text}\n\n${t("howItCameTrue")}: ${s.fulfillment}` })}>
             <Ionicons name="share-social-outline" size={22} color={c.primary} />
           </Pressable>
         ) : null}

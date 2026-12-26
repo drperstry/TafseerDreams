@@ -92,7 +92,7 @@ export default function FeedPostScreen() {
 
       <Card>
         <Row gap={1}>
-          <Ionicons name="moon-outline" size={16} color={c.muted} />
+          <Ionicons name="reader-outline" size={16} color={c.muted} />
           <Txt muted size={13}>{t("theDream")}</Txt>
         </Row>
         <Txt size={17} selectable>{p.dream_text}</Txt>

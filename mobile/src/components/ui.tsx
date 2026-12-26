@@ -273,7 +273,7 @@ export function Empty({ text }: { text?: string }) {
   return (
     <View style={{ padding: space(10), alignItems: "center", gap: space(3) }}>
       <View style={{ width: 72, height: 72, borderRadius: 36, backgroundColor: c.primarySoft, alignItems: "center", justifyContent: "center" }}>
-        <Icon name="moon-outline" size={32} color={c.primary} />
+        <Icon name="file-tray-outline" size={32} color={c.primary} />
       </View>
       <Txt muted>{text ?? t("empty")}</Txt>
     </View>

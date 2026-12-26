@@ -44,7 +44,7 @@ function shot(set, ...slugs) {
 }
 
 // Brand tokens (mobile/src/lib/theme.ts)
-const C = { teal: "#237F9C", tealLight: "#5CC2DD", steel: "#5B87A1", night: "#0B1F29", night2: "#123341", bg: "#F4F8FA", text: "#14232B", muted: "#5B6B75", soft: "#E2F2F7" };
+const C = { teal: "#237F9C", tealLight: "#5CC2DD", steel: "#5B87A1", deep: "#0B1F29", deep2: "#123341", bg: "#F4F8FA", text: "#14232B", muted: "#5B6B75", soft: "#E2F2F7" };
 
 const T = {
   ar: {
@@ -111,11 +111,6 @@ const base = (w, h, dir, body, bg) => `<!doctype html><html dir="${dir}"><head><
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{width:${w}px;height:${h}px;overflow:hidden}
 body{font-family:Readex,sans-serif;background:${bg};color:#fff;position:relative}
-.stars{position:absolute;inset:0;background-image:
- radial-gradient(2px 2px at 12% 18%,#ffffffb0 50%,transparent 51%),radial-gradient(1.5px 1.5px at 78% 12%,#ffffff90 50%,transparent 51%),
- radial-gradient(2px 2px at 64% 34%,#ffffff70 50%,transparent 51%),radial-gradient(1.5px 1.5px at 30% 62%,#ffffff60 50%,transparent 51%),
- radial-gradient(2.5px 2.5px at 88% 70%,#ffffff80 50%,transparent 51%),radial-gradient(1.5px 1.5px at 8% 84%,#ffffff70 50%,transparent 51%),
- radial-gradient(2px 2px at 46% 8%,#ffffff80 50%,transparent 51%),radial-gradient(1.5px 1.5px at 92% 40%,#ffffff60 50%,transparent 51%)}
 .glow{position:absolute;border-radius:50%;filter:blur(80px);opacity:.55}
 .logo{display:inline-flex;box-shadow:0 12px 40px #00000040;border-radius:22.5%}
 .logo img{display:block}
@@ -125,7 +120,7 @@ body{font-family:Readex,sans-serif;background:${bg};color:#fff;position:relative
 .pill{display:inline-flex;align-items:center;gap:14px;border-radius:999px;font-weight:700}
 </style></head><body>${body}</body></html>`;
 
-const night = `linear-gradient(160deg,${C.night} 0%,${C.night2} 55%,${C.teal} 140%)`;
+const deepBg = `linear-gradient(160deg,${C.deep} 0%,${C.deep2} 55%,${C.teal} 140%)`;
 const phone = (img, x, y, w, extra = "", dark = false) => {
   // Frame + a status-bar strip above the screen, so the notch never covers the app header.
   const pad = Math.round(w * 0.042), r = Math.round(w * 0.165), bar = Math.round(w * 0.13);
@@ -141,7 +136,6 @@ const side = (t, a, b) => (t.dir === "rtl" ? a : b); // pick by direction
 function hero(t, L) {
   const home = shot(`${L}-light`, "home-dreamer");
   return base(1080, 1080, t.dir, `
-  <div class="stars"></div>
   <div class="glow" style="width:520px;height:520px;background:${C.teal};${side(t, "left", "right")}:-120px;bottom:-160px"></div>
   <div style="position:absolute;top:80px;${side(t, "right", "left")}:80px;width:520px">
     ${logoBox(132)}
@@ -150,8 +144,7 @@ function hero(t, L) {
     <div class="pill" style="margin-top:44px;background:#fff;color:${C.teal};font-size:30px;padding:22px 36px">${icon("download-outline", 34, C.teal)} ${t.cta}</div>
     <div style="margin-top:22px;font-size:22px;color:#9fc3d0">${t.stores}</div>
   </div>
-  ${phone(home, t.dir === "rtl" ? 90 : 610, 150, 380, "transform:rotate(" + (t.dir === "rtl" ? "-6" : "6") + "deg)")}
-  <div style="position:absolute;top:70px;${side(t, "left", "right")}:70px">${icon("moon", 64, "#f3e3a6")}</div>`, night);
+  ${phone(home, t.dir === "rtl" ? 90 : 610, 150, 380, "transform:rotate(" + (t.dir === "rtl" ? "-6" : "6") + "deg)")}`, deepBg);
 }
 
 function features(t, L) {
@@ -175,22 +168,20 @@ function features(t, L) {
 
 function spotlight(t, L, img, title, sub, badge, ic) {
   return base(1080, 1080, t.dir, `
-  <div class="stars"></div>
   <div class="glow" style="width:520px;height:520px;background:${C.steel};${side(t, "left", "right")}:-160px;top:-140px"></div>
   <div style="position:absolute;top:110px;${side(t, "right", "left")}:80px;width:500px">
     <div style="width:104px;height:104px;border-radius:30px;background:#ffffff1f;display:flex;align-items:center;justify-content:center">${icon(ic, 56, "#fff")}</div>
     <div style="margin-top:40px;font-size:62px;font-weight:700;line-height:1.25">${title}</div>
-    ${badge ? `<div class="pill" style="margin-top:22px;background:#f3e3a6;color:${C.night};font-size:28px;padding:10px 26px">${badge}</div>` : ""}
+    ${badge ? `<div class="pill" style="margin-top:22px;background:${C.soft};color:${C.deep};font-size:28px;padding:10px 26px">${badge}</div>` : ""}
     <div style="margin-top:26px;font-size:30px;line-height:1.6;color:#cfe6ee">${sub}</div>
     <div style="margin-top:50px;display:flex;align-items:center;gap:20px">${logoBox(92)}<div style="font-size:30px;font-weight:700">${t.name}</div></div>
   </div>
-  ${phone(img, t.dir === "rtl" ? 90 : 610, 120, 380)}`, night);
+  ${phone(img, t.dir === "rtl" ? 90 : 610, 120, 380)}`, deepBg);
 }
 
 function story(t, L) {
   const chat = shot(`${L}-light`, "chat");
   return base(1080, 1920, t.dir, `
-  <div class="stars"></div>
   <div class="glow" style="width:700px;height:700px;background:${C.teal};left:190px;top:900px"></div>
   <div style="position:absolute;top:120px;left:0;right:0;text-align:center">
     <div style="display:inline-block">${logoBox(150)}</div>
@@ -200,7 +191,7 @@ function story(t, L) {
   ${phone(chat, 300, 640, 480)}
   <div style="position:absolute;bottom:110px;left:0;right:0;text-align:center">
     <div class="pill" style="background:#fff;color:${C.teal};font-size:36px;padding:26px 48px">${icon("arrow-up-circle", 42, C.teal)} ${t.cta}</div>
-  </div>`, night);
+  </div>`, deepBg);
 }
 
 function storeShot(t, L, [title, sub, routes], w, h, dark) {
@@ -208,13 +199,12 @@ function storeShot(t, L, [title, sub, routes], w, h, dark) {
   const k = w / 1290;
   const pw = Math.round(900 * k * (h / w < 1.9 ? 0.82 : 1));
   return base(w, h, t.dir, `
-  ${dark ? '<div class="stars"></div>' : ""}
   <div style="position:absolute;top:${Math.round(150 * k)}px;left:${Math.round(90 * k)}px;right:${Math.round(90 * k)}px;text-align:center;color:${dark ? "#fff" : C.text}">
     <div style="font-size:${Math.round(88 * k)}px;font-weight:700;line-height:1.25">${title}</div>
     <div style="margin-top:${Math.round(28 * k)}px;font-size:${Math.round(52 * k)}px;color:${dark ? "#cfe6ee" : C.muted}">${sub}</div>
   </div>
   ${phone(img, Math.round((w - pw) / 2), Math.round(h * 0.25), pw, "", dark)}`,
-  dark ? night : `linear-gradient(180deg,#d9eff6 0%,#eef5f8 45%,${C.bg} 100%)`);
+  dark ? deepBg : `linear-gradient(180deg,#d9eff6 0%,#eef5f8 45%,${C.bg} 100%)`);
 }
 
 const out = (...p) => { const f = path.join(mobile, "store", ...p); fs.mkdirSync(path.dirname(f), { recursive: true }); return f; };
@@ -235,7 +225,7 @@ for (const L of ["ar", "en"]) {
   await render(hero(t, L), 1080, 1080, out("promo/social", `01-hero-${L}.jpg`));
   await render(features(t, L), 1080, 1350, out("promo/social", `02-features-${L}.jpg`));
   await render(spotlight(t, L, shot(`${L}-light`, "symbols"), t.symTitle, t.symSub, t.symBadge, "book"), 1080, 1080, out("promo/social", `03-symbols-${L}.jpg`));
-  await render(spotlight(t, L, shot(`${L}-light`, "stories-tab"), t.stTitle, t.stSub, "", "sparkles"), 1080, 1080, out("promo/social", `04-stories-${L}.jpg`));
+  await render(spotlight(t, L, shot(`${L}-light`, "stories-tab"), t.stTitle, t.stSub, "", "ribbon"), 1080, 1080, out("promo/social", `04-stories-${L}.jpg`));
   await render(story(t, L), 1080, 1920, out("promo/social", `05-story-${L}.jpg`));
   for (const [i, s] of t.store.entries()) {
     const n = String(i + 1).padStart(2, "0");

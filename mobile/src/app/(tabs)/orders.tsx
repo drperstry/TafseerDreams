@@ -108,10 +108,10 @@ export default function Orders() {
             {!isMofaser && o.status === "answered" && o.reviews ? <Button title={t("confirmComplete")} onPress={() => rpc("complete_order", o.id)} /> : null}
             {!isMofaser && ["answered", "completed"].includes(o.status) ? (o.dream_fulfilled_at
               ? <Badge text={t("dreamFulfilled")} tone="success" />
-              : <Button title={t("markDreamFulfilled")} icon="star-outline" variant="secondary" onPress={() => markFulfilled(o.id)} />) : null}
+              : <Button title={t("markDreamFulfilled")} icon="checkmark-done-outline" variant="secondary" onPress={() => markFulfilled(o.id)} />) : null}
             {!isMofaser && o.dream_fulfilled_at && features.fulfilled_stories ? (o.fulfilled_stories
-              ? <Button title={t(`storyStatus_${o.fulfilled_stories.status}` as any)} icon="sparkles-outline" variant="ghost" onPress={() => router.push(`/stories/${o.fulfilled_stories.id}`)} />
-              : <Button title={t("shareStory")} icon="sparkles-outline" onPress={() => router.push({ pathname: "/stories/share", params: { orderId: o.id } })} />) : null}
+              ? <Button title={t(`storyStatus_${o.fulfilled_stories.status}` as any)} icon="ribbon-outline" variant="ghost" onPress={() => router.push(`/stories/${o.fulfilled_stories.id}`)} />
+              : <Button title={t("shareStory")} icon="ribbon-outline" onPress={() => router.push({ pathname: "/stories/share", params: { orderId: o.id } })} />) : null}
             {!isMofaser && ["answered", "completed"].includes(o.status) && features.public_feed ? (o.public_dreams
               ? <Button title={t(`feedStatus_${o.public_dreams.status}` as any)} variant="ghost" onPress={() => router.push(`/feed/${o.public_dreams.id}`)} />
               : <Button title={t("feedShare")} variant="secondary" onPress={() => shareToFeed(o.id, (pid) => { load(); router.push(`/feed/${pid}`); })} />) : null}

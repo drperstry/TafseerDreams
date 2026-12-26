@@ -109,7 +109,7 @@ export default function ProfileTab() {
       {profile?.role === "user" && (features.mofaser_applications || application?.status === "pending") ? (
         application?.status === "pending"
           ? <Badge text={t("applicationPending")} tone="accent" />
-          : <Button title={t("becomeMofaser")} icon="sparkles-outline" variant="secondary" onPress={() => router.push("/apply")} />
+          : <Button title={t("becomeMofaser")} icon="school-outline" variant="secondary" onPress={() => router.push("/apply")} />
       ) : null}
       <Button title={t("notifications")} icon="notifications-outline" variant="secondary" onPress={() => router.push("/notifications")} />
       <Button title={t("support")} icon="help-buoy-outline" variant="secondary" onPress={() => router.push("/support")} />

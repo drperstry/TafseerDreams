@@ -66,13 +66,13 @@ function Discover() {
       onRefresh={load}
       ListHeaderComponent={
         <View style={{ gap: space(3) }}>
-          <Hero title={t("helloName", { name: profile?.display_name?.split(" ")[0] ?? "" })} subtitle={t("heroSubtitle")} icon="moon">
+          <Hero title={t("helloName", { name: profile?.display_name?.split(" ")[0] ?? "" })} subtitle={t("heroSubtitle")} icon="book">
             <Input placeholder={t("search")} value={q} onChangeText={setQ} />
           </Hero>
           {features.fulfilled_stories ? (
             <Card onPress={() => router.push("/stories")} style={{ backgroundColor: c.successSoft, paddingVertical: space(3) }}>
               <Row>
-                <Icon name="sparkles" size={22} color={c.success} />
+                <Icon name="ribbon" size={22} color={c.success} />
                 <View style={{ flex: 1 }}>
                   <Txt bold style={{ color: c.success }}>{t("storiesTitle")}</Txt>
                   <Txt size={13} muted>{t("storiesBanner")}</Txt>
@@ -91,7 +91,7 @@ function Discover() {
               ) : null}
               {features.public_feed ? (
                 <Card onPress={() => router.push("/feed")} style={{ flex: 1, paddingVertical: space(3) }} accessibilityLabel={t("feedTitle")}>
-                  <Ionicons name="moon-outline" size={22} color={c.accent} />
+                  <Ionicons name="reader-outline" size={22} color={c.accent} />
                   <Txt bold style={{ color: c.accent }}>{t("feedTitle")}</Txt>
                   <Txt size={12} muted>{t("feedBanner")}</Txt>
                 </Card>
@@ -101,7 +101,7 @@ function Discover() {
           {picks.length && !q.trim() ? (
             <Card style={{ gap: space(2) }}>
               <Row>
-                <Ionicons name="sparkles" size={18} color={c.primary} />
+                <Ionicons name="people" size={18} color={c.primary} />
                 <View style={{ flex: 1 }}>
                   <Txt bold>{t("suggestedTitle")}</Txt>
                   <Txt size={12} muted>{t("suggestedHint")}</Txt>

@@ -210,7 +210,7 @@ export default function NewOrder() {
         <View style={{ gap: space(1) }}>
           <Row style={{ justifyContent: "space-between" }}>
             <Row style={{ flex: 1 }}>
-              <Ionicons name="sparkles-outline" size={18} color={c.primary} accessibilityElementsHidden importantForAccessibility="no" />
+              <Ionicons name="document-text-outline" size={18} color={c.primary} accessibilityElementsHidden importantForAccessibility="no" />
               <Txt style={{ flex: 1 }}>{t("aiSummaryOptIn")}</Txt>
             </Row>
             <Toggle value={aiSummary} onValueChange={setAiSummary} accessibilityLabel={t("aiSummaryOptIn")} accessibilityHint={t("aiSummaryPrivacy")} />

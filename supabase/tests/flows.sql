@@ -934,9 +934,9 @@ end $$;
 reset role;
 do $$ begin
   if not exists (select 1 from notifications where user_id = '00000000-0000-0000-0000-00000000000c'
-                  and title = '🌙 Your dream was published in "Interpreted dreams"') then raise exception 'FAIL english decision notification'; end if;
+                  and title = 'Your dream was published in "Interpreted dreams"') then raise exception 'FAIL english decision notification'; end if;
   if not exists (select 1 from notifications where user_id = '00000000-0000-0000-0000-00000000000b'
-                  and title = '🌙 نُشر تفسيرك في «رؤى مفسَّرة»') then raise exception 'FAIL interpreter notification'; end if;
+                  and title = 'نُشر تفسيرك في «رؤى مفسَّرة»') then raise exception 'FAIL interpreter notification'; end if;
 end $$;
 select set_config('request.jwt.claim.sub', '', false), set_config('request.jwt.claim.role', 'anon', false);
 set role anon;
@@ -1535,4 +1535,14 @@ do $$ begin
 end $$;
 reset role;
 select housekeeping();
+-- 40. Brand: no moon/sparkle symbols in system texts (migration 37)
+do $$ begin
+  if exists (select 1 from pg_proc where pronamespace = 'public'::regnamespace and prosrc ~ '[🌙✨]')
+     or exists (select 1 from pg_trigger where not tgisinternal and pg_get_triggerdef(oid) ~ '[🌙✨]') then
+    raise exception 'FAIL sky symbols in SQL texts'; end if;
+  if exists (select 1 from notifications where title ~ '[🌙✨]' or body ~ '[🌙✨]')
+     or exists (select 1 from messages where body ~ '[🌙✨]') then raise exception 'FAIL sky symbols sent to users'; end if;
+  if has_function_privilege('anon', 'public.share_to_public_feed(uuid)', 'execute') then raise exception 'FAIL grants changed by migration 37'; end if;
+  raise notice 'ok 40: brand texts without sky symbols';
+end $$;
 \echo ALL FLOW TESTS PASSED

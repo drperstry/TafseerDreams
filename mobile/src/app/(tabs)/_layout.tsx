@@ -61,8 +61,8 @@ export default function TabsLayout() {
         headerRight: bell,
       }}
     >
-      <Tabs.Screen name="index" options={{ title: role === "admin" ? t("admin") : t("home"), tabBarIcon: icon(role === "admin" ? "stats-chart" : "moon") }} />
-      <Tabs.Screen name="stories" options={{ title: t("storiesTab"), headerTitle: t("storiesTitle"), tabBarIcon: icon("sparkles"), href: role === "mofaser" || !features.fulfilled_stories ? null : undefined }} />
+      <Tabs.Screen name="index" options={{ title: role === "admin" ? t("admin") : t("home"), tabBarIcon: icon(role === "admin" ? "stats-chart" : "home") }} />
+      <Tabs.Screen name="stories" options={{ title: t("storiesTab"), headerTitle: t("storiesTitle"), tabBarIcon: icon("ribbon"), href: role === "mofaser" || !features.fulfilled_stories ? null : undefined }} />
       <Tabs.Screen name="orders" options={{ title: role === "mofaser" ? t("incoming") : t("orders"), tabBarIcon: icon("document-text"), href: role === "admin" ? null : undefined }} />
       <Tabs.Screen name="inbox" options={{ title: t("inbox"), tabBarIcon: icon("chatbubbles"), tabBarBadge: badgeText(unread.chats), tabBarBadgeStyle: { backgroundColor: c.accent, fontFamily: FONT.bold, fontSize: 10 } }} />
       <Tabs.Screen name="manage" options={{ title: role === "admin" ? t("manage") : t("myWork"), tabBarIcon: icon("briefcase"), href: role === "user" ? null : undefined }} />

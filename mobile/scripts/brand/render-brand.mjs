@@ -9,7 +9,7 @@ const require = createRequire(import.meta.url);
 const { chromium } = require("playwright");
 const mobile = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const svg = fs.readFileSync(path.join(mobile, "assets/brand/mark.svg"), "utf8");
-// Brand gradient (theme primary #237F9C between a lighter teal and the deep night teal).
+// Brand gradient (theme primary #237F9C between a lighter teal and the deep teal).
 const GRADIENT = "linear-gradient(145deg,#2E9CBD 0%,#237F9C 45%,#15495F 100%)";
 const mark = (size) => svg.replace("<svg ", `<svg width="${size}" height="${size}" `);
 

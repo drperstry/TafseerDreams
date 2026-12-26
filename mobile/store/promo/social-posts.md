@@ -17,7 +17,7 @@ Replace `<link>` with the App Store / Google Play / web link before posting.
 ## العربية
 
 ### المنشور 1 — الإطلاق (مع `01-hero-ar`)
-رؤياك تستحق تفسيرًا من أهل العلم والخبرة 🌙
+رؤياك تستحق تفسيرًا من أهل العلم والخبرة
 
 مع «رموز الرؤى»:
 • اختر مفسّرك بنفسك بعد أن ترى تقييمه وسرعة ردّه وخبرته
@@ -48,14 +48,14 @@ Replace `<link>` with the App Store / Google Play / web link before posting.
 #رموز_الأحلام #تفسير_الأحلام
 
 ### المنشور 4 — رؤى تحققت (مع `04-stories-ar`)
-«رأيت رؤيا… وبعد شهر تحققت» ✨
+«رأيت رؤيا… وبعد شهر تحققت»
 في قسم «رؤى تحققت» يشارك أصحاب الرؤى قصصهم الحقيقية دون أسمائهم، بعد مراجعتها.
 اقرأ القصص وشارك قصتك 👈 <link>
 
 #رؤى_تحققت #رموز_الرؤى
 
 ### الستوري (مع `05-story-ar`)
-رؤياك بين يدي مفسّر موثوق 🌙 اسحب للأعلى وحمّل «رموز الرؤى».
+رؤياك بين يدي مفسّر موثوق اسحب للأعلى وحمّل «رموز الرؤى».
 
 > تنبيه يُفضّل إضافته في التعليق الأول أو الصفحة: التفسير اجتهاد من المفسّر وليس حقيقة قاطعة.
 
@@ -64,7 +64,7 @@ Replace `<link>` with the App Store / Google Play / web link before posting.
 ## English
 
 ### Post 1 — Launch (with `01-hero-en`)
-Your dream deserves a trusted interpreter 🌙
+Your dream deserves a trusted interpreter
 
 With Rumooz Al-Ruaa:
 • Choose your interpreter after seeing their rating, reply time and experience
@@ -95,13 +95,13 @@ Want your whole dream interpreted? Our interpreters are ready 👉 <link>
 #DreamSymbols #DreamMeaning
 
 ### Post 4 — Dreams that came true (with `04-stories-en`)
-"I saw a dream… and a month later it came true" ✨
+"I saw a dream… and a month later it came true"
 In "Dreams Fulfilled", people share their real stories anonymously, after review.
 Read them and share yours 👉 <link>
 
 #DreamsFulfilled #RumoozAlRuaa
 
 ### Story (with `05-story-en`)
-Your dream, in trusted hands 🌙 Swipe up and download Rumooz Al-Ruaa.
+Your dream, in trusted hands Swipe up and download Rumooz Al-Ruaa.
 
 > Suggested note: interpretations are the interpreter's informed opinion, not certainty.

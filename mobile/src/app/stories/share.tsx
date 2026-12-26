@@ -45,7 +45,7 @@ export default function ShareStory() {
   return (
     <Screen>
       <Card style={{ backgroundColor: c.primarySoft }}>
-        <IconText icon="sparkles-outline" bold color={c.primary}>{t("shareStory")}</IconText>
+        <IconText icon="ribbon-outline" bold color={c.primary}>{t("shareStory")}</IconText>
         <Txt size={14}>{t("shareStoryIntro")}</Txt>
       </Card>
       <Input label={t("theDream")} value={dream} onChangeText={setDream} multiline maxLength={3000} />

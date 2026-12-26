@@ -25,7 +25,7 @@ export default function Manage() {
       {features.offers ? <Button title={t("sendOffer")} icon="megaphone-outline" variant="secondary" onPress={() => router.push("/manage/offers")} /> : null}
       <Button title={t("earnings")} icon="wallet-outline" variant="secondary" onPress={() => router.push("/manage/earnings")} />
       {features.voice_calls ? <Button title={t("callSlots")} icon="calendar-outline" variant="secondary" onPress={() => router.push("/manage/slots")} /> : null}
-      <Button title={t("myReviews")} icon="star-outline" variant="secondary" onPress={() => router.push("/manage/reviews")} />
+      <Button title={t("myReviews")} icon="chatbox-outline" variant="secondary" onPress={() => router.push("/manage/reviews")} />
       <Button title={t("contactAdmin")} icon="shield-checkmark-outline" variant="secondary" onPress={contactAdmin} />
       {features.symbols ? <Button title={t("symbolsTitle")} variant="secondary" onPress={() => router.push("/symbols")} /> : null}
       {features.public_feed ? <Button title={t("feedTitle")} variant="secondary" onPress={() => router.push("/feed")} /> : null}
@@ -100,7 +100,7 @@ function AdminHome() {
       <Card>
         <Txt bold muted size={13}>{t("adminSectionContent")}</Txt>
         <Item title={t("symbolsManage")} icon="book-outline" onPress={() => router.push("/admin/symbols")} />
-        <Item title={t("feedReview")} icon="moon-outline" onPress={() => router.push("/admin/feed")} />
+        <Item title={t("feedReview")} icon="reader-outline" onPress={() => router.push("/admin/feed")} />
       </Card>
       <Card>
         <Txt bold muted size={13}>{t("adminSectionPlatform")}</Txt>

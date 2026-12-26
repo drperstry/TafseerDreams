@@ -136,7 +136,7 @@ export function Landing() {
     { icon: "flash-outline", title: "landFeatSpeedT", body: "landFeatSpeedB", on: features.speed_tiers || features.express },
     { icon: "call-outline", title: "landFeatCallsT", body: "landFeatCallsB", on: features.voice_calls },
     { icon: "book-outline", title: "landFeatSymbolsT", body: "landFeatSymbolsB", on: features.symbols },
-    { icon: "sparkles-outline", title: "landFeatStoriesT", body: "landFeatStoriesB", on: features.fulfilled_stories },
+    { icon: "ribbon-outline", title: "landFeatStoriesT", body: "landFeatStoriesB", on: features.fulfilled_stories },
   ];
 
   return (
@@ -177,7 +177,7 @@ export function Landing() {
           <Heading level={1} size={30} style={{ color: c.heroText, maxWidth: 680 }}>{t("landTitle")}</Heading>
           <Txt size={17} style={{ color: c.heroText, opacity: 0.9, textAlign: "center", maxWidth: 620, lineHeight: 28 }}>{t("landSubtitle")}</Txt>
           <Row style={{ flexWrap: "wrap", justifyContent: "center", gap: space(3) }}>
-            <LinkButton href="/sign-in" title={t("landCta")} icon="moon-outline" />
+            <LinkButton href="/sign-in" title={t("landCta")} icon="create-outline" />
             {features.symbols ? <LinkButton href="/symbols" title={t("landBrowseSymbols")} icon="book-outline" variant="secondary" /> : null}
           </Row>
         </LinearGradient>

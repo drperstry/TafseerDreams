@@ -125,7 +125,7 @@ export default function MofaserProfile() {
 
       <Txt bold size={18}>{t("achievements")}</Txt>
       <Row style={{ flexWrap: "wrap" }}>
-        <Stat icon="sparkles" tint="accent" value={p.fulfilled_count} label={t("fulfilledDreams")} />
+        <Stat icon="ribbon" tint="accent" value={p.fulfilled_count} label={t("fulfilledDreams")} />
         <Stat icon="document-text" tint="primary" value={p.completed_orders} label={t("interpretations")} />
         <Stat icon="eye" tint="primary" value={p.profile_views} label={t("profileViews")} />
         <Stat icon="heart" tint="accent" value={p.followers_count} label={t("favorites")} />
@@ -134,7 +134,7 @@ export default function MofaserProfile() {
       {me && features.fulfilled_stories && stories.length ? (
         <>
           <Row style={{ justifyContent: "space-between" }}>
-            <IconText icon="sparkles-outline" bold size={18}>{t("storiesTitle")}</IconText>
+            <IconText icon="ribbon-outline" bold size={18}>{t("storiesTitle")}</IconText>
             <Button title={t("seeAll")} variant="ghost" onPress={() => router.push(`/stories/mofaser/${p.id}`)} style={{ paddingVertical: 6 }} />
           </Row>
           {stories.map((s) => <StoryCard key={s.id} s={s} compact />)}

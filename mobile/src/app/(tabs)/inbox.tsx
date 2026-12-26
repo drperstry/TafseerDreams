@@ -8,7 +8,7 @@ import { supabase } from "@/lib/supabase";
 import { space, useTheme } from "@/lib/theme";
 import type { ConversationRow } from "@/lib/types";
 
-const kindIcon = { consultation: "moon-outline", support: "help-buoy-outline", admin_mofaser: "shield-checkmark-outline" } as const;
+const kindIcon = { consultation: "chatbubble-ellipses-outline", support: "help-buoy-outline", admin_mofaser: "shield-checkmark-outline" } as const;
 
 export default function Inbox() {
   const c = useTheme();

@@ -1,7 +1,7 @@
 import { useColorScheme } from "react-native";
 import { useHydrated } from "./hydrated";
 
-// Brand palette of the «رموز الرؤى» mark (assets/brand/mark.svg): teal and steel blue, with a moon-gold highlight.
+// Brand palette of the «رموز الرؤى» mark (assets/brand/mark.svg): teal and steel blue.
 // Calm and neutral (works for women and men alike), modern and clean.
 const light = {
   bg: "#F4F8FA",
@@ -14,7 +14,7 @@ const light = {
   primarySoft: "#E2F2F7",
   accent: "#5B87A1",        // logo steel blue
   accentSoft: "#E7EFF5",
-  star: "#E9A23B",
+  star: "#E9A23B",             // review rating only, never decoration
   danger: "#D0545E",
   dangerSoft: "#FBE8EA",
   success: "#2E9A7A",
