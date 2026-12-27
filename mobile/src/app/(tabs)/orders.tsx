@@ -1,18 +1,35 @@
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, FlatList, Platform, View } from "react-native";
-import { Badge, Button, Card, Empty, Input, Row, StarPicker, Txt } from "@/components/ui";
+import { Badge, Button, Card, Empty, IconText, Input, Row, StarPicker, Txt } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { dreamDraft } from "@/lib/dream-draft";
 import { useFeatures } from "@/lib/features";
 import { shareToFeed } from "@/lib/feed";
-import { money, timeAgo } from "@/lib/format";
+import { dateTime, money, timeAgo } from "@/lib/format";
 import { serviceKindLabel, t, withinHoursLabel } from "@/lib/i18n";
 import { finishMoyasarPayment } from "@/lib/moyasar";
+import { orderTimes } from "@/lib/order-times";
 import { supabase } from "@/lib/supabase";
 import { space } from "@/lib/theme";
 
 const tone = (s: string) => (["completed", "answered"].includes(s) ? "success" : ["cancelled", "expired", "refunded"].includes(s) ? "danger" : "accent") as any;
+
+/** Reply deadline and booked call time of an order that still waits for an answer. */
+function OrderTimes({ order }: { order: any }) {
+  const { dueAt, late, callAt } = orderTimes(order);
+  return (
+    <>
+      {callAt ? <IconText icon="call-outline" size={13} bold>{t("callScheduledAt", { when: dateTime(callAt) })}</IconText> : null}
+      {dueAt ? (
+        <Row style={{ flexWrap: "wrap" }}>
+          <IconText icon="time-outline" size={13} muted>{`${t("reqDue")}: ${dateTime(dueAt)}`}</IconText>
+          {late ? <Badge text={t("late")} tone="danger" /> : null}
+        </Row>
+      ) : null}
+    </>
+  );
+}
 
 export default function Orders() {
   const { profile } = useAuth();
@@ -28,7 +45,7 @@ export default function Orders() {
   const load = useCallback(async () => {
     setRefreshing(true);
     const { data } = await supabase.from("orders")
-      .select("*, services(title), mofaser:profiles!orders_mofaser_id_fkey(display_name), reviews(rating), fulfilled_stories(id, status), public_dreams(id, status)")
+      .select("*, services(title), mofaser:profiles!orders_mofaser_id_fkey(display_name), reviews(rating), call_slots(starts_at), fulfilled_stories(id, status), public_dreams(id, status)")
       .eq(isMofaser ? "mofaser_id" : "user_id", profile!.id)
       .or("status.neq.pending_payment,payment_method.eq.bank_transfer")
       .order("created_at", { ascending: false }).limit(100);
@@ -106,6 +123,7 @@ export default function Orders() {
             <Badge text={t(`status_${o.status}` as any)} tone={tone(o.status)} />
           </Row>
           <Txt muted size={13}>{o.services?.title ?? serviceKindLabel(o.service_kind)} · {money(isMofaser ? o.mofaser_earnings_cents : o.price_cents, o.currency)}{o.tier_hours ? ` · ${withinHoursLabel(o.tier_hours)}` : ""} · {timeAgo(o.created_at)}</Txt>
+          <OrderTimes order={o} />
           <Txt numberOfLines={2}>{o.dream_text}</Txt>
           <Row style={{ flexWrap: "wrap" }}>
             {!isMofaser && o.status === "pending_payment" ? (o.bank_submitted_at

@@ -58,6 +58,8 @@ The scheduled improvement routine (every 3 hours) picks the **top unchecked item
 - [x] Reply-deadline reminder: notify the interpreter shortly before an open order's deadline, so fewer orders end in an automatic refund
 - [x] Late ratings: let the dreamer rate an order that was completed automatically after 72 hours (the button disappeared)
 - [x] Booked-call reminder: notify the dreamer and the interpreter shortly before a booked call, so fewer paid calls are missed
+- [x] Order times: show the reply deadline and the booked call time on each open order in the orders list (they were only in the interpreter's home list and inside the chat)
+- [ ] Unbooked-call reminder: notify the dreamer once when a paid call still has no booked time and the interpreter has open times (pure SQL, like the booked-call reminder)
 
 ## Changelog
 - 2026-11-30 — v0.1 initial platform.
@@ -110,3 +112,4 @@ The scheduled improvement routine (every 3 hours) picks the **top unchecked item
 - 2026-12-27 — Reply-deadline reminder: `remind_order_deadlines()` (pure SQL, pg_cron every 15 min) notifies the interpreter once, 2 hours before an open order's deadline (at half time for answer times under 4 hours), again only if the deadline is extended; Arabic/English text, tap opens the chat (migration 38, SQL test 41).
 - 2026-12-27 — Late ratings: the Rate button stays on completed orders that have no rating yet (it disappeared when an order was auto-completed after 72 h; SQL already allowed it); the form is reset for each order and the send button is off while sending. SQL test 42.
 - 2026-12-27 — Booked-call reminder: `remind_booked_calls()` (pure SQL, pg_cron every 10 min) notifies the dreamer and the interpreter once, 20–30 minutes before a booked call, again only if the booking moves to another time; skipped for closed orders, blocked pairs and when calls are switched off; Arabic/English text, tap opens the chat (migration 39, SQL test 43).
+- 2026-12-27 — Order times: open orders in the orders list show the reply deadline (with a "Late" badge once it has passed) and the booked call time, for the dreamer and the interpreter; same single query, no new requests. Unit tests `tests/order-times.test.ts`.
