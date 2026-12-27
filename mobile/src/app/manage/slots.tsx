@@ -53,6 +53,17 @@ export default function CallSlots() {
     load();
   }
 
+  function release(id: string) {
+    Alert.alert(t("releaseSlot"), t("releaseSlotBody"), [
+      { text: t("cancel"), style: "cancel" },
+      { text: t("confirm"), style: "destructive", onPress: async () => {
+        const { error } = await supabase.rpc("release_call_slot", { sid: id });
+        if (error) Alert.alert(t("error"), error.message);
+        load();
+      } },
+    ]);
+  }
+
   const fmt = new Intl.DateTimeFormat(getLocale() === "ar" ? "ar-SA-u-nu-latn" : "en-US", { weekday: "short", day: "numeric" });
   return (
     <Screen>
@@ -69,11 +80,10 @@ export default function CallSlots() {
             <Txt bold>{dateTime(s.starts_at)}</Txt>
             <Row>
               <Badge text={s.order_id ? t("slotBooked") : t("slotOpen")} tone={s.order_id ? "accent" : "success"} />
-              {s.order_id ? null : (
-                <Pressable onPress={() => remove(s.id)} hitSlop={10} accessibilityRole="button" accessibilityLabel={t("cancel")}>
-                  <Ionicons name="trash-outline" size={20} color={c.danger} />
-                </Pressable>
-              )}
+              <Pressable onPress={() => (s.order_id ? release(s.id) : remove(s.id))} hitSlop={10}
+                accessibilityRole="button" accessibilityLabel={t(s.order_id ? "releaseSlot" : "cancel")}>
+                <Ionicons name={s.order_id ? "close-circle-outline" : "trash-outline"} size={20} color={c.danger} />
+              </Pressable>
             </Row>
           </Row>
         </Card>

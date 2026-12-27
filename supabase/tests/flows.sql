@@ -1749,5 +1749,58 @@ do $$ declare m uuid; svc uuid; u uuid := '00000000-0000-0000-0000-00000000000c'
   if (select due_at from orders where id = o) <> now() + interval '5 days 4 hours 30 minutes' then raise exception 'FAIL second extension'; end if;
   raise notice 'ok 45: booking a call covers the deadline';
 end $$;
+-- 46. An interpreter releases a booked call time (migration 42)
+do $$ declare m uuid; svc uuid; u uuid := '00000000-0000-0000-0000-00000000000c'; o uuid; s uuid; n integer; loc text; d timestamptz := now() + interval '2 days'; begin
+  perform set_config('request.jwt.claim.role', 'service_role', false);
+  select mofaser_id, id into m, svc from services where kind = 'voice_call' limit 1;
+  insert into orders (user_id, mofaser_id, service_id, service_kind, dream_text, price_cents, currency, commission_percent, commission_cents, mofaser_earnings_cents, status, payment_method, call_minutes)
+  values (u, m, svc, 'voice_call', 'رأيت أني أعبر نهرا', 9000, 'SAR', 20, 1800, 7200, 'pending_payment', 'card', 30)
+  returning id into o;
+  update orders set status = 'paid', paid_at = now(), due_at = d where id = o;
+  select locale into loc from profiles where id = u;
+  update profiles set locale = 'ar' where id = u;
+
+  -- The deadline from before the booking comes back
+  insert into call_slots (mofaser_id, starts_at) values (m, now() + interval '6 days 2 hours') returning id into s;
+  perform pg_temp.as_user(u::text);
+  perform book_call_slot(o, s);
+  begin perform release_call_slot(s); raise exception 'FAIL dreamer released the time';
+  exception when others then if sqlerrm like 'FAIL%' then raise; end if; end;
+  perform pg_temp.as_user(m::text);
+  perform release_call_slot(s);
+  if exists (select 1 from call_slots where id = s) then raise exception 'FAIL time not removed'; end if;
+  if (select due_at from orders where id = o) <> d then raise exception 'FAIL deadline not set back'; end if;
+  select count(*) into n from notifications where user_id = u and title = 'اختر موعدًا آخر لمكالمتك' and data->>'order_id' = o::text;
+  if n <> 1 then raise exception 'FAIL dreamer not notified: %', n; end if;
+  begin perform release_call_slot(s); raise exception 'FAIL released twice';
+  exception when others then if sqlerrm like 'FAIL%' then raise; end if; end;
+
+  -- A deadline that is almost over leaves a day to choose again; English text keeps the time
+  update profiles set locale = 'en' where id = u;
+  update orders set due_at = now() + interval '1 hour' where id = o;
+  insert into call_slots (mofaser_id, starts_at) values (m, now() + interval '6 days 3 hours') returning id into s;
+  perform pg_temp.as_user(u::text);
+  perform book_call_slot(o, s);
+  perform pg_temp.as_user(m::text);
+  perform release_call_slot(s);
+  if (select due_at from orders where id = o) <> now() + interval '24 hours' then raise exception 'FAIL no time to choose again'; end if;
+  if not exists (select 1 from notifications where user_id = u and title = 'Choose another call time' and body ~ 'call on \d{4}-\d\d-\d\d \d\d:\d\d\.') then
+    raise exception 'FAIL English text'; end if;
+
+  -- Not once the call time has passed or the paid minutes have started
+  insert into call_slots (mofaser_id, starts_at) values (m, now() + interval '6 days 4 hours') returning id into s;
+  update call_slots set order_id = o, starts_at = now() - interval '5 minutes' where id = s;
+  begin perform release_call_slot(s); raise exception 'FAIL released a missed call';
+  exception when others then if sqlerrm like 'FAIL%' then raise; end if; end;
+  update call_slots set starts_at = now() + interval '6 days 4 hours' where id = s;
+  insert into call_sessions (order_id, conversation_id, ends_at)
+  values (o, (select conversation_id from orders where conversation_id is not null limit 1), now() + interval '30 minutes');
+  begin perform release_call_slot(s); raise exception 'FAIL released a call that took place';
+  exception when others then if sqlerrm like 'FAIL%' then raise; end if; end;
+  if (select order_id from call_slots where id = s) is distinct from o then raise exception 'FAIL refused release changed the booking'; end if;
+  if has_function_privilege('anon', 'public.release_call_slot(uuid)', 'execute') then raise exception 'FAIL anon can release'; end if;
+  update profiles set locale = loc where id = u;
+  raise notice 'ok 46: interpreter releases a booked call time';
+end $$;
 reset role;
 \echo ALL FLOW TESTS PASSED
