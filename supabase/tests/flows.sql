@@ -1686,9 +1686,12 @@ do $$ declare m uuid; svc uuid; u uuid := '00000000-0000-0000-0000-00000000000c'
 
   if remind_unbooked_calls() <> 0 then raise exception 'FAIL reminded without open times'; end if;
   insert into call_slots (mofaser_id, starts_at) values
-    (m, now() + interval '10 minutes'), (m, now() + interval '2 days'); -- too soon to book, after the deadline
+    (m, now() + interval '10 minutes'); -- too soon to book
   if remind_unbooked_calls() <> 0 then raise exception 'FAIL reminded with no usable time'; end if;
-  insert into call_slots (mofaser_id, starts_at) values (m, now() + interval '6 hours');
+  insert into call_slots (mofaser_id, starts_at) values (m, now() + interval '2 days'); -- after the deadline: booking extends it (migration 41)
+  update orders set due_at = now() - interval '1 minute' where id = ids[1];
+  if remind_unbooked_calls() <> 0 then raise exception 'FAIL reminded an overdue order'; end if;
+  update orders set due_at = now() + interval '1 day' where id = ids[1];
 
   update app_settings set feature_voice_calls = false;
   if remind_unbooked_calls() <> 0 then raise exception 'FAIL booking reminder with calls switched off'; end if;
@@ -1713,6 +1716,38 @@ do $$ declare m uuid; svc uuid; u uuid := '00000000-0000-0000-0000-00000000000c'
   if has_function_privilege('authenticated', 'public.remind_unbooked_calls()', 'execute') then
     raise exception 'FAIL clients can run booking reminders'; end if;
   raise notice 'ok 44: unbooked-call reminder';
+end $$;
+-- 45. Booking a call after the deadline moves the deadline, so the order is not refunded first (migration 41)
+do $$ declare m uuid; svc uuid; u uuid := '00000000-0000-0000-0000-00000000000c'; o uuid; near uuid; far uuid; mid uuid; d timestamptz := now() + interval '1 day'; begin
+  perform set_config('request.jwt.claim.role', 'service_role', false);
+  select mofaser_id, id into m, svc from services where kind = 'voice_call' limit 1;
+  insert into orders (user_id, mofaser_id, service_id, service_kind, dream_text, price_cents, currency, commission_percent, commission_cents, mofaser_earnings_cents, status, payment_method, call_minutes)
+  values (u, m, svc, 'voice_call', 'رأيت أني أصعد جبلا', 9000, 'SAR', 20, 1800, 7200, 'pending_payment', 'card', 30)
+  returning id into o;
+  update orders set status = 'paid', paid_at = now(), due_at = d where id = o;
+  insert into call_slots (mofaser_id, starts_at) values (m, now() + interval '7 hours') returning id into near;
+  insert into call_slots (mofaser_id, starts_at) values (m, now() + interval '3 days 1 hour') returning id into far;
+  insert into call_slots (mofaser_id, starts_at) values (m, now() + interval '5 days 1 hour') returning id into mid;
+
+  perform pg_temp.as_user(u::text);
+  perform book_call_slot(o, near);
+  if (select due_at from orders where id = o) <> d then raise exception 'FAIL deadline moved for an early call'; end if;
+  perform book_call_slot(o, far);
+  if (select due_at from orders where id = o) <> now() + interval '3 days 4 hours 30 minutes' then raise exception 'FAIL deadline does not cover the call'; end if;
+  begin perform book_call_slot(o, gen_random_uuid()); raise exception 'FAIL booked an unknown slot';
+  exception when others then if sqlerrm like 'FAIL%' then raise; end if; end;
+  if (select order_id from call_slots where id = far) is distinct from o then raise exception 'FAIL failed booking lost the old one'; end if;
+  perform book_call_slot(o, near);
+  if (select due_at from orders where id = o) <> d then raise exception 'FAIL deadline not restored for an earlier call'; end if;
+
+  -- An admin extension made after the booking is kept
+  perform book_call_slot(o, far);
+  update orders set due_at = due_at + interval '1 day' where id = o;
+  perform book_call_slot(o, near);
+  if (select due_at from orders where id = o) <> now() + interval '4 days 4 hours 30 minutes' then raise exception 'FAIL admin extension lost'; end if;
+  perform book_call_slot(o, mid);
+  if (select due_at from orders where id = o) <> now() + interval '5 days 4 hours 30 minutes' then raise exception 'FAIL second extension'; end if;
+  raise notice 'ok 45: booking a call covers the deadline';
 end $$;
 reset role;
 \echo ALL FLOW TESTS PASSED

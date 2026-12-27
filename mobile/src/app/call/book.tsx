@@ -10,13 +10,16 @@ import { supabase } from "@/lib/supabase";
 export default function BookCall() {
   const { order, mofaser } = useLocalSearchParams<{ order: string; mofaser: string }>();
   const [slots, setSlots] = useState<{ id: string; starts_at: string }[] | null>(null);
+  const [dueAt, setDueAt] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     supabase.from("call_slots").select("id, starts_at").eq("mofaser_id", mofaser).is("order_id", null)
       .gt("starts_at", new Date(Date.now() + 15 * 60_000).toISOString()).order("starts_at").limit(50)
       .then(({ data }) => setSlots(data ?? []));
-  }, [mofaser]);
+    supabase.from("orders").select("due_at").eq("id", order).maybeSingle()
+      .then(({ data }) => setDueAt(data?.due_at ?? null));
+  }, [mofaser, order]);
 
   async function book(sid: string) {
     if (busy) return;
@@ -35,6 +38,7 @@ export default function BookCall() {
       {slots.map((s) => (
         <Card key={s.id} onPress={() => book(s.id)}>
           <Txt bold>{dateTime(s.starts_at)}</Txt>
+          {dueAt && new Date(s.starts_at) > new Date(dueAt) ? <Txt muted size={12}>{t("callExtendsDue")}</Txt> : null}
         </Card>
       ))}
     </Screen>

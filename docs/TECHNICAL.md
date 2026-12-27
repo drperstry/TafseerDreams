@@ -59,7 +59,7 @@ External: Stripe (Connect, Apple/Google Pay) · Expo Push (APNs/FCM) · LiveKit 
 | `profile_views` | Deduplicated per viewer per day |
 | `complaints`, `complaint_messages` | Complaints in-app + WhatsApp, SLA escalation |
 | `fulfilled_stories`, `story_favorites`, `story_reads` | «رؤى تحققت» public stories |
-| `call_slots` | Interpreter-published call times, booked by dreamers |
+| `call_slots` | Interpreter-published call times, booked by dreamers through `book_call_slot()`, which moves `orders.due_at` to cover the call (start + paid minutes + 3 h; the original is kept in `orders.due_before_call`) |
 | `dream_symbols` | «رموز الأحلام» dictionary (admin-curated; generated `name_norm` / `search_key` / `letter` columns) |
 | `public_dreams` | «رؤى مفسَّرة» public feed: anonymous snapshot of an answered order (dream + interpreter reply) |
 | `call_sessions` | One per consultation call: `first_user_id`, `started_at`, `ends_at` (purchased minutes, set when both have joined), `ended_at`; written by `calls` |
