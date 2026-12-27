@@ -97,6 +97,7 @@ External: Stripe (Connect, Apple/Google Pay) · Expo Push (APNs/FCM) · LiveKit 
 | `tafseer-complaint-sla` | hourly at :07 | `escalate_stale_complaints()` (24h no admin reply) |
 | `tafseer-deadline-reminders` | every 15 min (:05) | `remind_order_deadlines()`: one notification to the interpreter shortly before `orders.due_at` |
 | `tafseer-call-reminders` | every 10 min (:03) | `remind_booked_calls()`: one notification to the dreamer and the interpreter 20–30 min before a booked call |
+| `tafseer-unbooked-call-reminders` | every 30 min (:11, :41) | `remind_unbooked_calls()`: one notification to the dreamer when a paid call has no booked time after an hour and the interpreter has open times |
 | `tafseer-end-overdue-calls` | every minute | `end_overdue_calls()`: wakes `calls` (`end_overdue`) only when a call session ran past its end |
 
 ## 6. Edge Functions

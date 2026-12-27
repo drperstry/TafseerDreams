@@ -1660,5 +1660,59 @@ do $$ declare m uuid; svc uuid; u uuid := '00000000-0000-0000-0000-00000000000c'
     raise exception 'FAIL clients can run call reminders'; end if;
   raise notice 'ok 43: booked-call reminder';
 end $$;
+-- 44. Unbooked-call reminder: the dreamer once, only when a bookable time exists (migration 40)
+do $$ declare m uuid; svc uuid; u uuid := '00000000-0000-0000-0000-00000000000c'; o uuid; ids uuid[]; i int; loc_u text; begin
+  perform set_config('request.jwt.claim.role', 'service_role', false);
+  update app_settings set feature_voice_calls = true;
+  delete from user_blocks;
+  select mofaser_id, id into m, svc from services where kind = 'voice_call' limit 1;
+  select locale into loc_u from profiles where id = u;
+  update profiles set locale = 'en' where id = u;
+  update orders set booking_reminded_at = now() where service_kind = 'voice_call'; -- leave earlier tests' orders out
+  delete from call_slots where mofaser_id = m and order_id is null;
+  -- 1 unbooked, 2 booked, 3 already called, 4 answered, 5 paid just now
+  for i in 1..5 loop
+    insert into orders (user_id, mofaser_id, service_id, service_kind, dream_text, price_cents, currency, commission_percent, commission_cents, mofaser_earnings_cents, status, payment_method)
+    values (u, m, svc, 'voice_call', 'رأيت أني أمشي في حديقة', 9000, 'SAR', 20, 1800, 7200, 'pending_payment', 'card')
+    returning id into o;
+    update orders set status = 'paid', paid_at = now() - interval '2 hours', due_at = now() + interval '1 day' where id = o;
+    ids := ids || o;
+  end loop;
+  insert into call_slots (mofaser_id, starts_at, order_id) values (m, now() + interval '5 hours', ids[2]);
+  insert into call_sessions (order_id, conversation_id, ends_at)
+    values (ids[3], (select id from conversations limit 1), null);
+  update orders set status = 'answered', answered_at = now() where id = ids[4];
+  update orders set paid_at = now() where id = ids[5];
+
+  if remind_unbooked_calls() <> 0 then raise exception 'FAIL reminded without open times'; end if;
+  insert into call_slots (mofaser_id, starts_at) values
+    (m, now() + interval '10 minutes'), (m, now() + interval '2 days'); -- too soon to book, after the deadline
+  if remind_unbooked_calls() <> 0 then raise exception 'FAIL reminded with no usable time'; end if;
+  insert into call_slots (mofaser_id, starts_at) values (m, now() + interval '6 hours');
+
+  update app_settings set feature_voice_calls = false;
+  if remind_unbooked_calls() <> 0 then raise exception 'FAIL booking reminder with calls switched off'; end if;
+  update app_settings set feature_voice_calls = true;
+  insert into user_blocks (blocker_id, blocked_id) values (u, m);
+  if remind_unbooked_calls() <> 0 then raise exception 'FAIL booking reminder for a blocked pair'; end if;
+  delete from user_blocks where blocker_id = u and blocked_id = m;
+
+  if remind_unbooked_calls() <> 1 then raise exception 'FAIL booking reminder count'; end if;
+  if not exists (select 1 from notifications where user_id = u and title = 'Book your call time'
+                  and body like 'Your paid call%' and (data ->> 'order_id')::uuid = ids[1])
+    then raise exception 'FAIL dreamer not reminded to book'; end if;
+  if remind_unbooked_calls() <> 0 then raise exception 'FAIL booking reminded twice'; end if;
+
+  update orders set paid_at = now() - interval '61 minutes' where id = ids[5];
+  update profiles set locale = 'ar' where id = u;
+  if remind_unbooked_calls() <> 1 then raise exception 'FAIL no reminder after an hour'; end if;
+  if not exists (select 1 from notifications where user_id = u and title = 'احجز موعد مكالمتك' and (data ->> 'order_id')::uuid = ids[5])
+    then raise exception 'FAIL Arabic booking reminder'; end if;
+
+  update profiles set locale = loc_u where id = u;
+  if has_function_privilege('authenticated', 'public.remind_unbooked_calls()', 'execute') then
+    raise exception 'FAIL clients can run booking reminders'; end if;
+  raise notice 'ok 44: unbooked-call reminder';
+end $$;
 reset role;
 \echo ALL FLOW TESTS PASSED
