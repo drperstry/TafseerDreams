@@ -23,6 +23,7 @@ export default function Orders() {
   const [reviewing, setReviewing] = useState<string | null>(null);
   const [rating, setRating] = useState(5);
   const [comment, setComment] = useState("");
+  const [sendingReview, setSendingReview] = useState(false);
 
   const load = useCallback(async () => {
     setRefreshing(true);
@@ -71,8 +72,15 @@ export default function Orders() {
     load();
   }
 
+  function openReview(id: string) {
+    setRating(5); setComment(""); setReviewing(id); // never carry a rating over from another order
+  }
+
   async function submitReview(o: any) {
-    const { error } = await supabase.from("reviews").insert({ order_id: o.id, user_id: profile!.id, mofaser_id: o.mofaser_id, rating, comment: comment || null });
+    if (sendingReview) return;
+    setSendingReview(true);
+    const { error } = await supabase.from("reviews").insert({ order_id: o.id, user_id: profile!.id, mofaser_id: o.mofaser_id, rating, comment: comment.trim() || null });
+    setSendingReview(false);
     if (error) return Alert.alert(t("error"), error.message);
     if (o.status === "answered") await supabase.rpc("complete_order", { oid: o.id });
     setReviewing(null); setComment(""); load();
@@ -105,7 +113,7 @@ export default function Orders() {
               : <Button title={t("bankComplete")} icon="business-outline" onPress={() => router.push({ pathname: "/order/bank", params: { orderId: o.id } })} />) : null}
             {o.conversation_id ? <Button title={t("openChat")} variant="secondary" onPress={() => router.push(`/chat/${o.conversation_id}`)} /> : null}
             {isMofaser && ["paid", "in_progress"].includes(o.status) ? <Button title={t("markAnswered")} onPress={() => rpc("mark_order_answered", o.id)} /> : null}
-            {!isMofaser && o.status === "answered" && !o.reviews && features.reviews ? <Button title={t("rate")} onPress={() => setReviewing(o.id)} /> : null}
+            {!isMofaser && ["answered", "completed"].includes(o.status) && !o.reviews && features.reviews ? <Button title={t("rate")} variant={o.status === "completed" ? "secondary" : "primary"} onPress={() => openReview(o.id)} /> : null}
             {!isMofaser && o.status === "answered" && !o.reviews && !features.reviews ? <Button title={t("confirmComplete")} onPress={() => rpc("complete_order", o.id)} /> : null}
             {!isMofaser && o.status === "answered" && o.reviews ? <Button title={t("confirmComplete")} onPress={() => rpc("complete_order", o.id)} /> : null}
             {!isMofaser && ["answered", "completed"].includes(o.status) ? (o.dream_fulfilled_at
@@ -126,7 +134,7 @@ export default function Orders() {
             <View style={{ gap: space(2) }}>
               <StarPicker value={rating} onChange={setRating} />
               <Input placeholder={t("writeReview")} value={comment} onChangeText={setComment} multiline style={{ minHeight: 70 }} />
-              <Button title={t("send")} onPress={() => submitReview(o)} />
+              <Button title={t("send")} loading={sendingReview} onPress={() => submitReview(o)} />
             </View>
           ) : null}
         </Card>

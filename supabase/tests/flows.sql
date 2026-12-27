@@ -1586,4 +1586,32 @@ do $$ declare soon uuid; far uuid; short uuid; done uuid; late uuid; m uuid; svc
     raise exception 'FAIL clients can run reminders'; end if;
   raise notice 'ok 41: deadline reminder';
 end $$;
+-- 42. An order closed automatically after 72h can still be rated, once, by its dreamer only
+do $$ declare m uuid; svc uuid; o uuid; other uuid; n int; begin
+  select s.mofaser_id, s.id into m, svc from services s
+   where s.kind = 'text' and s.active and coalesce(s.bundle_size, 1) = 1 limit 1;
+  insert into orders (user_id, mofaser_id, service_id, service_kind, dream_text, price_cents, currency, commission_percent, commission_cents, mofaser_earnings_cents, status, payment_method)
+  values ('00000000-0000-0000-0000-00000000000c', m, svc, 'text', 'رأيت أني أزرع نخلة', 3000, 'SAR', 20, 600, 2400, 'pending_payment', 'card')
+  returning id into o;
+  update orders set status = 'answered', answered_at = now() - interval '73 hours' where id = o;
+  perform housekeeping();
+  if (select status from orders where id = o) <> 'completed' then raise exception 'FAIL not auto-completed'; end if;
+  select rating_count into n from profiles where id = m;
+
+  perform pg_temp.as_user('00000000-0000-0000-0000-00000000000d');
+  begin insert into reviews (order_id, user_id, mofaser_id, rating) values (o, auth.uid(), m, 1); raise exception 'FAIL stranger rated';
+  exception when others then if sqlerrm like 'FAIL%' then raise; end if; end;
+
+  perform pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+  select id into other from profiles where id <> m limit 1;
+  begin insert into reviews (order_id, user_id, mofaser_id, rating) values (o, auth.uid(), other, 1); raise exception 'FAIL rated another interpreter';
+  exception when others then if sqlerrm like 'FAIL%' then raise; end if; end;
+  insert into reviews (order_id, user_id, mofaser_id, rating) values (o, auth.uid(), m, 4);
+  begin insert into reviews (order_id, user_id, mofaser_id, rating) values (o, auth.uid(), m, 5); raise exception 'FAIL rated twice';
+  exception when unique_violation then null; end;
+
+  if (select rating_count from profiles where id = m) <> n + 1 then raise exception 'FAIL rating count'; end if;
+  raise notice 'ok 42: rate an auto-completed order';
+end $$;
+reset role;
 \echo ALL FLOW TESTS PASSED
