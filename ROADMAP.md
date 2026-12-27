@@ -55,6 +55,7 @@ The scheduled improvement routine (every 3 hours) picks the **top unchecked item
 - [x] Landing page header at phone width (390px, Arabic): the «تسجيل الدخول» button is cut off at the screen edge
 - [x] Dream draft: keep an unsent dream on the device so closing the app or a cancelled payment does not lose it
 - [x] Chat drafts: keep an unsent chat message per conversation on the device, so an interpreter does not lose a long interpretation when the app closes
+- [x] Reply-deadline reminder: notify the interpreter shortly before an open order's deadline, so fewer orders end in an automatic refund
 
 ## Changelog
 - 2026-11-30 — v0.1 initial platform.
@@ -104,3 +105,4 @@ The scheduled improvement routine (every 3 hours) picks the **top unchecked item
 - 2026-12-26 — Landing page header on phones: the sign-in button is no longer cut off (Arabic and English); below 480px the language button shows only its globe icon and the sign-in button is narrower (CSS media query, so the prerendered page is right before hydration), and the header wraps when it still does not fit (320px, large text).
 - 2026-12-27 — Dream draft: the dream text on the request screen is saved on the device while typing and restored on return (with a clear button); tied to the account, dropped after 7 days, deleted once the request is sent or on sign-out; nothing is uploaded. Privacy policy updated (ar/en), unit tests `tests/dream-draft.test.ts`.
 - 2026-12-27 — Chat drafts: an unsent chat message is saved on the device per conversation (400 ms after typing stops) and restored when the chat is opened again; kept until the server has accepted the message; tied to the account, dropped after 7 days, at most 20, deleted on sign-out; nothing is uploaded. The send button is off while a message is being sent. Privacy policy updated (ar/en), unit tests `tests/chat-draft.test.ts`.
+- 2026-12-27 — Reply-deadline reminder: `remind_order_deadlines()` (pure SQL, pg_cron every 15 min) notifies the interpreter once, 2 hours before an open order's deadline (at half time for answer times under 4 hours), again only if the deadline is extended; Arabic/English text, tap opens the chat (migration 38, SQL test 41).

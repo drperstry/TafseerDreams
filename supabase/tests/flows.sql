@@ -1545,4 +1545,45 @@ do $$ begin
   if has_function_privilege('anon', 'public.share_to_public_feed(uuid)', 'execute') then raise exception 'FAIL grants changed by migration 37'; end if;
   raise notice 'ok 40: brand texts without sky symbols';
 end $$;
+-- 41. Reply-deadline reminder: once per deadline, only when close, again after an extension (migration 38)
+do $$ declare soon uuid; far uuid; short uuid; done uuid; late uuid; m uuid; svc uuid; loc text; ids uuid[]; got uuid[]; i int; begin
+  perform set_config('request.jwt.claim.role', 'service_role', false);
+  perform remind_order_deadlines(); -- clear orders left by the tests above
+  select s.mofaser_id, s.id into m, svc from services s
+   where s.kind = 'text' and s.active and coalesce(s.bundle_size, 1) = 1 limit 1;
+  select locale into loc from profiles where id = m;
+  for i in 1..5 loop
+    insert into orders (user_id, mofaser_id, service_id, service_kind, dream_text, price_cents, currency, commission_percent, commission_cents, mofaser_earnings_cents, status, payment_method)
+    values ('00000000-0000-0000-0000-00000000000c', m, svc, 'text', 'رأيت أني أمشي في بستان', 3000, 'SAR', 20, 600, 2400, 'pending_payment', 'card')
+    returning id into soon;
+    ids := ids || soon;
+  end loop;
+  soon := ids[1]; far := ids[2]; short := ids[3]; done := ids[4]; late := ids[5];
+  update orders set status = 'paid', paid_at = now() - interval '23 hours', due_at = now() + interval '1 hour' where id = soon;
+  update orders set status = 'paid', paid_at = now() - interval '4 hours', due_at = now() + interval '20 hours' where id = far;
+  update orders set status = 'paid', paid_at = now(), due_at = now() + interval '1 hour' where id = short;
+  update orders set status = 'answered', answered_at = now(), paid_at = now() - interval '23 hours', due_at = now() + interval '1 hour' where id = done;
+  update orders set status = 'paid', paid_at = now() - interval '25 hours', due_at = now() - interval '1 hour' where id = late;
+
+  update profiles set locale = 'ar' where id = m;
+  if remind_order_deadlines() <> 1 then raise exception 'FAIL reminder count'; end if;
+  select array_agg((data ->> 'order_id')::uuid) into got from notifications
+   where user_id = m and title = 'اقترب موعد الرد' and (data ->> 'order_id')::uuid = any (ids);
+  if got is distinct from array[soon] then raise exception 'FAIL reminded %', got; end if;
+  if remind_order_deadlines() <> 0 then raise exception 'FAIL reminded twice'; end if;
+
+  -- half time reached on the 1-hour order; an in-progress order and an extended deadline are reminded too
+  update orders set paid_at = now() - interval '31 minutes', due_at = now() + interval '29 minutes' where id = short;
+  update orders set status = 'in_progress', due_at = now() + interval '90 minutes' where id = soon;
+  update profiles set locale = 'en' where id = m;
+  if remind_order_deadlines() <> 2 then raise exception 'FAIL second reminders'; end if;
+  if (select count(*) from notifications where user_id = m and title = 'Reply deadline is close'
+        and body like 'One of your requests%' and (data ->> 'order_id')::uuid in (soon, short)) <> 2 then
+    raise exception 'FAIL English reminder'; end if;
+  update profiles set locale = loc where id = m;
+
+  if has_function_privilege('authenticated', 'public.remind_order_deadlines()', 'execute') then
+    raise exception 'FAIL clients can run reminders'; end if;
+  raise notice 'ok 41: deadline reminder';
+end $$;
 \echo ALL FLOW TESTS PASSED
