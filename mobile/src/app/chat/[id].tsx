@@ -4,6 +4,7 @@ import { Alert, FlatList, KeyboardAvoidingView, Platform, Pressable, Text, TextI
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Badge, Button, Row, Txt, IconText } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
+import { chatDraft } from "@/lib/chat-draft";
 import { useFeatures } from "@/lib/features";
 import { shareToFeed } from "@/lib/feed";
 import { clock, dateTime } from "@/lib/format";
@@ -29,6 +30,8 @@ export default function Chat() {
   const [order, setOrder] = useState<any>(null);
   const [title, setTitle] = useState("");
   const [text, setText] = useState("");
+  const [draftLoaded, setDraftLoaded] = useState(false);
+  const [sending, setSending] = useState(false);
   const [hasMore, setHasMore] = useState(true);
   // The other member (not an admin / support): can be reported or blocked from the header menu.
   const [other, setOther] = useState<{ id: string; role: string } | null>(null);
@@ -106,11 +109,33 @@ export default function Chat() {
     return () => { supabase.removeChannel(ch); };
   }, [id, loadMeta, loadOlder, markRead]);
 
+  // Bring back a message that was typed here but not sent (app closed, screen left).
+  useEffect(() => {
+    if (!meId) return;
+    let live = true;
+    chatDraft.load(meId, id).then((saved) => {
+      if (!live) return;
+      if (saved) setText((typed) => typed || saved);
+      setDraftLoaded(true);
+    });
+    return () => { live = false; };
+  }, [id, meId]);
+
+  // Save on this device shortly after typing stops. While sending, the draft stays until the server has the message.
+  useEffect(() => {
+    if (!draftLoaded || sending || !meId) return;
+    const timer = setTimeout(() => chatDraft.save(meId, id, text), 400);
+    return () => clearTimeout(timer);
+  }, [draftLoaded, sending, meId, id, text]);
+
   async function send() {
     const body = text.trim();
-    if (!body) return;
+    if (!body || !meId || sending) return;
+    setSending(true);
     setText("");
     const { data, error } = await supabase.from("messages").insert({ conversation_id: id, kind: "text", body }).select("*").single();
+    if (!error) await chatDraft.save(meId, id, "");
+    setSending(false);
     if (error) {
       setText(body);
       return Alert.alert(t("error"), error.message.includes("followup_limit_reached") ? t("followupLimitReached")
@@ -304,7 +329,7 @@ export default function Chat() {
             maxLength={4000}
             style={{ flex: 1, color: c.text, backgroundColor: c.card, borderRadius: 24, ...softShadow(c), paddingHorizontal: space(4), paddingVertical: space(2.5), maxHeight: 120, fontSize: 16 * k, fontFamily: FONT.regular, textAlign: isRTL() ? "right" : "left" }}
           />
-          <Pressable onPress={send} disabled={!text.trim()} accessibilityRole="button" accessibilityLabel={t("send")} accessibilityState={{ disabled: !text.trim() }} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: c.primary, alignItems: "center", justifyContent: "center", opacity: text.trim() ? 1 : 0.4 }}>
+          <Pressable onPress={send} disabled={!text.trim() || sending} accessibilityRole="button" accessibilityLabel={t("send")} accessibilityState={{ disabled: !text.trim() || sending }} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: c.primary, alignItems: "center", justifyContent: "center", opacity: text.trim() && !sending ? 1 : 0.4 }}>
             <Ionicons name="send" size={18} color={c.primaryText} style={{ transform: [{ scaleX: isRTL() ? -1 : 1 }] }} />
           </Pressable>
         </Row>
