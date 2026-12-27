@@ -57,6 +57,7 @@ The scheduled improvement routine (every 3 hours) picks the **top unchecked item
 - [x] Chat drafts: keep an unsent chat message per conversation on the device, so an interpreter does not lose a long interpretation when the app closes
 - [x] Reply-deadline reminder: notify the interpreter shortly before an open order's deadline, so fewer orders end in an automatic refund
 - [x] Late ratings: let the dreamer rate an order that was completed automatically after 72 hours (the button disappeared)
+- [x] Booked-call reminder: notify the dreamer and the interpreter shortly before a booked call, so fewer paid calls are missed
 
 ## Changelog
 - 2026-11-30 — v0.1 initial platform.
@@ -108,3 +109,4 @@ The scheduled improvement routine (every 3 hours) picks the **top unchecked item
 - 2026-12-27 — Chat drafts: an unsent chat message is saved on the device per conversation (400 ms after typing stops) and restored when the chat is opened again; kept until the server has accepted the message; tied to the account, dropped after 7 days, at most 20, deleted on sign-out; nothing is uploaded. The send button is off while a message is being sent. Privacy policy updated (ar/en), unit tests `tests/chat-draft.test.ts`.
 - 2026-12-27 — Reply-deadline reminder: `remind_order_deadlines()` (pure SQL, pg_cron every 15 min) notifies the interpreter once, 2 hours before an open order's deadline (at half time for answer times under 4 hours), again only if the deadline is extended; Arabic/English text, tap opens the chat (migration 38, SQL test 41).
 - 2026-12-27 — Late ratings: the Rate button stays on completed orders that have no rating yet (it disappeared when an order was auto-completed after 72 h; SQL already allowed it); the form is reset for each order and the send button is off while sending. SQL test 42.
+- 2026-12-27 — Booked-call reminder: `remind_booked_calls()` (pure SQL, pg_cron every 10 min) notifies the dreamer and the interpreter once, 20–30 minutes before a booked call, again only if the booking moves to another time; skipped for closed orders, blocked pairs and when calls are switched off; Arabic/English text, tap opens the chat (migration 39, SQL test 43).

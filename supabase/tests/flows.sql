@@ -1613,5 +1613,52 @@ do $$ declare m uuid; svc uuid; o uuid; other uuid; n int; begin
   if (select rating_count from profiles where id = m) <> n + 1 then raise exception 'FAIL rating count'; end if;
   raise notice 'ok 42: rate an auto-completed order';
 end $$;
+-- 43. Booked-call reminder: both sides once per booked time, again after rescheduling (migration 39)
+do $$ declare m uuid; svc uuid; u uuid := '00000000-0000-0000-0000-00000000000c'; soon uuid; far uuid; gone uuid; o uuid; ids uuid[]; i int; loc_m text; loc_u text; begin
+  perform set_config('request.jwt.claim.role', 'service_role', false);
+  update app_settings set feature_voice_calls = true;
+  delete from user_blocks;
+  select mofaser_id, id into m, svc from services where kind = 'voice_call' limit 1;
+  select locale into loc_m from profiles where id = m;
+  select locale into loc_u from profiles where id = u;
+  update profiles set locale = 'ar' where id = m;
+  update profiles set locale = 'en' where id = u;
+  for i in 1..3 loop
+    insert into orders (user_id, mofaser_id, service_id, service_kind, dream_text, price_cents, currency, commission_percent, commission_cents, mofaser_earnings_cents, status, payment_method)
+    values (u, m, svc, 'voice_call', 'رأيت أني أقرأ في كتاب', 9000, 'SAR', 20, 1800, 7200, 'pending_payment', 'card')
+    returning id into o;
+    update orders set status = 'paid', paid_at = now(), due_at = now() + interval '1 day' where id = o;
+    ids := ids || o;
+  end loop;
+  soon := ids[1]; far := ids[2]; gone := ids[3];
+  insert into call_slots (mofaser_id, starts_at, order_id) values
+    (m, now() + interval '25 minutes', soon), (m, now() + interval '3 hours', far),
+    (m, now() + interval '20 minutes', gone), (m, now() + interval '10 minutes', null);
+  update orders set status = 'answered', answered_at = now() where id = gone;
+
+  update app_settings set feature_voice_calls = false;
+  if remind_booked_calls() <> 0 then raise exception 'FAIL reminded with calls switched off'; end if;
+  update app_settings set feature_voice_calls = true;
+  insert into user_blocks (blocker_id, blocked_id) values (u, m);
+  if remind_booked_calls() <> 0 then raise exception 'FAIL reminded a blocked pair'; end if;
+  delete from user_blocks where blocker_id = u and blocked_id = m;
+
+  if remind_booked_calls() <> 2 then raise exception 'FAIL call reminder count'; end if;
+  if not exists (select 1 from notifications where user_id = m and title = 'اقترب موعد المكالمة' and (data ->> 'order_id')::uuid = soon)
+    then raise exception 'FAIL interpreter not reminded'; end if;
+  if not exists (select 1 from notifications where user_id = u and title = 'Your call is coming up'
+                  and body like 'Your booked call%' and (data ->> 'order_id')::uuid = soon)
+    then raise exception 'FAIL dreamer not reminded in English'; end if;
+  if remind_booked_calls() <> 0 then raise exception 'FAIL call reminded twice'; end if;
+
+  update call_slots set starts_at = now() + interval '28 minutes' where order_id = soon; -- another time
+  if remind_booked_calls() <> 2 then raise exception 'FAIL no reminder after rescheduling'; end if;
+
+  update profiles set locale = loc_m where id = m;
+  update profiles set locale = loc_u where id = u;
+  if has_function_privilege('authenticated', 'public.remind_booked_calls()', 'execute') then
+    raise exception 'FAIL clients can run call reminders'; end if;
+  raise notice 'ok 43: booked-call reminder';
+end $$;
 reset role;
 \echo ALL FLOW TESTS PASSED
