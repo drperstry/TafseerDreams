@@ -68,7 +68,8 @@ The scheduled improvement routine (every 3 hours) picks the **top unchecked item
 - [x] Database errors in the user's language on the other screens: orders, chat, services, reviews, offers and profile still show the raw English database message when the server refuses an action; reuse the call times approach (`call-slot-errors.ts`) with a general text for unknown errors
 - [x] Errors in the user's language on the remaining screens: sign-in, calls, complaints, support, stories, feed, symbols, interpreter page, blocked list, terms and apply still show raw server messages; use `dbErrorKey` (`db-errors.ts`) and add their refusals to it
 - [x] Follow and favourite buttons: removing a follow or a story favourite, and withdrawing a story, ignore a failed request and show it as done; check the error, keep the old state and show the `dbErrorKey` text
-- [ ] Availability and service switches: the interpreter's "available" switch (home) and the service on/off switch ignore a failed request, so the interpreter gets no message when nothing changed; check the error and show the `dbErrorKey` text
+- [x] Availability and service switches: the interpreter's "available" switch (home) and the service on/off switch ignore a failed request, so the interpreter gets no message when nothing changed; check the error and show the `dbErrorKey` text
+- [ ] Failed loading looks like an empty list: when the request fails (e.g. offline), the interpreter's home shows no incoming orders and "My services" shows no services; keep what is on screen and show a "could not load, pull to retry" text instead (reuse `networkError`/`errGeneral`), then check the other lists
 
 ## Changelog
 - 2026-11-30 — v0.1 initial platform.
@@ -131,3 +132,4 @@ The scheduled improvement routine (every 3 hours) picks the **top unchecked item
 - 2026-12-28 — Refused actions on the orders, payment, chat, services, reviews, offers, profile and call booking screens show an Arabic/English text (`db-errors.ts`); lost connections and unknown errors get their own general text instead of the raw server message; unit tests.
 - 2026-12-28 — Refused actions on the sign-in, calls, complaints, support, stories, feed, symbols, interpreter page, blocked list, terms, apply and earnings screens show an Arabic/English text too (`db-errors.ts`), including wrong or expired codes, too many attempts and a pending application; a blocked microphone on the web asks for access. Admin screens still show the raw message. No migration; unit tests.
 - 2026-12-28 — Follow and favourite buttons: when removing a follow or a story favourite, or withdrawing a story, fails, the screen keeps the old state and shows an Arabic/English text (`dbErrorKey`) instead of showing it as done. No migration.
+- 2026-12-28 — Availability and service switches: when the server refuses the change or the connection is lost, the interpreter sees an Arabic/English text (`dbErrorKey`) and the switch keeps its real state. No migration.

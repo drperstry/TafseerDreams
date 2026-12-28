@@ -1,9 +1,10 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
-import { FlatList, Pressable, View } from "react-native";
+import { Alert, FlatList, Pressable, View } from "react-native";
 import { Avatar, Badge, Button, Card, Chip, Empty, Hero, Input, Row, Stars, Stat, Txt, Verified, Icon } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
+import { dbErrorKey } from "@/lib/db-errors";
 import { useFeatures } from "@/lib/features";
 import { dateTime, money, responseLabel } from "@/lib/format";
 import { t } from "@/lib/i18n";
@@ -173,7 +174,8 @@ function MofaserHome() {
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
   async function toggleAvailable() {
-    await supabase.from("profiles").update({ is_available: !profile!.is_available }).eq("id", profile!.id);
+    const { error } = await supabase.from("profiles").update({ is_available: !profile!.is_available }).eq("id", profile!.id);
+    if (error) return Alert.alert(t("error"), t(dbErrorKey(error.message)));
     refreshProfile();
   }
 

@@ -88,7 +88,8 @@ export default function Services() {
   }
 
   async function toggle(s: Service) {
-    await supabase.from("services").update({ active: !s.active }).eq("id", s.id);
+    const { error } = await supabase.from("services").update({ active: !s.active }).eq("id", s.id);
+    if (error) return Alert.alert(t("error"), t(dbErrorKey(error.message)));
     load();
   }
 
