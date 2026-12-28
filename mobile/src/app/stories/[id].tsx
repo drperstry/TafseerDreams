@@ -43,11 +43,10 @@ export default function StoryScreen() {
 
   async function toggleFav() {
     if (!s) return;
-    if (fav) await supabase.from("story_favorites").delete().eq("story_id", s.id).eq("user_id", profile!.id);
-    else {
-      const { error } = await supabase.from("story_favorites").insert({ story_id: s.id, user_id: profile!.id });
-      if (error) return Alert.alert(t("error"), t(dbErrorKey(error.message)));
-    }
+    const { error } = fav
+      ? await supabase.from("story_favorites").delete().eq("story_id", s.id).eq("user_id", profile!.id)
+      : await supabase.from("story_favorites").insert({ story_id: s.id, user_id: profile!.id });
+    if (error) return Alert.alert(t("error"), t(dbErrorKey(error.message)));
     setFav(!fav);
     setS({ ...s, favorites_count: s.favorites_count + (fav ? -1 : 1) });
   }
@@ -62,7 +61,8 @@ export default function StoryScreen() {
     Alert.alert(t("storyWithdraw"), t("storyWithdrawConfirm"), [
       { text: t("cancel"), style: "cancel" },
       { text: t("storyWithdraw"), style: "destructive", onPress: async () => {
-        await supabase.rpc("delete_my_story", { sid: id });
+        const { error } = await supabase.rpc("delete_my_story", { sid: id });
+        if (error) return Alert.alert(t("error"), t(dbErrorKey(error.message)));
         router.back();
       } },
     ]);

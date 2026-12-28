@@ -62,11 +62,10 @@ export default function MofaserProfile() {
 
   async function toggleFollow() {
     if (!me) return;
-    if (following) await supabase.from("follows").delete().eq("mofaser_id", id).eq("follower_id", me!.id);
-    else {
-      const { error } = await supabase.from("follows").insert({ mofaser_id: id, follower_id: me!.id });
-      if (error) return Alert.alert(t("error"), t(dbErrorKey(error.message)));
-    }
+    const { error } = following
+      ? await supabase.from("follows").delete().eq("mofaser_id", id).eq("follower_id", me.id)
+      : await supabase.from("follows").insert({ mofaser_id: id, follower_id: me.id });
+    if (error) return Alert.alert(t("error"), t(dbErrorKey(error.message)));
     setFollowing(!following);
     setP((x) => x && { ...x, followers_count: x.followers_count + (following ? -1 : 1) });
   }
