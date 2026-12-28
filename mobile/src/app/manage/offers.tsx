@@ -1,12 +1,12 @@
 import { useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { Alert } from "react-native";
-import { Button, Card, Chip, Input, Row, Screen, Txt } from "@/components/ui";
+import { Button, Card, Chip, Input, LoadError, Row, Screen, Txt } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { dbErrorKey } from "@/lib/db-errors";
 import { useFeatures } from "@/lib/features";
 import { timeAgo, toLatinDigits } from "@/lib/format";
-import { t } from "@/lib/i18n";
+import { t, type TKey } from "@/lib/i18n";
 import { callFn, supabase } from "@/lib/supabase";
 
 export default function Offers() {
@@ -18,10 +18,13 @@ export default function Offers() {
   const [days, setDays] = useState(3);
   const [busy, setBusy] = useState(false);
   const [history, setHistory] = useState<any[]>([]);
+  const [loadError, setLoadError] = useState<TKey | null>(null);
 
   const load = useCallback(async () => {
-    const { data } = await supabase.from("offers").select("*").eq("mofaser_id", profile!.id).order("created_at", { ascending: false }).limit(20);
-    setHistory(data ?? []);
+    const { data, error } = await supabase.from("offers").select("*").eq("mofaser_id", profile!.id).order("created_at", { ascending: false }).limit(20);
+    if (error) return setLoadError(dbErrorKey(error.message)); // keep what is on screen
+    setLoadError(null);
+    setHistory(data);
   }, [profile]);
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
@@ -54,6 +57,7 @@ export default function Offers() {
       <Input label={t("discount")} value={discount} onChangeText={setDiscount} keyboardType="number-pad" />
       <Row>{[1, 3, 7].map((d) => <Chip key={d} text={t("days", { n: d })} selected={days === d} onPress={() => setDays(d)} />)}</Row>
       {features.offers ? <Button title={t("sendOffer")} icon="megaphone-outline" onPress={send} loading={busy} /> : <Txt muted>{t("featureOff")}</Txt>}
+      <LoadError error={loadError} onRetry={load} />
       {history.map((o) => (
         <Card key={o.id}>
           <Txt bold>{o.title}{o.discount_percent ? ` · ${o.discount_percent}%` : ""}</Txt>

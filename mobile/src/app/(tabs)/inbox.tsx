@@ -1,9 +1,10 @@
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { FlatList, View } from "react-native";
-import { Avatar, Badge, Card, Empty, Icon, Row, Txt } from "@/components/ui";
+import { Avatar, Badge, Card, Empty, Icon, LoadError, Row, Txt } from "@/components/ui";
+import { dbErrorKey } from "@/lib/db-errors";
 import { timeAgo } from "@/lib/format";
-import { t } from "@/lib/i18n";
+import { t, type TKey } from "@/lib/i18n";
 import { supabase } from "@/lib/supabase";
 import { space, useTheme } from "@/lib/theme";
 import type { ConversationRow } from "@/lib/types";
@@ -13,12 +14,15 @@ const kindIcon = { consultation: "chatbubble-ellipses-outline", support: "help-b
 export default function Inbox() {
   const c = useTheme();
   const [rows, setRows] = useState<ConversationRow[]>([]);
+  const [loadError, setLoadError] = useState<TKey | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const load = useCallback(async () => {
     setRefreshing(true);
-    const { data } = await supabase.rpc("my_conversations");
-    setRows((data as ConversationRow[]) ?? []);
+    const { data, error } = await supabase.rpc("my_conversations");
     setRefreshing(false);
+    if (error) return setLoadError(dbErrorKey(error.message)); // keep what is on screen
+    setLoadError(null);
+    setRows((data as ConversationRow[]) ?? []);
   }, []);
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
@@ -29,7 +33,8 @@ export default function Inbox() {
       keyExtractor={(r) => r.id}
       refreshing={refreshing}
       onRefresh={load}
-      ListEmptyComponent={<Empty />}
+      ListHeaderComponent={<LoadError error={loadError} onRetry={load} />}
+      ListEmptyComponent={loadError ? undefined : <Empty />}
       renderItem={({ item }) => (
         <Card onPress={() => router.push(`/chat/${item.id}`)} style={{ opacity: item.is_open ? 1 : 0.65 }}>
           <Row gap={3}>

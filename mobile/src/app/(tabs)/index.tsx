@@ -2,12 +2,12 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import { Alert, FlatList, Pressable, View } from "react-native";
-import { Avatar, Badge, Button, Card, Chip, Empty, Hero, Input, Row, Stars, Stat, Txt, Verified, Icon } from "@/components/ui";
+import { Avatar, Badge, Button, Card, Chip, Empty, Hero, Input, LoadError, Row, Stars, Stat, Txt, Verified, Icon } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { dbErrorKey } from "@/lib/db-errors";
 import { useFeatures } from "@/lib/features";
 import { dateTime, money, responseLabel } from "@/lib/format";
-import { t } from "@/lib/i18n";
+import { t, type TKey } from "@/lib/i18n";
 import { supabase } from "@/lib/supabase";
 import { space, useTheme } from "@/lib/theme";
 import type { Profile, Service } from "@/lib/types";
@@ -24,6 +24,7 @@ function Discover() {
   const [sort, setSort] = useState<Sort>("rating");
   const [onlyAvailable, setOnlyAvailable] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [loadError, setLoadError] = useState<TKey | null>(null);
   const [suggested, setSuggested] = useState<{ id: string; response_minutes: number | null }[]>([]);
 
   const load = useCallback(async () => {
@@ -31,13 +32,14 @@ function Discover() {
     // Offline: keep what is on screen (no crash); pull to refresh retries.
     try {
       supabase.rpc("suggest_mofasers", { lim: 3 }).then(({ data: s }) => { if (s) setSuggested(s as any); }, () => {});
-      const { data } = await supabase.from("profiles")
+      const { data, error } = await supabase.from("profiles")
         .select("id, display_name, avatar_url, bio, years_experience, fulfilled_count, is_available, is_verified, rating_avg, rating_count, followers_count, completed_orders, services(price_cents, kind)")
         .eq("role", "mofaser").eq("is_suspended", false).eq("services.active", true)
         .order("rating_avg", { ascending: false }).limit(100);
       if (data) setRows(data as any);
+      setLoadError(error ? dbErrorKey(error.message) : null);
     } catch {
-      // network failure: nothing to do
+      setLoadError("networkError");
     } finally {
       setRefreshing(false);
     }
@@ -131,9 +133,10 @@ function Discover() {
             <Chip text={t("completed")} selected={sort === "orders"} onPress={() => setSort("orders")} />
             <Chip text={t("availableNow")} selected={onlyAvailable} onPress={() => setOnlyAvailable((v) => !v)} />
           </Row>
+          <LoadError error={loadError} onRetry={load} />
         </View>
       }
-      ListEmptyComponent={<Empty />}
+      ListEmptyComponent={loadError ? undefined : <Empty />}
       renderItem={({ item }) => {
         const prices = item.services.map((s) => s.price_cents);
         return (
@@ -163,13 +166,16 @@ function Discover() {
 function MofaserHome() {
   const { profile, refreshProfile } = useAuth();
   const [orders, setOrders] = useState<any[]>([]);
+  const [loadError, setLoadError] = useState<TKey | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const load = useCallback(async () => {
     setRefreshing(true);
-    const { data } = await supabase.from("orders").select("id, status, dream_text, due_at, price_cents, currency, conversation_id, service_kind")
+    const { data, error } = await supabase.from("orders").select("id, status, dream_text, due_at, price_cents, currency, conversation_id, service_kind")
       .eq("mofaser_id", profile!.id).in("status", ["paid", "in_progress"]).order("due_at", { ascending: true });
-    setOrders(data ?? []);
     setRefreshing(false);
+    if (error) return setLoadError(dbErrorKey(error.message)); // keep what is on screen
+    setLoadError(null);
+    setOrders(data);
   }, [profile]);
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
@@ -198,10 +204,11 @@ function MofaserHome() {
             <Stat label={t("followers")} value={profile?.followers_count ?? 0} />
             <Stat label={t("completed")} value={profile?.completed_orders ?? 0} />
           </Row>
-          <Txt bold size={18}>{t("incoming")} ({orders.length})</Txt>
+          <Txt bold size={18}>{t("incoming")}{loadError && !orders.length ? "" : ` (${orders.length})`}</Txt>
+          <LoadError error={loadError} onRetry={load} />
         </View>
       }
-      ListEmptyComponent={<Empty />}
+      ListEmptyComponent={loadError ? undefined : <Empty />}
       renderItem={({ item }) => {
         const late = item.due_at && new Date(item.due_at) < new Date();
         return (

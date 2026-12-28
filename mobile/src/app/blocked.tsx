@@ -1,10 +1,10 @@
 import { useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { Alert } from "react-native";
-import { Avatar, Button, Card, Empty, Row, Screen, Txt } from "@/components/ui";
+import { Avatar, Button, Card, Empty, LoadError, Row, Screen, Txt } from "@/components/ui";
 import { dbErrorKey } from "@/lib/db-errors";
 import { dateTime } from "@/lib/format";
-import { t } from "@/lib/i18n";
+import { t, type TKey } from "@/lib/i18n";
 import { supabase } from "@/lib/supabase";
 
 type Blocked = { user_id: string; display_name: string | null; role: string; created_at: string };
@@ -12,9 +12,12 @@ type Blocked = { user_id: string; display_name: string | null; role: string; cre
 /** Users I blocked (my_blocked_users RPC), with unblock. */
 export default function BlockedUsers() {
   const [rows, setRows] = useState<Blocked[] | null>(null);
+  const [loadError, setLoadError] = useState<TKey | null>(null);
 
   const load = useCallback(async () => {
-    const { data } = await supabase.rpc("my_blocked_users");
+    const { data, error } = await supabase.rpc("my_blocked_users");
+    if (error) return setLoadError(dbErrorKey(error.message)); // keep what is on screen
+    setLoadError(null);
     setRows((data as Blocked[]) ?? []);
   }, []);
   useFocusEffect(useCallback(() => { load(); }, [load]));
@@ -28,7 +31,8 @@ export default function BlockedUsers() {
   return (
     <Screen onRefresh={load}>
       <Txt muted size={13}>{t("blockedUsersHint")}</Txt>
-      {rows && rows.length === 0 ? <Empty text={t("blockedUsersEmpty")} /> : null}
+      <LoadError error={loadError} onRetry={load} />
+      {rows && rows.length === 0 && !loadError ? <Empty text={t("blockedUsersEmpty")} /> : null}
       {(rows ?? []).map((u) => {
         const name = u.display_name ?? t("dreamer");
         return (

@@ -1,11 +1,11 @@
 import { useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { Alert } from "react-native";
-import { Button, Card, Empty, Input, Row, Screen, Stars, Txt } from "@/components/ui";
+import { Button, Card, Empty, Input, LoadError, Row, Screen, Stars, Txt } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { dbErrorKey } from "@/lib/db-errors";
 import { timeAgo } from "@/lib/format";
-import { t } from "@/lib/i18n";
+import { t, type TKey } from "@/lib/i18n";
 import { supabase } from "@/lib/supabase";
 
 type Review = { order_id: string; rating: number; comment: string | null; mofaser_reply: string | null; created_at: string };
@@ -17,14 +17,17 @@ export default function MyReviews() {
   const [editing, setEditing] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState<TKey | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
-    const { data } = await supabase.from("reviews")
+    const { data, error } = await supabase.from("reviews")
       .select("order_id, rating, comment, mofaser_reply, created_at")
       .eq("mofaser_id", profile!.id).order("created_at", { ascending: false }).limit(50);
-    setReviews(data ?? []);
     setLoading(false);
+    if (error) return setLoadError(dbErrorKey(error.message)); // keep what is on screen
+    setLoadError(null);
+    setReviews(data);
   }, [profile]);
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
@@ -40,7 +43,8 @@ export default function MyReviews() {
 
   return (
     <Screen onRefresh={load} refreshing={loading}>
-      {reviews.length === 0 ? <Empty text={t("noReviews")} /> : reviews.map((r) => (
+      <LoadError error={loadError} onRetry={load} />
+      {reviews.length === 0 && !loadError ? <Empty text={t("noReviews")} /> : reviews.map((r) => (
         <Card key={r.order_id}>
           <Row style={{ justifyContent: "space-between" }}><Stars value={r.rating} /><Txt muted size={12}>{timeAgo(r.created_at)}</Txt></Row>
           {r.comment ? <Txt>{r.comment}</Txt> : null}

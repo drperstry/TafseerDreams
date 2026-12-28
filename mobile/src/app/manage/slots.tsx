@@ -2,11 +2,11 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { Alert, Pressable } from "react-native";
-import { Badge, Button, Card, Chip, Empty, Input, Row, Screen, Toggle, Txt } from "@/components/ui";
+import { Badge, Button, Card, Chip, Empty, Input, LoadError, Row, Screen, Toggle, Txt } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { dbErrorKey } from "@/lib/db-errors";
 import { dateTime, toLatinDigits } from "@/lib/format";
-import { getLocale, t } from "@/lib/i18n";
+import { getLocale, t, type TKey } from "@/lib/i18n";
 import { supabase } from "@/lib/supabase";
 import { useTheme } from "@/lib/theme";
 import { weeklyTimes } from "@/lib/weekly-times";
@@ -35,11 +35,14 @@ export default function CallSlots() {
   const [weekly, setWeekly] = useState(false);
   const [busy, setBusy] = useState(false);
   const [slots, setSlots] = useState<Slot[]>([]);
+  const [loadError, setLoadError] = useState<TKey | null>(null);
 
   const load = useCallback(async () => {
-    const { data } = await supabase.from("call_slots").select("id, starts_at, order_id")
+    const { data, error } = await supabase.from("call_slots").select("id, starts_at, order_id")
       .eq("mofaser_id", profile!.id).gt("starts_at", new Date().toISOString()).order("starts_at");
-    setSlots(data ?? []);
+    if (error) return setLoadError(dbErrorKey(error.message)); // keep what is on screen
+    setLoadError(null);
+    setSlots(data);
   }, [profile]);
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
@@ -94,7 +97,8 @@ export default function CallSlots() {
         <Toggle value={weekly} onValueChange={setWeekly} accessibilityLabel={t("slotWeekly")} />
       </Row>
       <Button title={t("addSlot")} onPress={add} loading={busy} />
-      {slots.length === 0 ? <Empty text={t("noSlots")} /> : null}
+      <LoadError error={loadError} onRetry={load} />
+      {slots.length === 0 && !loadError ? <Empty text={t("noSlots")} /> : null}
       {slots.map((s) => (
         <Card key={s.id}>
           <Row style={{ justifyContent: "space-between" }}>

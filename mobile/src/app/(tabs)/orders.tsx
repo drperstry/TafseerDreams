@@ -1,14 +1,14 @@
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, FlatList, Platform, View } from "react-native";
-import { Badge, Button, Card, Empty, IconText, Input, Row, StarPicker, Txt } from "@/components/ui";
+import { Badge, Button, Card, Empty, IconText, Input, LoadError, Row, StarPicker, Txt } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { dbErrorKey } from "@/lib/db-errors";
 import { dreamDraft } from "@/lib/dream-draft";
 import { useFeatures } from "@/lib/features";
 import { shareToFeed } from "@/lib/feed";
 import { dateTime, money, timeAgo } from "@/lib/format";
-import { serviceKindLabel, t, withinHoursLabel } from "@/lib/i18n";
+import { serviceKindLabel, t, type TKey, withinHoursLabel } from "@/lib/i18n";
 import { finishMoyasarPayment } from "@/lib/moyasar";
 import { orderTimes } from "@/lib/order-times";
 import { supabase } from "@/lib/supabase";
@@ -37,6 +37,7 @@ export default function Orders() {
   const isMofaser = profile?.role === "mofaser";
   const { features } = useFeatures();
   const [orders, setOrders] = useState<any[]>([]);
+  const [loadError, setLoadError] = useState<TKey | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [reviewing, setReviewing] = useState<string | null>(null);
   const [rating, setRating] = useState(5);
@@ -45,13 +46,15 @@ export default function Orders() {
 
   const load = useCallback(async () => {
     setRefreshing(true);
-    const { data } = await supabase.from("orders")
+    const { data, error } = await supabase.from("orders")
       .select("*, services(title), mofaser:profiles!orders_mofaser_id_fkey(display_name), reviews(rating), call_slots(starts_at), fulfilled_stories(id, status), public_dreams(id, status)")
       .eq(isMofaser ? "mofaser_id" : "user_id", profile!.id)
       .or("status.neq.pending_payment,payment_method.eq.bank_transfer")
       .order("created_at", { ascending: false }).limit(100);
-    setOrders(data ?? []);
     setRefreshing(false);
+    if (error) return setLoadError(dbErrorKey(error.message)); // keep what is on screen
+    setLoadError(null);
+    setOrders(data);
   }, [isMofaser, profile]);
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
@@ -111,7 +114,8 @@ export default function Orders() {
       keyExtractor={(o) => o.id}
       refreshing={refreshing}
       onRefresh={load}
-      ListEmptyComponent={
+      ListHeaderComponent={<LoadError error={loadError} onRetry={load} />}
+      ListEmptyComponent={loadError ? undefined :
         <View style={{ gap: space(3) }}>
           <Empty />
           {!isMofaser ? <Button title={t("topMofasers")} onPress={() => router.push("/")} /> : null}

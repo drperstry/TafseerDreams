@@ -13,7 +13,7 @@ import { BottomTabBarHeightContext } from "expo-router/tabs";
 import { FONT } from "@/lib/fonts";
 import { useHydrated } from "@/lib/hydrated";
 import { useFontScale } from "@/lib/fontScale";
-import { isRTL, t } from "@/lib/i18n";
+import { isRTL, t, type TKey } from "@/lib/i18n";
 import { avatarColors, radius, softShadow, space, useTheme } from "@/lib/theme";
 
 export function Screen({ children, scroll = true, onRefresh, refreshing = false, padded = true }: {
@@ -277,6 +277,19 @@ export function Empty({ text }: { text?: string }) {
       </View>
       <Txt muted>{text ?? t("empty")}</Txt>
     </View>
+  );
+}
+
+/** A list that failed to load: says so and offers a retry (the web has no pull to refresh). Nothing when `error` is null. */
+export function LoadError({ error, onRetry }: { error: TKey | null; onRetry: () => void }) {
+  if (!error) return null;
+  return (
+    <Card>
+      <View accessibilityRole="alert" accessibilityLiveRegion="polite">
+        <IconText icon="cloud-offline-outline" muted>{t(error)}</IconText>
+      </View>
+      <Button title={t("retry")} icon="refresh" variant="secondary" onPress={onRetry} />
+    </Card>
   );
 }
 

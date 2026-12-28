@@ -1,12 +1,12 @@
 import { useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { Alert } from "react-native";
-import { Button, Card, Chip, Input, Row, Screen, Txt, Toggle, IconText } from "@/components/ui";
+import { Button, Card, Chip, Input, LoadError, Row, Screen, Txt, Toggle, IconText } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { dbErrorKey } from "@/lib/db-errors";
 import { useFeatures } from "@/lib/features";
 import { money, toLatinDigits } from "@/lib/format";
-import { serviceKindLabel, t, withinHoursLabel } from "@/lib/i18n";
+import { serviceKindLabel, t, type TKey, withinHoursLabel } from "@/lib/i18n";
 import { supabase } from "@/lib/supabase";
 import type { Service, ServiceKind, ServiceTier } from "@/lib/types";
 
@@ -19,25 +19,35 @@ export default function Services() {
   const [list, setList] = useState<Service[]>([]);
   const [tiers, setTiers] = useState<ServiceTier[]>([]);
   const [tierHours, setTierHours] = useState<number[]>([]);
+  const [loadError, setLoadError] = useState<TKey | null>(null);
   const [form, setForm] = useState(blank);
   const [editing, setEditing] = useState<string | null>(null);
   const { features } = useFeatures();
   const kinds = (["text", "voice_call"] as ServiceKind[]).filter((k) => (k === "text" ? features.text_orders : features.voice_calls) || form.kind === k);
 
   const load = useCallback(async () => {
-    const { data } = await supabase.from("services").select("*").eq("mofaser_id", profile!.id).order("created_at");
-    const rows = (data as Service[]) ?? [];
+    const { data, error } = await supabase.from("services").select("*").eq("mofaser_id", profile!.id).order("created_at");
+    if (error) return setLoadError(dbErrorKey(error.message)); // keep what is on screen
+    const rows = data as Service[];
+    let own: ServiceTier[] = [];
+    if (rows.length) {
+      const { data: tr, error: tErr } = await supabase.from("service_tiers").select("*").in("service_id", rows.map((s) => s.id)).order("hours");
+      // Without its tiers a service must not be editable: saving it would delete them.
+      if (tErr) return setLoadError(dbErrorKey(tErr.message));
+      own = tr as ServiceTier[];
+    }
+    setLoadError(null);
     setList(rows);
-    if (!rows.length) return setTiers([]);
-    const { data: tr } = await supabase.from("service_tiers").select("*").in("service_id", rows.map((s) => s.id)).order("hours");
-    setTiers((tr as ServiceTier[]) ?? []);
+    setTiers(own);
   }, [profile]);
   useFocusEffect(useCallback(() => { load(); }, [load]));
-  // Admin-allowed tier hours (app_settings.speed_tier_hours), read once.
-  useEffect(() => {
+  // Admin-allowed tier hours (app_settings.speed_tier_hours, never empty), read once; a retry reads them if that failed.
+  const loadTierHours = useCallback(() => {
     supabase.from("app_settings").select("speed_tier_hours").eq("id", 1).maybeSingle()
       .then(({ data }) => setTierHours(((data as { speed_tier_hours?: number[] } | null)?.speed_tier_hours ?? []).slice().sort((a, b) => a - b)));
   }, []);
+  useEffect(() => { loadTierHours(); }, [loadTierHours]);
+  const retry = () => { load(); if (!tierHours.length) loadTierHours(); };
 
   // Speed tiers: only paid single (non-bundle) text services (also enforced in SQL).
   const tierEligible = form.kind === "text" && cents(form.price) > 0 && (parseInt(num(form.bundle), 10) || 1) <= 1;
@@ -75,6 +85,7 @@ export default function Services() {
 
   /** Upsert priced tiers, delete emptied ones (or all, if the service can't have tiers). */
   async function saveTiers(serviceId: string): Promise<string | null> {
+    if (tierEligible && !tierHours.length) return null; // hours not loaded, so no tier inputs: keep the saved tiers
     const keep = tierEligible
       ? tierHours.filter((h) => cents(form.tiers[h] ?? "") > 0).map((h) => ({ service_id: serviceId, hours: h, price_cents: cents(form.tiers[h]), active: true }))
       : [];
@@ -100,7 +111,8 @@ export default function Services() {
   }
 
   return (
-    <Screen>
+    <Screen onRefresh={retry}>
+      <LoadError error={loadError} onRetry={retry} />
       {list.map((s) => {
         const own = tiers.filter((x) => x.service_id === s.id && x.active);
         return (
