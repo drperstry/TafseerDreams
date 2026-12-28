@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Alert } from "react-native";
 import { Button, Input, Screen, Txt } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
+import { dbErrorKey } from "@/lib/db-errors";
 import { useFeatures } from "@/lib/features";
 import { t } from "@/lib/i18n";
 import { supabase } from "@/lib/supabase";
@@ -23,7 +24,7 @@ export default function Apply() {
       experience: experience.trim() || null,
     });
     setBusy(false);
-    if (error) return Alert.alert(t("error"), error.message);
+    if (error) return Alert.alert(t("error"), t(dbErrorKey(error.message)));
     Alert.alert(t("applicationSent"));
     router.back();
   }

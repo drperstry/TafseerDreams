@@ -2,6 +2,7 @@ import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { Alert } from "react-native";
 import { Badge, Button, Card, Input, Row, Screen, Txt } from "@/components/ui";
+import { dbErrorKey } from "@/lib/db-errors";
 import { useFeatures } from "@/lib/features";
 import { timeAgo } from "@/lib/format";
 import { t } from "@/lib/i18n";
@@ -28,7 +29,7 @@ export default function Support() {
     setBusy(true);
     const { data, error } = await supabase.rpc("open_support_ticket", { subject: subject.trim(), first_message: message.trim() });
     setBusy(false);
-    if (error) return Alert.alert(t("error"), error.message.includes("too_many_open_tickets") ? t("tooManyOpenTickets") : error.message);
+    if (error) return Alert.alert(t("error"), t(dbErrorKey(error.message)));
     setSubject(""); setMessage("");
     router.push(`/chat/${data}`);
   }

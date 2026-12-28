@@ -4,6 +4,7 @@ import { Alert, View } from "react-native";
 import { Seo } from "@/components/Seo";
 import { Avatar, Badge, Button, Card, Empty, Row, Screen, Stars, Txt, Verified, IconText } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
+import { dbErrorKey } from "@/lib/db-errors";
 import { useFeatures } from "@/lib/features";
 import { money, responseLabel, timeAgo } from "@/lib/format";
 import { serviceKindLabel, t } from "@/lib/i18n";
@@ -64,7 +65,7 @@ export default function MofaserProfile() {
     if (following) await supabase.from("follows").delete().eq("mofaser_id", id).eq("follower_id", me!.id);
     else {
       const { error } = await supabase.from("follows").insert({ mofaser_id: id, follower_id: me!.id });
-      if (error) return Alert.alert(t("error"), error.message);
+      if (error) return Alert.alert(t("error"), t(dbErrorKey(error.message)));
     }
     setFollowing(!following);
     setP((x) => x && { ...x, followers_count: x.followers_count + (following ? -1 : 1) });

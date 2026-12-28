@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { Alert, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Avatar, Button, Row, Txt } from "@/components/ui";
+import { dbErrorKey } from "@/lib/db-errors";
 import { duration } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import { callFn } from "@/lib/supabase";
@@ -48,7 +49,8 @@ export default function Call() {
         await r.localParticipant.setMicrophoneEnabled(true);
         sync();
       } catch (e: any) {
-        Alert.alert(t("error"), e.message);
+        // The browser refuses the microphone with a NotAllowedError.
+        Alert.alert(t("error"), t(e?.name === "NotAllowedError" ? "micDenied" : dbErrorKey(e?.message)));
         leave();
       }
     })();

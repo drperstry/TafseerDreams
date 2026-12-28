@@ -5,6 +5,7 @@ import { Alert, Pressable, Share, View } from "react-native";
 import { Seo } from "@/components/Seo";
 import { Avatar, Badge, Button, Card, Empty, Row, Screen, Txt, Verified } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
+import { dbErrorKey } from "@/lib/db-errors";
 import { FEED_COLS, type FeedPost } from "@/lib/feed";
 import { dateTime } from "@/lib/format";
 import { isRTL, t } from "@/lib/i18n";
@@ -40,7 +41,7 @@ export default function FeedPostScreen() {
     setBusy(true);
     const { error } = await supabase.rpc("review_public_dream", { pid: id, approve });
     setBusy(false);
-    if (error) return Alert.alert(t("error"), error.message);
+    if (error) return Alert.alert(t("error"), t(dbErrorKey(error.message)));
     load();
   }
 
@@ -49,7 +50,7 @@ export default function FeedPostScreen() {
       { text: t("cancel"), style: "cancel" },
       { text: t("feedWithdraw"), style: "destructive", onPress: async () => {
         const { error } = await supabase.rpc("delete_my_public_dream", { pid: id });
-        if (error) return Alert.alert(t("error"), error.message);
+        if (error) return Alert.alert(t("error"), t(dbErrorKey(error.message)));
         router.back();
       } },
     ]);

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Alert, Pressable, Share, View } from "react-native";
 import { Avatar, Badge, Button, Card, Row, Screen, Txt, Verified, IconText } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
+import { dbErrorKey } from "@/lib/db-errors";
 import { useFeatures } from "@/lib/features";
 import { dateTime } from "@/lib/format";
 import { isRTL, t } from "@/lib/i18n";
@@ -45,7 +46,7 @@ export default function StoryScreen() {
     if (fav) await supabase.from("story_favorites").delete().eq("story_id", s.id).eq("user_id", profile!.id);
     else {
       const { error } = await supabase.from("story_favorites").insert({ story_id: s.id, user_id: profile!.id });
-      if (error) return Alert.alert(t("error"), error.message);
+      if (error) return Alert.alert(t("error"), t(dbErrorKey(error.message)));
     }
     setFav(!fav);
     setS({ ...s, favorites_count: s.favorites_count + (fav ? -1 : 1) });
@@ -53,7 +54,7 @@ export default function StoryScreen() {
 
   async function review(approve: boolean) {
     const { error } = await supabase.rpc("review_fulfilled_story", { sid: id, approve });
-    if (error) return Alert.alert(t("error"), error.message);
+    if (error) return Alert.alert(t("error"), t(dbErrorKey(error.message)));
     load();
   }
 

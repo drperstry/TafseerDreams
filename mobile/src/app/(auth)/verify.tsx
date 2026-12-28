@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { Alert } from "react-native";
 import { Button, Input, Screen, Txt } from "@/components/ui";
+import { dbErrorKey } from "@/lib/db-errors";
 import { useHydrated } from "@/lib/hydrated";
 import { t } from "@/lib/i18n";
 import { toLatinDigits } from "@/lib/format";
@@ -21,7 +22,7 @@ export default function Verify() {
       const { error } = phone
         ? await supabase.auth.verifyOtp({ phone, token: value, type: "sms" })
         : await supabase.auth.verifyOtp({ email: email!, token: value, type: "email" });
-      if (error) Alert.alert(t("error"), error.message);
+      if (error) Alert.alert(t("error"), t(dbErrorKey(error.message)));
     } catch {
       Alert.alert(t("error"), t("networkError"));
     } finally {
@@ -34,7 +35,7 @@ export default function Verify() {
       const { error } = phone
         ? await supabase.auth.signInWithOtp({ phone, options: { channel: channel ?? "whatsapp" } })
         : await supabase.auth.signInWithOtp({ email: email! });
-      Alert.alert(error ? t("error") : t("ok"), error?.message ?? phone ?? email);
+      Alert.alert(error ? t("error") : t("ok"), error ? t(dbErrorKey(error.message)) : phone ?? email);
     } catch {
       Alert.alert(t("error"), t("networkError"));
     }

@@ -4,6 +4,7 @@ import { Alert } from "react-native";
 import { LegalLink } from "@/components/LegalDoc";
 import { Button, Card, Hero, Row, Screen, Toggle, Txt } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
+import { dbErrorKey } from "@/lib/db-errors";
 import { t } from "@/lib/i18n";
 import { unregisterPush } from "@/lib/push";
 import { supabase } from "@/lib/supabase";
@@ -20,7 +21,7 @@ export default function AcceptTerms() {
     setBusy(true);
     try {
       const { error } = await supabase.rpc("accept_terms");
-      if (error) return Alert.alert(t("error"), error.message);
+      if (error) return Alert.alert(t("error"), t(dbErrorKey(error.message)));
       await refreshProfile();
       router.replace("/");
     } catch {

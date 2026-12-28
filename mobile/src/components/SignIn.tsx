@@ -5,6 +5,7 @@ import { Seo } from "@/components/Seo";
 import { AppleSignInButton } from "@/components/AppleSignInButton";
 import { LegalLink } from "@/components/LegalDoc";
 import { Button, Chip, Input, Row, Screen, Txt } from "@/components/ui";
+import { dbErrorKey } from "@/lib/db-errors";
 import { useFeatures } from "@/lib/features";
 import { getLocale, setLocale, t } from "@/lib/i18n";
 import { appleSignInAvailable, signInWithApple } from "@/lib/apple";
@@ -38,7 +39,7 @@ export function SignIn() {
     setBusy(true);
     try {
       const { error } = await fn();
-      if (error) { Alert.alert(t("error"), error.message); return false; }
+      if (error) { Alert.alert(t("error"), t(dbErrorKey(error.message))); return false; }
       return true;
     } catch {
       Alert.alert(t("error"), t("networkError"));
@@ -64,19 +65,19 @@ export function SignIn() {
 
   async function passkey() {
     setBusy(true);
-    try { await signInWithPasskey(); } catch (e: any) { if (!/cancel/i.test(e.message)) Alert.alert(t("error"), e.message); }
+    try { await signInWithPasskey(); } catch (e: any) { if (!/cancel/i.test(e?.message)) Alert.alert(t("error"), t(dbErrorKey(e?.message))); }
     setBusy(false);
   }
 
   async function apple() {
     setBusy(true);
-    try { await signInWithApple(); } catch (e: any) { Alert.alert(t("error"), e?.message ?? t("networkError")); }
+    try { await signInWithApple(); } catch (e: any) { Alert.alert(t("error"), t(dbErrorKey(e?.message))); }
     setBusy(false);
   }
 
   async function google() {
     setBusy(true);
-    try { await signInWithGoogle(); } catch (e: any) { Alert.alert(t("error"), e.message); }
+    try { await signInWithGoogle(); } catch (e: any) { Alert.alert(t("error"), t(dbErrorKey(e?.message))); }
     setBusy(false);
   }
 

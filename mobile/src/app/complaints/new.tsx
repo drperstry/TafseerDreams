@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Alert } from "react-native";
 import { Button, Chip, Input, Row, Screen, Txt } from "@/components/ui";
 import { categoryLabel, COMPLAINT_CATEGORIES } from "@/lib/complaints";
+import { dbErrorKey } from "@/lib/db-errors";
 import { useFeatures } from "@/lib/features";
 import { t } from "@/lib/i18n";
 import { supabase } from "@/lib/supabase";
@@ -26,7 +27,7 @@ export default function NewComplaint() {
       category, subject: subject.trim(), details: details.trim(), order_id: orderId || null, whatsapp: null,
     });
     setBusy(false);
-    if (error) return Alert.alert(t("error"), error.message);
+    if (error) return Alert.alert(t("error"), t(dbErrorKey(error.message)));
     router.replace(`/complaints/${data}`);
   }
 

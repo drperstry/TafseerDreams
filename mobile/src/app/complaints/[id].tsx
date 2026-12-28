@@ -4,6 +4,7 @@ import { Alert, View } from "react-native";
 import { Badge, Button, Card, Chip, Input, Row, Screen, Txt, IconText } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { categoryLabel, COMPLAINT_STATUSES, statusLabel, statusTone } from "@/lib/complaints";
+import { dbErrorKey } from "@/lib/db-errors";
 import { dateTime } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import { supabase } from "@/lib/supabase";
@@ -36,14 +37,14 @@ export default function Complaint() {
     setBusy(true);
     const { error } = await supabase.rpc("add_complaint_message", { cid: id, body: text.trim() });
     setBusy(false);
-    if (error) return Alert.alert(t("error"), error.message.includes("too_many_messages") ? t("tooManyComplaintMessages") : error.message);
+    if (error) return Alert.alert(t("error"), t(dbErrorKey(error.message)));
     setText("");
     load();
   }
 
   async function setStatus(s: string) {
     const { error } = await supabase.rpc("set_complaint_status", { cid: id, new_status: s, note: note.trim() || null });
-    if (error) return Alert.alert(t("error"), error.message);
+    if (error) return Alert.alert(t("error"), t(dbErrorKey(error.message)));
     setNote("");
     load();
   }

@@ -1,4 +1,5 @@
 import { Alert } from "react-native";
+import { dbErrorKey } from "./db-errors";
 import { t } from "./i18n";
 import { supabase } from "./supabase";
 
@@ -21,13 +22,6 @@ export interface FeedPost {
   mofaser: { id: string; display_name: string; avatar_url: string | null; is_verified: boolean } | null;
 }
 
-function feedError(message: string): string {
-  if (message.includes("interpreter_opted_out")) return t("feedOptedOut");
-  if (message.includes("no_interpretation")) return t("feedNoInterpretation");
-  if (message.includes("order_not_answered")) return t("feedNotAnswered");
-  return message;
-}
-
 /**
  * Ask the dreamer to confirm, then publish an anonymous snapshot of the order's
  * dream + the interpreter's reply (SQL takes the snapshot and masks contact info).
@@ -37,7 +31,7 @@ export function shareToFeed(orderId: string, onDone?: (postId: string) => void) 
     { text: t("cancel"), style: "cancel" },
     { text: t("feedShare"), onPress: async () => {
       const { data, error } = await supabase.rpc("share_to_public_feed", { oid: orderId });
-      if (error) return Alert.alert(t("error"), feedError(error.message));
+      if (error) return Alert.alert(t("error"), t(dbErrorKey(error.message)));
       Alert.alert(t("feedShared"));
       onDone?.(data as string);
     } },

@@ -4,6 +4,7 @@ import { useCallback, useState } from "react";
 import { Alert } from "react-native";
 import { Button, Card, Row, Screen, Stat, Txt } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
+import { dbErrorKey } from "@/lib/db-errors";
 import { money, timeAgo } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import { callFn, supabase } from "@/lib/supabase";
@@ -30,7 +31,7 @@ export default function Earnings() {
       const { url } = await callFn<{ url: string }>("payments", { action: "connect_onboarding" });
       Linking.openURL(url);
     } catch (e: any) {
-      Alert.alert(t("error"), e.message);
+      Alert.alert(t("error"), t(dbErrorKey(e?.message)));
     }
   }
 

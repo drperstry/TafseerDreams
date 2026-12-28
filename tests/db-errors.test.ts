@@ -4,7 +4,7 @@ import { dbErrorKey } from "../mobile/src/lib/db-errors";
 
 const dir = new URL("../supabase/migrations/", import.meta.url);
 const sql = readdirSync(dir).filter((f) => f.endsWith(".sql")).map((f) => readFileSync(new URL(f, dir), "utf8")).join("\n");
-const fns = ["payments", "push", "account"].map((f) =>
+const fns = ["payments", "push", "account", "calls", "passkey"].map((f) =>
   readFileSync(new URL(`../supabase/functions/${f}/index.ts`, import.meta.url), "utf8")).join("\n");
 
 describe("dbErrorKey", () => {
@@ -25,6 +25,16 @@ describe("dbErrorKey", () => {
     ["tier hours not allowed", "errTierHours"],
     ["can only review your own answered orders", "errReviewOrder"],
     ["slot not available", "slotErrTaken"],
+    ["too_many_open_tickets", "tooManyOpenTickets"],
+    ["too_many_messages", "tooManyComplaintMessages"],
+    ["too many open complaints", "errTooManyComplaints"],
+    ["subject and details required", "complaintRequired"],
+    ["mark the dream as fulfilled first", "errFulfillFirst"],
+    ["interpreter_opted_out", "feedOptedOut"],
+    ["no_interpretation", "feedNoInterpretation"],
+    ["order_not_answered", "feedNotAnswered"],
+    ["sign in required", "errSignIn"],
+    ["admins only", "errNotAllowed"],
   ])("translates the SQL refusal %s", (message, key) => {
     expect(sql).toContain(`raise exception '${message}'`);
     expect(dbErrorKey(message)).toBe(key);
@@ -40,6 +50,14 @@ describe("dbErrorKey", () => {
     ["tier_unavailable", "tierUnavailable"],
     ["daily offer limit reached", "offerLimitReached"],
     ["finish or cancel active orders first", "errActiveOrders"],
+    ["conversation closed", "errChatClosed"],
+    ["voice calls are not part of this service", "errNoCalls"],
+    ["order not active", "errOrderChanged"],
+    ["call time used up", "errCallTimeUsed"],
+    ["unknown passkey", "errPasskey"],
+    ["verification failed", "errPasskey"],
+    ["challenge mismatch", "errPasskey"],
+    ["challenge expired", "errPasskey"],
   ])("translates the Edge Function refusal %s", (message, key) => {
     expect(fns).toContain(`"${message}"`);
     expect(dbErrorKey(message)).toBe(key);
@@ -52,6 +70,22 @@ describe("dbErrorKey", () => {
     expect(dbErrorKey('new row violates row-level security policy for table "messages"')).toBe("errNotAllowed");
     expect(dbErrorKey("TypeError: Network request failed")).toBe("networkError");
     expect(dbErrorKey("Failed to send a request to the Edge Function")).toBe("networkError");
+  });
+
+  it("covers a second application while one is pending", () => {
+    expect(sql).toContain("create unique index one_pending_application");
+    expect(dbErrorKey('duplicate key value violates unique constraint "one_pending_application"')).toBe("errPendingApplication");
+  });
+
+  it.each([
+    ["Token has expired or is invalid", "errCode"],
+    ["For security purposes, you can only request this after 42 seconds.", "errTooManyTries"],
+    ["email rate limit exceeded", "errTooManyTries"],
+    ["Error sending magic link email", "errCodeNotSent"],
+    ["Unable to validate email address: invalid format", "errInvalidInput"],
+    ["User is banned", "errSuspended"],
+  ])("translates the sign-in service message %s", (message, key) => {
+    expect(dbErrorKey(message)).toBe(key);
   });
 
   it("never lets an unknown message through", () => {

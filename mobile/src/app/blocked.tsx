@@ -2,6 +2,7 @@ import { useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { Alert } from "react-native";
 import { Avatar, Button, Card, Empty, Row, Screen, Txt } from "@/components/ui";
+import { dbErrorKey } from "@/lib/db-errors";
 import { dateTime } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import { supabase } from "@/lib/supabase";
@@ -20,7 +21,7 @@ export default function BlockedUsers() {
 
   async function unblock(u: Blocked) {
     const { error } = await supabase.rpc("unblock_user", { target: u.user_id });
-    if (error) return Alert.alert(t("error"), error.message);
+    if (error) return Alert.alert(t("error"), t(dbErrorKey(error.message)));
     load();
   }
 

@@ -3,6 +3,7 @@ import { router, useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { FlatList, ScrollView, View } from "react-native";
 import { Badge, Card, Chip, Empty, Hero, Input, Row, Txt } from "@/components/ui";
+import { dbErrorKey } from "@/lib/db-errors";
 import { isRTL, t } from "@/lib/i18n";
 import { supabase } from "@/lib/supabase";
 import { ARABIC_LETTERS, SYMBOLS_PAGE, symbolText, type DreamSymbol } from "@/lib/symbols";
@@ -32,7 +33,7 @@ export function SymbolsList({ admin, header, initialQuery = "" }: { admin?: bool
 
   const fetchPage = useCallback(async (off: number) => {
     const { data, error: err } = await supabase.rpc("search_symbols", { q: query || null, letter, lim: SYMBOLS_PAGE, off });
-    setError(err ? (err.message.includes("feature disabled") ? t("featureOff") : err.message) : null);
+    setError(err ? t(dbErrorKey(err.message)) : null);
     const page = (data as DreamSymbol[] | null) ?? [];
     setHasMore(page.length === SYMBOLS_PAGE);
     return page;

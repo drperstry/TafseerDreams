@@ -1,7 +1,7 @@
 import { callSlotErrorKey } from "./call-slot-errors";
 import type { TKey } from "./i18n";
 
-/** Refusals of the SQL functions, triggers and Edge Functions behind the order, chat, services, reviews, offers and profile screens. */
+/** Refusals of the SQL functions, triggers and Edge Functions and sign-in service behind the user and interpreter screens. */
 const ERRORS: [message: string, key: TKey][] = [
   // Orders and payments
   ["free_quota_reached", "freeQuotaReached"],
@@ -35,12 +35,42 @@ const ERRORS: [message: string, key: TKey][] = [
   ["daily offer limit", "offerLimitReached"],
   ["daily_offer_limit", "offerLimitReached"],
   ["mofasers only", "errMofaserOnly"],
+  // Calls
+  ["conversation closed", "errChatClosed"],
+  ["voice calls are not part of this service", "errNoCalls"],
+  ["order not active", "errOrderChanged"],
+  ["call time used up", "errCallTimeUsed"],
+  // Support and complaints
+  ["too_many_open_tickets", "tooManyOpenTickets"],
+  ["too_many_messages", "tooManyComplaintMessages"],
+  ["too many open complaints", "errTooManyComplaints"],
+  ["subject and details required", "complaintRequired"],
+  // Stories and feed
+  ["mark the dream as fulfilled first", "errFulfillFirst"],
+  ["interpreter_opted_out", "feedOptedOut"],
+  ["no_interpretation", "feedNoInterpretation"],
+  ["order_not_answered", "feedNotAnswered"],
+  // Interpreter application
+  ['unique constraint "one_pending_application"', "errPendingApplication"],
+  // Sign-in: Supabase Auth, then the passkey function
+  ["Token has expired or is invalid", "errCode"],
+  ["you can only request this after", "errTooManyTries"],
+  ["rate limit", "errTooManyTries"],
+  ["Error sending", "errCodeNotSent"],
+  ["Unable to validate email address", "errInvalidInput"],
+  ["User is banned", "errSuspended"],
+  ["unknown passkey", "errPasskey"],
+  ["verification failed", "errPasskey"],
+  ["challenge mismatch", "errPasskey"],
+  ["challenge expired", "errPasskey"],
   // Account
   ["finish or cancel active orders first", "errActiveOrders"],
   ["account suspended", "errSuspended"],
   ["auth required", "errSignIn"],
+  ["sign in required", "errSignIn"],
   ["missing token", "errSignIn"],
   ["invalid token", "errSignIn"],
+  ["admins only", "errNotAllowed"],
   // Raised by Postgres itself
   ["violates check constraint", "errInvalidInput"],
   ["violates row-level security policy", "errNotAllowed"],

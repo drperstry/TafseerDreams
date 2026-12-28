@@ -7,6 +7,7 @@ import { Alert, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Avatar, Button, Row, Txt } from "@/components/ui";
+import { dbErrorKey } from "@/lib/db-errors";
 import { duration } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import { callFn } from "@/lib/supabase";
@@ -65,7 +66,7 @@ export default function Call() {
         const res = await callFn<{ token: string; url: string; max_minutes: number }>("calls", { conversation_id: id, ring: true });
         if (active) setConn(res);
       } catch (e: any) {
-        Alert.alert(t("error"), e.message);
+        Alert.alert(t("error"), t(dbErrorKey(e?.message)));
         end();
       }
     })();

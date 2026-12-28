@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import { Alert } from "react-native";
 import { Button, Card, Input, Screen, Txt, IconText } from "@/components/ui";
+import { dbErrorKey } from "@/lib/db-errors";
 import { useFeatures } from "@/lib/features";
 import { t } from "@/lib/i18n";
 import { supabase } from "@/lib/supabase";
@@ -37,7 +38,7 @@ export default function ShareStory() {
       oid: orderId, dream: dream.trim(), interpretation_text: interpretation.trim() || null, fulfillment_text: fulfillment.trim(),
     });
     setBusy(false);
-    if (error) return Alert.alert(t("error"), error.message);
+    if (error) return Alert.alert(t("error"), t(dbErrorKey(error.message)));
     Alert.alert(t("storySent"));
     router.replace(`/stories/${data}`);
   }
