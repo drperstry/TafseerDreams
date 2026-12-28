@@ -1802,5 +1802,60 @@ do $$ declare m uuid; svc uuid; u uuid := '00000000-0000-0000-0000-00000000000c'
   update profiles set locale = loc where id = u;
   raise notice 'ok 46: interpreter releases a booked call time';
 end $$;
+-- 47. New call times: the dreamer once, only when no earlier time was left to choose (migration 43)
+do $$ declare m uuid; svc uuid; u uuid := '00000000-0000-0000-0000-00000000000c'; o uuid; s uuid; n integer; loc text; begin
+  perform set_config('request.jwt.claim.role', 'service_role', false);
+  select mofaser_id, id into m, svc from services where kind = 'voice_call' limit 1;
+  delete from call_slots where mofaser_id = m and order_id is null;
+  update orders set booking_reminded_at = null where service_kind = 'voice_call'; -- leave earlier tests' orders out
+  insert into orders (user_id, mofaser_id, service_id, service_kind, dream_text, price_cents, currency, commission_percent, commission_cents, mofaser_earnings_cents, status, payment_method, call_minutes)
+  values (u, m, svc, 'voice_call', 'رأيت أني أصعد جبلا', 9000, 'SAR', 20, 1800, 7200, 'pending_payment', 'card', 30)
+  returning id into o;
+  update orders set status = 'paid', paid_at = now(), due_at = now() + interval '2 days' where id = o;
+  select locale into loc from profiles where id = u;
+  update profiles set locale = 'en' where id = u;
+
+  insert into call_slots (mofaser_id, starts_at) values (m, now() + interval '8 days') returning id into s;
+  if notify_new_call_times() <> 0 then raise exception 'FAIL new times before the first reminder'; end if;
+  perform pg_temp.as_user(u::text);
+  perform book_call_slot(o, s);
+  perform pg_temp.as_user(m::text);
+  perform release_call_slot(s);
+  perform set_config('request.jwt.claim.role', 'service_role', false);
+  if notify_new_call_times() <> 0 then raise exception 'FAIL new times without any time'; end if;
+
+  -- Everything here has the same now(), so created_at is set by hand
+  insert into call_slots (mofaser_id, starts_at, created_at) values (m, now() + interval '8 days 1 hour', now() - interval '1 hour') returning id into s;
+  insert into call_slots (mofaser_id, starts_at, created_at) values
+    (m, now() + interval '8 days 2 hours', now() + interval '1 minute'), (m, now() + interval '8 days 3 hours', now() + interval '1 minute');
+  if notify_new_call_times() <> 0 then raise exception 'FAIL notified while an earlier time was open'; end if;
+  delete from call_slots where id = s;
+  update app_settings set feature_voice_calls = false;
+  if notify_new_call_times() <> 0 then raise exception 'FAIL new times with calls switched off'; end if;
+  update app_settings set feature_voice_calls = true;
+  update orders set due_at = now() - interval '1 minute' where id = o;
+  if notify_new_call_times() <> 0 then raise exception 'FAIL new times for an overdue order'; end if;
+  update orders set due_at = now() + interval '2 days' where id = o;
+  insert into user_blocks (blocker_id, blocked_id) values (u, m);
+  if notify_new_call_times() <> 0 then raise exception 'FAIL new times for a blocked pair'; end if;
+  delete from user_blocks where blocker_id = u and blocked_id = m;
+
+  if notify_new_call_times() <> 1 then raise exception 'FAIL new times not sent'; end if;
+  if notify_new_call_times() <> 0 then raise exception 'FAIL new times sent twice'; end if;
+  select count(*) into n from notifications where user_id = u and title = 'New times for your call' and data->>'order_id' = o::text;
+  if n <> 1 then raise exception 'FAIL new times notifications: %', n; end if;
+
+  -- A time released later allows one more
+  update orders set booking_reminded_at = now() + interval '30 seconds' where id = o;
+  if notify_new_call_times() <> 1 then raise exception 'FAIL no new times after another release'; end if;
+
+  -- Not when a time is booked
+  update orders set new_times_notified_at = null where id = o;
+  update call_slots set order_id = o where mofaser_id = m and starts_at = now() + interval '8 days 2 hours';
+  if notify_new_call_times() <> 0 then raise exception 'FAIL new times for a booked call'; end if;
+  update profiles set locale = loc where id = u;
+  if has_function_privilege('authenticated', 'public.notify_new_call_times()', 'execute') then raise exception 'FAIL clients can run new times'; end if;
+  raise notice 'ok 47: new call times';
+end $$;
 reset role;
 \echo ALL FLOW TESTS PASSED
