@@ -2,12 +2,15 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { Alert, Pressable } from "react-native";
-import { Badge, Button, Card, Chip, Empty, Input, Row, Screen, Txt } from "@/components/ui";
+import { Badge, Button, Card, Chip, Empty, Input, Row, Screen, Toggle, Txt } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { dateTime, toLatinDigits } from "@/lib/format";
 import { getLocale, t } from "@/lib/i18n";
 import { supabase } from "@/lib/supabase";
 import { useTheme } from "@/lib/theme";
+import { weeklyTimes } from "@/lib/weekly-times";
+
+const REPEAT_WEEKS = 4;
 
 type Slot = { id: string; starts_at: string; order_id: string | null };
 
@@ -24,6 +27,7 @@ export default function CallSlots() {
   const days = nextDays(14);
   const [day, setDay] = useState(1);
   const [time, setTime] = useState("");
+  const [weekly, setWeekly] = useState(false);
   const [busy, setBusy] = useState(false);
   const [slots, setSlots] = useState<Slot[]>([]);
 
@@ -40,9 +44,17 @@ export default function CallSlots() {
     if (m) at.setHours(Number(m[1]), Number(m[2]));
     if (!m || Number(m[1]) > 23 || Number(m[2]) > 59 || at.getTime() <= Date.now()) return Alert.alert(t("invalidTime"));
     setBusy(true);
-    const { error } = await supabase.from("call_slots").insert({ mofaser_id: profile!.id, starts_at: at.toISOString() });
+    // One insert; times that already exist are skipped, and only the added ones come back.
+    const times = weeklyTimes(at, weekly ? REPEAT_WEEKS : 1);
+    const { data, error } = await supabase.from("call_slots")
+      .upsert(times.map((d) => ({ mofaser_id: profile!.id, starts_at: d.toISOString() })),
+        { onConflict: "mofaser_id,starts_at", ignoreDuplicates: true })
+      .select("id");
     setBusy(false);
     if (error) return Alert.alert(t("error"), error.message);
+    const added = data?.length ?? 0;
+    if (added === 0) Alert.alert(t("slotExists"));
+    else if (added < times.length) Alert.alert(t("slotsSomeExisted", { added, total: times.length }));
     setTime("");
     load();
   }
@@ -72,6 +84,10 @@ export default function CallSlots() {
         {days.map((d, i) => <Chip key={i} text={fmt.format(d)} selected={day === i} onPress={() => setDay(i)} />)}
       </Row>
       <Input label={t("slotTime")} value={time} onChangeText={setTime} placeholder="21:30" keyboardType="numbers-and-punctuation" maxLength={5} />
+      <Row style={{ justifyContent: "space-between" }}>
+        <Txt style={{ flex: 1 }}>{t("slotWeekly")}</Txt>
+        <Toggle value={weekly} onValueChange={setWeekly} accessibilityLabel={t("slotWeekly")} />
+      </Row>
       <Button title={t("addSlot")} onPress={add} loading={busy} />
       {slots.length === 0 ? <Empty text={t("noSlots")} /> : null}
       {slots.map((s) => (

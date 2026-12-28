@@ -1857,5 +1857,37 @@ do $$ declare m uuid; svc uuid; u uuid := '00000000-0000-0000-0000-00000000000c'
   if has_function_privilege('authenticated', 'public.notify_new_call_times()', 'execute') then raise exception 'FAIL clients can run new times'; end if;
   raise notice 'ok 47: new call times';
 end $$;
+-- 48. Weekly call times: one insert as the app sends it (RLS on), existing times skipped, limit kept
+do $$ declare m uuid; n integer; open integer; base timestamptz := date_trunc('hour', now()) + interval '9 days 7 minutes'; begin
+  select mofaser_id into m from services where kind = 'voice_call' limit 1;
+  delete from call_slots where mofaser_id = m and order_id is null;
+  perform pg_temp.as_user(m::text);
+  set local role authenticated;
+  insert into call_slots (mofaser_id, starts_at) values (m, base + interval '7 days');
+  with added as (
+    insert into call_slots (mofaser_id, starts_at) select m, base + i * interval '7 days' from generate_series(0, 3) i
+    on conflict (mofaser_id, starts_at) do nothing returning id
+  ) select count(*) into n from added;
+  if n <> 3 then raise exception 'FAIL weekly times added: %', n; end if;
+  with added as (
+    insert into call_slots (mofaser_id, starts_at) select m, base + i * interval '7 days' from generate_series(0, 3) i
+    on conflict (mofaser_id, starts_at) do nothing returning id
+  ) select count(*) into n from added;
+  if n <> 0 then raise exception 'FAIL weekly times added twice: %', n; end if;
+
+  -- The limit also counts the rows of the same insert, and a refused insert adds nothing
+  select count(*) into open from call_slots where mofaser_id = m and starts_at > now();
+  insert into call_slots (mofaser_id, starts_at) select m, base + i * interval '1 minute' from generate_series(1, 98 - open) i;
+  begin
+    insert into call_slots (mofaser_id, starts_at) select m, base + interval '1 day' + i * interval '7 days' from generate_series(0, 3) i
+    on conflict (mofaser_id, starts_at) do nothing;
+    raise exception 'FAIL weekly times passed the limit';
+  exception when others then if sqlerrm <> 'too many open slots' then raise; end if; end;
+  select count(*) into n from call_slots where mofaser_id = m and starts_at > now();
+  if n <> 98 then raise exception 'FAIL refused weekly insert left rows: %', n; end if;
+  reset role;
+  delete from call_slots where mofaser_id = m and order_id is null;
+  raise notice 'ok 48: weekly call times';
+end $$;
 reset role;
 \echo ALL FLOW TESTS PASSED
