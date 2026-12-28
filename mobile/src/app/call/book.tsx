@@ -1,7 +1,8 @@
 import { router, useLocalSearchParams } from "expo-router";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Alert } from "react-native";
 import { Card, Empty, Loading, Screen, Txt } from "@/components/ui";
+import { callSlotErrorKey } from "@/lib/call-slot-errors";
 import { dateTime } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import { supabase } from "@/lib/supabase";
@@ -13,20 +14,29 @@ export default function BookCall() {
   const [dueAt, setDueAt] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  const loadSlots = useCallback(async () => {
+    const { data } = await supabase.from("call_slots").select("id, starts_at").eq("mofaser_id", mofaser).is("order_id", null)
+      .gt("starts_at", new Date(Date.now() + 15 * 60_000).toISOString()).order("starts_at").limit(50);
+    setSlots(data ?? []);
+  }, [mofaser]);
+
   useEffect(() => {
-    supabase.from("call_slots").select("id, starts_at").eq("mofaser_id", mofaser).is("order_id", null)
-      .gt("starts_at", new Date(Date.now() + 15 * 60_000).toISOString()).order("starts_at").limit(50)
-      .then(({ data }) => setSlots(data ?? []));
+    loadSlots();
     supabase.from("orders").select("due_at").eq("id", order).maybeSingle()
       .then(({ data }) => setDueAt(data?.due_at ?? null));
-  }, [mofaser, order]);
+  }, [loadSlots, order]);
 
   async function book(sid: string) {
     if (busy) return;
     setBusy(true);
     const { error } = await supabase.rpc("book_call_slot", { oid: order, sid });
     setBusy(false);
-    if (error) return Alert.alert(t("error"), error.message);
+    if (error) {
+      const key = callSlotErrorKey(error.message);
+      Alert.alert(t("error"), key ? t(key) : error.message);
+      if (key === "slotErrTaken") loadSlots(); // someone else booked it: show what is still open
+      return;
+    }
     Alert.alert(t("callBooked"));
     router.back();
   }

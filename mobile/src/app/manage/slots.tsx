@@ -4,6 +4,7 @@ import { useCallback, useState } from "react";
 import { Alert, Pressable } from "react-native";
 import { Badge, Button, Card, Chip, Empty, Input, Row, Screen, Toggle, Txt } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
+import { callSlotErrorKey } from "@/lib/call-slot-errors";
 import { dateTime, toLatinDigits } from "@/lib/format";
 import { getLocale, t } from "@/lib/i18n";
 import { supabase } from "@/lib/supabase";
@@ -18,6 +19,11 @@ function nextDays(n: number): Date[] {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
   return Array.from({ length: n }, (_, i) => new Date(today.getTime() + i * 86_400_000));
+}
+
+function showError(message: string) {
+  const key = callSlotErrorKey(message);
+  Alert.alert(t("error"), key ? t(key) : message);
 }
 
 /** Interpreter publishes the times they are free for a live call; dreamers book them. */
@@ -51,7 +57,7 @@ export default function CallSlots() {
         { onConflict: "mofaser_id,starts_at", ignoreDuplicates: true })
       .select("id");
     setBusy(false);
-    if (error) return Alert.alert(t("error"), error.message);
+    if (error) return showError(error.message);
     const added = data?.length ?? 0;
     if (added === 0) Alert.alert(t("slotExists"));
     else if (added < times.length) Alert.alert(t("slotsSomeExisted", { added, total: times.length }));
@@ -61,7 +67,7 @@ export default function CallSlots() {
 
   async function remove(id: string) {
     const { error } = await supabase.from("call_slots").delete().eq("id", id);
-    if (error) Alert.alert(t("error"), error.message);
+    if (error) showError(error.message);
     load();
   }
 
@@ -70,7 +76,7 @@ export default function CallSlots() {
       { text: t("cancel"), style: "cancel" },
       { text: t("confirm"), style: "destructive", onPress: async () => {
         const { error } = await supabase.rpc("release_call_slot", { sid: id });
-        if (error) Alert.alert(t("error"), error.message);
+        if (error) showError(error.message);
         load();
       } },
     ]);
