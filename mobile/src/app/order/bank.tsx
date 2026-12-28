@@ -2,6 +2,7 @@ import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import { Alert } from "react-native";
 import { Badge, Button, Card, Input, Row, Screen, Txt } from "@/components/ui";
+import { dbErrorKey } from "@/lib/db-errors";
 import { money } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import { supabase } from "@/lib/supabase";
@@ -27,7 +28,7 @@ export default function BankTransfer() {
     setBusy(true);
     const { error } = await supabase.rpc("submit_bank_transfer", { oid: orderId, sender_name: sender, reference });
     setBusy(false);
-    if (error) return Alert.alert(t("error"), error.message);
+    if (error) return Alert.alert(t("error"), t(dbErrorKey(error.message)));
     Alert.alert(t("bankSubmitted"));
     router.replace("/orders");
   }

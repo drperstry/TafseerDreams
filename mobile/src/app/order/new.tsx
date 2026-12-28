@@ -4,6 +4,7 @@ import { Alert, Platform, View } from "react-native";
 import { Button, Card, Chip, Empty, Input, Row, Screen, Txt, Toggle } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { APP_NAME } from "@/lib/config";
+import { dbErrorKey } from "@/lib/db-errors";
 import { dreamDraft } from "@/lib/dream-draft";
 import { useFeatures } from "@/lib/features";
 import { money } from "@/lib/format";
@@ -165,12 +166,7 @@ export default function NewOrder() {
       Alert.alert(t("paymentDone"));
       router.replace("/orders");
     } catch (e: any) {
-      Alert.alert(t("error"), e.message === "free_quota_reached" ? t("freeQuotaReached")
-        : e.message === "no_bundle_credit" ? t("noBundleCredit")
-        : e.message === "tier_unavailable" ? t("tierUnavailable")
-        : e.message === "mada_unavailable" ? t("madaUnavailable")
-        : e.message === "user_blocked" ? t("userBlockedError")
-        : e.message === "terms_not_accepted" ? t("termsRequired") : e.message);
+      Alert.alert(t("error"), t(dbErrorKey(e?.message)));
     } finally {
       setBusy(false);
     }

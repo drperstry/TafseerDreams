@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Alert } from "react-native";
 import { Button, Card, Chip, Input, Row, Screen, Txt, Toggle, IconText } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
+import { dbErrorKey } from "@/lib/db-errors";
 import { useFeatures } from "@/lib/features";
 import { money, toLatinDigits } from "@/lib/format";
 import { serviceKindLabel, t, withinHoursLabel } from "@/lib/i18n";
@@ -61,10 +62,10 @@ export default function Services() {
       const { data, error } = editing
         ? await supabase.from("services").update(row).eq("id", editing).select("id").single()
         : await supabase.from("services").insert(row).select("id").single();
-      if (error) return Alert.alert(t("error"), error.message);
+      if (error) return Alert.alert(t("error"), t(dbErrorKey(error.message)));
       if (features.speed_tiers) {
         const err = await saveTiers(data.id);
-        if (err) return Alert.alert(t("error"), err);
+        if (err) return Alert.alert(t("error"), t(dbErrorKey(err)));
       }
       setForm(blank); setEditing(null); load();
     } finally {

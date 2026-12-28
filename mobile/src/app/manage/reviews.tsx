@@ -3,6 +3,7 @@ import { useCallback, useState } from "react";
 import { Alert } from "react-native";
 import { Button, Card, Empty, Input, Row, Screen, Stars, Txt } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
+import { dbErrorKey } from "@/lib/db-errors";
 import { timeAgo } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import { supabase } from "@/lib/supabase";
@@ -32,7 +33,7 @@ export default function MyReviews() {
     setBusy(true);
     const { error } = await supabase.from("reviews").update({ mofaser_reply: reply || null }).eq("order_id", r.order_id);
     setBusy(false);
-    if (error) return Alert.alert(t("error"), error.message);
+    if (error) return Alert.alert(t("error"), t(dbErrorKey(error.message)));
     setReviews((list) => list.map((x) => (x.order_id === r.order_id ? { ...x, mofaser_reply: reply || null } : x)));
     setEditing(null);
   }

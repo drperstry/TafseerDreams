@@ -3,6 +3,7 @@ import { useCallback, useState, type ComponentProps } from "react";
 import { Alert, Pressable, View } from "react-native";
 import { Button, Card, Icon, Row, Screen, Txt } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
+import { dbErrorKey } from "@/lib/db-errors";
 import { useFeatures } from "@/lib/features";
 import { isRTL, t } from "@/lib/i18n";
 import { supabase } from "@/lib/supabase";
@@ -14,7 +15,7 @@ export default function Manage() {
 
   async function contactAdmin() {
     const { data, error } = await supabase.rpc("open_admin_channel");
-    if (error) return Alert.alert(t("error"), error.message);
+    if (error) return Alert.alert(t("error"), t(dbErrorKey(error.message)));
     router.push(`/chat/${data}`);
   }
 

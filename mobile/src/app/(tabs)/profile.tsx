@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Alert } from "react-native";
 import { LegalLink } from "@/components/LegalDoc";
 import { Avatar, Badge, Button, Card, Chip, Input, Row, Screen, Txt, Toggle } from "@/components/ui";
+import { dbErrorKey } from "@/lib/db-errors";
 import { FONT_SCALES, setFontScale, useFontScaleKey, type FontScaleKey } from "@/lib/fontScale";
 import { useAuth } from "@/lib/auth";
 import { useFeatures } from "@/lib/features";
@@ -45,14 +46,14 @@ export default function ProfileTab() {
       allow_public_feed: allowFeed,
     };
     const { error } = await supabase.from("profiles").update({ display_name: name.trim(), bio: bio.trim() || null, ...extra }).eq("id", profile!.id);
-    if (error) return Alert.alert(t("error"), error.message);
+    if (error) return Alert.alert(t("error"), t(dbErrorKey(error.message)));
     await refreshProfile();
     Alert.alert(t("saved"));
   }
 
   async function addPasskey() {
     try { await registerPasskey(); Alert.alert(t("passkeyAdded")); }
-    catch (e: any) { if (!/cancel/i.test(e.message)) Alert.alert(t("error"), e.message); }
+    catch (e: any) { if (!/cancel/i.test(e.message)) Alert.alert(t("error"), t(dbErrorKey(e?.message))); }
   }
 
   function deleteAccount() {
@@ -60,7 +61,7 @@ export default function ProfileTab() {
       { text: t("cancel"), style: "cancel" },
       { text: t("deleteAccount"), style: "destructive", onPress: async () => {
         try { await callFn("account", { action: "delete_account" }); await unregisterPush().catch(() => {}); await supabase.auth.signOut(); }
-        catch (e: any) { Alert.alert(t("error"), e.message); }
+        catch (e: any) { Alert.alert(t("error"), t(dbErrorKey(e?.message))); }
       } },
     ]);
   }

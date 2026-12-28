@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Badge, Button, Row, Txt, IconText } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { chatDraft } from "@/lib/chat-draft";
+import { dbErrorKey } from "@/lib/db-errors";
 import { useFeatures } from "@/lib/features";
 import { shareToFeed } from "@/lib/feed";
 import { clock, dateTime } from "@/lib/format";
@@ -138,8 +139,7 @@ export default function Chat() {
     setSending(false);
     if (error) {
       setText(body);
-      return Alert.alert(t("error"), error.message.includes("followup_limit_reached") ? t("followupLimitReached")
-        : error.message.includes("user_blocked") ? t("userBlockedError") : error.message);
+      return Alert.alert(t("error"), t(dbErrorKey(error.message)));
     }
     if (order && order.user_id === meId && order.status === "answered") loadMeta();
     setMessages((prev) => (prev.some((x) => x.id === data.id) ? prev : [data as Message, ...prev]));
@@ -156,7 +156,7 @@ export default function Chat() {
         text: reason,
         onPress: async () => {
           const { error } = await supabase.from("reports").insert({ reporter_id: meId, target_user_id: target, message_id: m?.id ?? null, reason });
-          Alert.alert(error ? t("error") : t("reportSent"), error ? error.message : t("reportReviewed"));
+          Alert.alert(error ? t("error") : t("reportSent"), t(error ? dbErrorKey(error.message) : "reportReviewed"));
         },
       })),
     ]);
@@ -167,7 +167,7 @@ export default function Chat() {
     const { error } = blockedByMe
       ? await supabase.rpc("unblock_user", { target: other.id })
       : await supabase.rpc("block_user", { target: other.id });
-    if (error) return Alert.alert(t("error"), error.message);
+    if (error) return Alert.alert(t("error"), t(dbErrorKey(error.message)));
     setBlockedByMe(!blockedByMe);
     if (!blockedByMe) Alert.alert(t("userBlocked"), t("userBlockedBody"));
   }
@@ -202,7 +202,7 @@ export default function Chat() {
     setActing(true);
     const { error } = await supabase.rpc(fn, { oid: order.id });
     setActing(false);
-    if (error) Alert.alert(t("error"), error.message);
+    if (error) Alert.alert(t("error"), t(dbErrorKey(error.message)));
     loadMeta();
   }
 

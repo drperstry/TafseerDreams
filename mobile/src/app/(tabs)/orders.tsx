@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, FlatList, Platform, View } from "react-native";
 import { Badge, Button, Card, Empty, IconText, Input, Row, StarPicker, Txt } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
+import { dbErrorKey } from "@/lib/db-errors";
 import { dreamDraft } from "@/lib/dream-draft";
 import { useFeatures } from "@/lib/features";
 import { shareToFeed } from "@/lib/feed";
@@ -69,12 +70,12 @@ export default function Orders() {
         else Alert.alert(t("madaNotCompleted"));
         load();
       })
-      .catch((e) => Alert.alert(t("error"), e.message));
+      .catch((e) => Alert.alert(t("error"), t(dbErrorKey(e?.message))));
   }, [payOrder, moyasar, load]);
 
   async function markFulfilled(id: string) {
     const { error } = await supabase.rpc("mark_dream_fulfilled", { oid: id });
-    if (error) return Alert.alert(t("error"), error.message);
+    if (error) return Alert.alert(t("error"), t(dbErrorKey(error.message)));
     load();
     if (!features.fulfilled_stories) return;
     Alert.alert(t("dreamFulfilled"), t("shareStoryAsk"), [
@@ -85,7 +86,7 @@ export default function Orders() {
 
   async function rpc(fn: string, id: string) {
     const { error } = await supabase.rpc(fn, { oid: id });
-    if (error) Alert.alert(t("error"), error.message);
+    if (error) Alert.alert(t("error"), t(dbErrorKey(error.message)));
     load();
   }
 
@@ -98,7 +99,7 @@ export default function Orders() {
     setSendingReview(true);
     const { error } = await supabase.from("reviews").insert({ order_id: o.id, user_id: profile!.id, mofaser_id: o.mofaser_id, rating, comment: comment.trim() || null });
     setSendingReview(false);
-    if (error) return Alert.alert(t("error"), error.message);
+    if (error) return Alert.alert(t("error"), t(dbErrorKey(error.message)));
     if (o.status === "answered") await supabase.rpc("complete_order", { oid: o.id });
     setReviewing(null); setComment(""); load();
   }

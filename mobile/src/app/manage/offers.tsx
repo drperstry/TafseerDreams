@@ -3,6 +3,7 @@ import { useCallback, useState } from "react";
 import { Alert } from "react-native";
 import { Button, Card, Chip, Input, Row, Screen, Txt } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
+import { dbErrorKey } from "@/lib/db-errors";
 import { useFeatures } from "@/lib/features";
 import { timeAgo, toLatinDigits } from "@/lib/format";
 import { t } from "@/lib/i18n";
@@ -39,7 +40,7 @@ export default function Offers() {
       setTitle(""); setBody(""); setDiscount("");
       load();
     } catch (e: any) {
-      Alert.alert(t("error"), String(e.message).includes("daily offer limit") ? t("offerLimitReached") : e.message);
+      Alert.alert(t("error"), t(dbErrorKey(e?.message)));
     } finally {
       setBusy(false);
     }

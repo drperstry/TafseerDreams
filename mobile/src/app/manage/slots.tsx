@@ -4,7 +4,7 @@ import { useCallback, useState } from "react";
 import { Alert, Pressable } from "react-native";
 import { Badge, Button, Card, Chip, Empty, Input, Row, Screen, Toggle, Txt } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
-import { callSlotErrorKey } from "@/lib/call-slot-errors";
+import { dbErrorKey } from "@/lib/db-errors";
 import { dateTime, toLatinDigits } from "@/lib/format";
 import { getLocale, t } from "@/lib/i18n";
 import { supabase } from "@/lib/supabase";
@@ -22,8 +22,7 @@ function nextDays(n: number): Date[] {
 }
 
 function showError(message: string) {
-  const key = callSlotErrorKey(message);
-  Alert.alert(t("error"), key ? t(key) : message);
+  Alert.alert(t("error"), t(dbErrorKey(message)));
 }
 
 /** Interpreter publishes the times they are free for a live call; dreamers book them. */

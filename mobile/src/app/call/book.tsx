@@ -2,7 +2,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { Alert } from "react-native";
 import { Card, Empty, Loading, Screen, Txt } from "@/components/ui";
-import { callSlotErrorKey } from "@/lib/call-slot-errors";
+import { dbErrorKey } from "@/lib/db-errors";
 import { dateTime } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import { supabase } from "@/lib/supabase";
@@ -32,8 +32,8 @@ export default function BookCall() {
     const { error } = await supabase.rpc("book_call_slot", { oid: order, sid });
     setBusy(false);
     if (error) {
-      const key = callSlotErrorKey(error.message);
-      Alert.alert(t("error"), key ? t(key) : error.message);
+      const key = dbErrorKey(error.message);
+      Alert.alert(t("error"), t(key));
       if (key === "slotErrTaken") loadSlots(); // someone else booked it: show what is still open
       return;
     }
