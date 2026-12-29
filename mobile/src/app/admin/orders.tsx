@@ -1,10 +1,11 @@
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ScrollView, View } from "react-native";
-import { Badge, Button, Card, Chip, Empty, Icon, Input, Loading, Row, Screen, Txt } from "@/components/ui";
+import { Badge, Button, Card, Chip, Empty, Icon, Input, LoadError, Loading, Row, Screen, Txt } from "@/components/ui";
 import { REQUEST_TABS, STATUS_TONE, tabCount, type RequestRow, type RequestTabKey } from "@/lib/admin";
+import { dbErrorKey } from "@/lib/db-errors";
 import { money, timeAgo } from "@/lib/format";
-import { isRTL, serviceKindLabel, t, withinHoursLabel } from "@/lib/i18n";
+import { isRTL, serviceKindLabel, t, withinHoursLabel, type TKey } from "@/lib/i18n";
 import { supabase } from "@/lib/supabase";
 import { space, useTheme } from "@/lib/theme";
 
@@ -18,10 +19,12 @@ export default function AdminRequests() {
   const [q, setQ] = useState("");
   const [term, setTerm] = useState("");
   const [rows, setRows] = useState<RequestRow[]>([]);
-  const [counts, setCounts] = useState<Record<string, number>>({});
+  const [counts, setCounts] = useState<Record<string, number> | null>(null);
   const [loading, setLoading] = useState(true);
   const [more, setMore] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<TKey | null>(null);
+  const [moreError, setMoreError] = useState<TKey | null>(null);
+  const shown = useRef(""); // the tab + search the rows on screen belong to
   const reqId = useRef(0);
 
   // Debounced search.
@@ -40,12 +43,21 @@ export default function AdminRequests() {
     ]);
     if (id !== reqId.current) return; // a newer search replaced this one
     setLoading(false);
-    if (list.error) { setError(list.error.message); if (!append) { setRows([]); setMore(false); } return; }
-    setError(null);
+    const key = `${tab}|${term}`;
+    if (cnt.data) setCounts(cnt.data as Record<string, number>);
+    if (list.error) {
+      if (append) return setMoreError(dbErrorKey(list.error.message));
+      setMoreError(null);
+      setLoadError(dbErrorKey(list.error.message));
+      if (shown.current !== key) { shown.current = key; setRows([]); setMore(false); } // rows of another tab or search
+      return; // otherwise keep what is on screen
+    }
+    shown.current = key;
+    setMoreError(null);
+    if (!append) setLoadError(cnt.error ? dbErrorKey(cnt.error.message) : null);
     const data = (list.data as RequestRow[]) ?? [];
     setRows((prev) => (append ? [...prev, ...data] : data));
     setMore(data.length === PAGE);
-    if (cnt.data) setCounts(cnt.data as Record<string, number>);
   }, [tab, term, rows.length]);
 
   useFocusEffect(useCallback(() => { load(false); }, [tab, term])); // eslint-disable-line react-hooks/exhaustive-deps
@@ -55,11 +67,11 @@ export default function AdminRequests() {
       <Input placeholder={t("reqSearch")} value={q} onChangeText={setQ} autoCapitalize="none" accessibilityLabel={t("reqSearch")} />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space(2) }}>
         {REQUEST_TABS.map((x) => (
-          <Chip key={x.key} text={`${t(x.label)} · ${tabCount(x, counts)}`} selected={tab === x.key} onPress={() => setTab(x.key)} />
+          <Chip key={x.key} text={counts ? `${t(x.label)} · ${tabCount(x, counts)}` : t(x.label)} selected={tab === x.key} onPress={() => setTab(x.key)} />
         ))}
       </ScrollView>
-      {error ? <Card><Txt style={{ color: c.danger }}>{error}</Txt><Button title={t("retry")} variant="secondary" onPress={() => load(false)} /></Card> : null}
-      {loading ? <View style={{ height: 120 }}><Loading /></View> : !rows.length ? <Empty text={t("reqNone")} /> : rows.map((o) => (
+      <LoadError error={loadError} onRetry={() => load(false)} />
+      {loading ? <View style={{ height: 120 }}><Loading /></View> : !rows.length ? (loadError ? null : <Empty text={t("reqNone")} />) : rows.map((o) => (
         <Card key={o.id} onPress={() => router.push(`/admin/order/${o.id}`)} accessibilityLabel={`${o.dreamer_name ?? ""}, ${o.interpreter_name ?? ""}`}>
           <Row style={{ justifyContent: "space-between", flexWrap: "wrap" }}>
             <Row gap={1.5} style={{ flexWrap: "wrap" }}>
@@ -80,7 +92,8 @@ export default function AdminRequests() {
           </Row>
         </Card>
       ))}
-      {more && !loading ? <Button title={t("loadMore")} variant="ghost" onPress={() => load(true)} /> : null}
+      {!loading ? <LoadError error={moreError} onRetry={() => load(true)} /> : null}
+      {more && !loading && !moreError ? <Button title={t("loadMore")} variant="ghost" onPress={() => load(true)} /> : null}
     </Screen>
   );
 }

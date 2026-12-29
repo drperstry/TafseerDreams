@@ -229,14 +229,18 @@ function MofaserHome() {
 function AdminHome() {
   const [stats, setStats] = useState<Record<string, number> | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [loadError, setLoadError] = useState<TKey | null>(null);
   const load = useCallback(async () => {
     setRefreshing(true);
-    const { data } = await supabase.rpc("admin_stats");
-    setStats(data);
+    const { data, error } = await supabase.rpc("admin_stats");
     setRefreshing(false);
+    if (error) return setLoadError(dbErrorKey(error.message)); // keep what is on screen
+    setLoadError(null);
+    setStats(data);
   }, []);
   useFocusEffect(useCallback(() => { load(); }, [load]));
   const s = stats ?? {};
+  const count = (n: number | undefined) => (stats ? ` (${n ?? 0})` : ""); // no "(0)" before the numbers are known
   return (
     <FlatList
       data={[]}
@@ -246,17 +250,18 @@ function AdminHome() {
       contentContainerStyle={{ padding: space(4), gap: space(3) }}
       ListHeaderComponent={
         <View style={{ gap: space(3) }}>
+          <LoadError error={loadError} onRetry={load} />
           <Row style={{ flexWrap: "wrap" }}>
             <Stat label={t("users")} value={s.users ?? "–"} />
             <Stat label={t("mofasers")} value={s.mofasers ?? "–"} />
-            <Stat label={t("gmv")} value={money(s.gmv_30d_cents ?? 0)} />
-            <Stat label={t("revenue")} value={money(s.commission_30d_cents ?? 0)} />
+            <Stat label={t("gmv")} value={stats ? money(s.gmv_30d_cents ?? 0) : "–"} />
+            <Stat label={t("revenue")} value={stats ? money(s.commission_30d_cents ?? 0) : "–"} />
             <Stat label={t("orders")} value={s.orders_30d ?? "–"} />
             <Stat label={t("lateOrders")} value={s.late_orders ?? "–"} />
           </Row>
-          <Button title={`${t("pendingApps")} (${s.pending_applications ?? 0})`} variant="secondary" onPress={() => router.push("/admin/applications")} />
-          <Button title={`${t("openSupport")} (${s.open_support ?? 0})`} variant="secondary" onPress={() => router.push("/inbox")} />
-          <Button title={`${t("reports")} (${s.open_reports ?? 0})`} variant="secondary" onPress={() => router.push("/admin/users?tab=reports")} />
+          <Button title={`${t("pendingApps")}${count(s.pending_applications)}`} variant="secondary" onPress={() => router.push("/admin/applications")} />
+          <Button title={`${t("openSupport")}${count(s.open_support)}`} variant="secondary" onPress={() => router.push("/inbox")} />
+          <Button title={`${t("reports")}${count(s.open_reports)}`} variant="secondary" onPress={() => router.push("/admin/users?tab=reports")} />
         </View>
       }
     />

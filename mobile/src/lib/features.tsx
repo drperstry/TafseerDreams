@@ -1,5 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { AppState } from "react-native";
+import { dbErrorKey } from "./db-errors";
+import type { TKey } from "./i18n";
 import { supabase } from "./supabase";
 
 /** Admin feature switches (app_settings.feature_*). SQL enforces them; the app only hides what is off. */
@@ -20,13 +22,19 @@ export function featuresFromSettings(row: Record<string, unknown> | null | undef
   return Object.fromEntries(FEATURE_KEYS.map((k) => [k, row?.[`feature_${k}`] !== false])) as Features;
 }
 
-const Ctx = createContext<{ features: Features; refresh: () => Promise<void> }>({ features: allOn, refresh: async () => {} });
+const Ctx = createContext<{ features: Features; loaded: boolean; refresh: () => Promise<TKey | null> }>({ features: allOn, loaded: false, refresh: async () => null });
 
 export function FeaturesProvider({ children }: { children: ReactNode }) {
   const [features, setFeatures] = useState<Features>(allOn);
+  const [loaded, setLoaded] = useState(false); // false = still the defaults above
+  /** Reads the switches again; returns the text to show when that failed (the last known ones stay). */
   const refresh = useCallback(async () => {
-    const { data } = await supabase.from("app_settings").select(FEATURE_KEYS.map((k) => `feature_${k}`).join(",")).eq("id", 1).maybeSingle();
-    if (data) setFeatures(featuresFromSettings(data as unknown as Record<string, unknown>));
+    const { data, error } = await supabase.from("app_settings").select(FEATURE_KEYS.map((k) => `feature_${k}`).join(",")).eq("id", 1).maybeSingle();
+    if (error) return dbErrorKey(error.message);
+    if (!data) return "errGeneral";
+    setFeatures(featuresFromSettings(data as unknown as Record<string, unknown>));
+    setLoaded(true);
+    return null;
   }, []);
   // Loaded once and on app foreground — no polling.
   useEffect(() => {
@@ -34,7 +42,7 @@ export function FeaturesProvider({ children }: { children: ReactNode }) {
     const sub = AppState.addEventListener("change", (s) => { if (s === "active") refresh(); });
     return () => sub.remove();
   }, [refresh]);
-  return <Ctx.Provider value={{ features, refresh }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ features, loaded, refresh }}>{children}</Ctx.Provider>;
 }
 
 export const useFeatures = () => useContext(Ctx);

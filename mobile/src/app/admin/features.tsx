@@ -1,9 +1,9 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Alert } from "react-native";
-import { Badge, Card, Row, Screen, Toggle, Txt } from "@/components/ui";
+import { Badge, Card, LoadError, Row, Screen, Toggle, Txt } from "@/components/ui";
 import { CRITICAL_FEATURES, FEATURE_GROUPS } from "@/lib/admin";
 import { useFeatures, type FeatureKey, type Features } from "@/lib/features";
-import { t } from "@/lib/i18n";
+import { t, type TKey } from "@/lib/i18n";
 import { supabase } from "@/lib/supabase";
 import { useTheme } from "@/lib/theme";
 
@@ -11,12 +11,15 @@ import { useTheme } from "@/lib/theme";
 // enforced on the server; the app hides switched-off features for everyone.
 export default function AdminFeatures() {
   const c = useTheme();
-  const { features, refresh } = useFeatures();
+  const { features, loaded, refresh } = useFeatures();
   const [local, setLocal] = useState<Features>(features);
   const [saving, setSaving] = useState<FeatureKey | null>(null);
   const [savedKey, setSavedKey] = useState<FeatureKey | null>(null);
 
-  useEffect(() => { refresh(); }, [refresh]);
+  const [loadError, setLoadError] = useState<TKey | null>(null);
+
+  const load = useCallback(async () => { setLoadError(await refresh()); }, [refresh]);
+  useEffect(() => { load(); }, [load]);
   useEffect(() => { if (!saving) setLocal(features); }, [features, saving]);
 
   async function apply(key: FeatureKey, on: boolean) {
@@ -30,7 +33,7 @@ export default function AdminFeatures() {
       setSavedKey(key);
       setTimeout(() => setSavedKey((k) => (k === key ? null : k)), 1500);
     }
-    await refresh();
+    await load();
     setSaving(null);
   }
 
@@ -50,10 +53,12 @@ export default function AdminFeatures() {
   const enabled = FEATURE_GROUPS.reduce((n, g) => n + g.keys.filter((k) => local[k]).length, 0);
 
   return (
-    <Screen onRefresh={refresh}>
+    <Screen onRefresh={load}>
       <Txt muted>{t("featuresHint")}</Txt>
-      <Badge text={t("featEnabledCount", { n: enabled, total })} tone="accent" />
-      {FEATURE_GROUPS.map((g) => (
+      <LoadError error={loadError} onRetry={load} />
+      {/* The switches show only once their real state is known, not the defaults. */}
+      {loaded ? <Badge text={t("featEnabledCount", { n: enabled, total })} tone="accent" /> : loadError ? null : <Txt muted>…</Txt>}
+      {loaded && FEATURE_GROUPS.map((g) => (
         <Card key={g.title}>
           <Txt bold size={17} accessibilityRole="header">{t(g.title)}</Txt>
           <Txt muted size={13}>{t(g.hint)}</Txt>

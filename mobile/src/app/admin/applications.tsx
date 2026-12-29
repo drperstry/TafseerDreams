@@ -1,17 +1,21 @@
 import { useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { Alert } from "react-native";
-import { Button, Card, Empty, Row, Screen, Txt } from "@/components/ui";
+import { Button, Card, Empty, LoadError, Row, Screen, Txt } from "@/components/ui";
+import { dbErrorKey } from "@/lib/db-errors";
 import { timeAgo } from "@/lib/format";
-import { t } from "@/lib/i18n";
+import { t, type TKey } from "@/lib/i18n";
 import { supabase } from "@/lib/supabase";
 
 export default function Applications() {
-  const [rows, setRows] = useState<any[]>([]);
+  const [rows, setRows] = useState<any[] | null>(null);
+  const [loadError, setLoadError] = useState<TKey | null>(null);
   const load = useCallback(async () => {
-    const { data } = await supabase.from("mofaser_applications").select("*, profiles!mofaser_applications_user_id_fkey(display_name)")
+    const { data, error } = await supabase.from("mofaser_applications").select("*, profiles!mofaser_applications_user_id_fkey(display_name)")
       .eq("status", "pending").order("created_at");
-    setRows(data ?? []);
+    if (error) return setLoadError(dbErrorKey(error.message)); // keep what is on screen
+    setLoadError(null);
+    setRows(data);
   }, []);
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
@@ -23,7 +27,8 @@ export default function Applications() {
 
   return (
     <Screen onRefresh={load}>
-      {rows.length === 0 ? <Empty /> : rows.map((a) => (
+      <LoadError error={loadError} onRetry={load} />
+      {!rows ? (loadError ? null : <Txt muted>…</Txt>) : rows.length === 0 ? (loadError ? null : <Empty />) : rows.map((a) => (
         <Card key={a.id}>
           <Txt bold>{a.profiles?.display_name}</Txt>
           <Txt muted size={12}>{timeAgo(a.created_at)}</Txt>

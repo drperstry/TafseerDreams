@@ -1,9 +1,10 @@
 import { router, Stack, useLocalSearchParams } from "expo-router";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Alert } from "react-native";
-import { Button, Card, Input, Row, Screen, Txt, Toggle } from "@/components/ui";
+import { Button, Card, Input, LoadError, Row, Screen, Txt, Toggle } from "@/components/ui";
+import { dbErrorKey } from "@/lib/db-errors";
 import { toLatinDigits } from "@/lib/format";
-import { t } from "@/lib/i18n";
+import { t, type TKey } from "@/lib/i18n";
 import { supabase } from "@/lib/supabase";
 import type { DreamSymbol } from "@/lib/symbols";
 
@@ -17,16 +18,20 @@ export default function AdminSymbolEdit() {
   const [sort, setSort] = useState("0");
   const [published, setPublished] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [loaded, setLoaded] = useState(!id);
+  const [loadError, setLoadError] = useState<TKey | null>(null);
 
-  useEffect(() => {
+  const load = useCallback(async () => {
     if (!id) return;
-    supabase.from("dream_symbols").select("*").eq("id", id).single().then(({ data }) => {
-      const s = data as DreamSymbol | null;
-      if (!s) return;
-      setNameAr(s.name_ar); setNameEn(s.name_en ?? ""); setMeaningAr(s.meaning_ar); setMeaningEn(s.meaning_en ?? "");
-      setSort(String(s.sort)); setPublished(s.published);
-    });
+    const { data, error } = await supabase.from("dream_symbols").select("*").eq("id", id).single();
+    if (error) return setLoadError(dbErrorKey(error.message));
+    const s = data as DreamSymbol;
+    setNameAr(s.name_ar); setNameEn(s.name_en ?? ""); setMeaningAr(s.meaning_ar); setMeaningEn(s.meaning_en ?? "");
+    setSort(String(s.sort)); setPublished(s.published);
+    setLoadError(null);
+    setLoaded(true);
   }, [id]);
+  useEffect(() => { load(); }, [load]);
 
   async function save() {
     if (busy) return;
@@ -55,6 +60,14 @@ export default function AdminSymbolEdit() {
       } },
     ]);
   }
+
+  // No form until the saved text is here: saving an empty form would replace it.
+  if (!loaded) return (
+    <Screen>
+      <Stack.Screen options={{ title: t("edit") }} />
+      {loadError ? <LoadError error={loadError} onRetry={load} /> : <Txt muted>…</Txt>}
+    </Screen>
+  );
 
   return (
     <Screen>

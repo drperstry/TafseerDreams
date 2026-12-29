@@ -1,10 +1,11 @@
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useRef, useState } from "react";
 import { ScrollView } from "react-native";
-import { Button, Card, Chip, Empty, Row, Screen, Txt } from "@/components/ui";
+import { Button, Card, Chip, Empty, LoadError, Row, Screen, Txt } from "@/components/ui";
 import { AUDIT_LABEL } from "@/lib/admin";
+import { dbErrorKey } from "@/lib/db-errors";
 import { dateTime } from "@/lib/format";
-import { t } from "@/lib/i18n";
+import { t, type TKey } from "@/lib/i18n";
 import { supabase } from "@/lib/supabase";
 import { space } from "@/lib/theme";
 
@@ -42,31 +43,49 @@ function summary(d: Record<string, unknown>): string {
 // Admin › Audit log: who changed what, when (public.admin_audit_log, admins only).
 export default function AdminAudit() {
   const [f, setF] = useState(0);
-  const [rows, setRows] = useState<Entry[]>([]);
+  const [rows, setRows] = useState<Entry[] | null>(null);
+  const [loadError, setLoadError] = useState<TKey | null>(null);
+  const [moreError, setMoreError] = useState<TKey | null>(null);
   const [more, setMore] = useState(false);
   const reqId = useRef(0);
 
+  const count = rows?.length ?? 0;
+
   const load = useCallback(async (append = false) => {
     const id = ++reqId.current;
+    const from = append ? count : 0;
     let q = supabase.from("admin_audit_log")
       .select("id, action, target_type, target_id, details, created_at, admin:profiles!admin_audit_log_admin_id_fkey(display_name)")
-      .order("created_at", { ascending: false }).range(append ? rows.length : 0, (append ? rows.length : 0) + PAGE - 1);
+      .order("created_at", { ascending: false }).range(from, from + PAGE - 1);
     const type = FILTERS[f][1];
     if (type) q = q.eq("target_type", type);
-    const { data } = await q;
+    const { data, error } = await q;
     if (id !== reqId.current) return; // a newer filter/page replaced this request
+    if (error) return (append ? setMoreError : setLoadError)(dbErrorKey(error.message)); // keep what is on screen
+    setLoadError(null);
+    setMoreError(null);
     const list = (data as unknown as Entry[]) ?? [];
-    setRows((prev) => (append ? [...prev, ...list] : list));
+    setRows((prev) => (append ? [...(prev ?? []), ...list] : list));
     setMore(list.length === PAGE);
-  }, [f, rows.length]);
+  }, [f, count]);
   useFocusEffect(useCallback(() => { load(false); }, [f])); // eslint-disable-line react-hooks/exhaustive-deps
+
+  function pick(next: number) {
+    if (next === f) return;
+    setRows(null); // the old rows belong to the other filter
+    setMore(false);
+    setLoadError(null);
+    setMoreError(null);
+    setF(next);
+  }
 
   return (
     <Screen onRefresh={() => load(false)}>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space(2) }}>
-        {FILTERS.map(([label], i) => <Chip key={label} text={t(label)} selected={f === i} onPress={() => setF(i)} />)}
+        {FILTERS.map(([label], i) => <Chip key={label} text={t(label)} selected={f === i} onPress={() => pick(i)} />)}
       </ScrollView>
-      {!rows.length ? <Empty text={t("auditNone")} /> : rows.map((a) => (
+      <LoadError error={loadError} onRetry={() => load(false)} />
+      {!rows ? (loadError ? null : <Txt muted>…</Txt>) : !rows.length ? (loadError ? null : <Empty text={t("auditNone")} />) : rows.map((a) => (
         <Card key={a.id} onPress={a.target_type === "order" && a.target_id ? () => router.push(`/admin/order/${a.target_id}`) : undefined}>
           <Row style={{ justifyContent: "space-between" }}>
             <Txt bold>{t(AUDIT_LABEL[a.action] ?? "auditOther")}</Txt>
@@ -76,7 +95,8 @@ export default function AdminAudit() {
           {Object.keys(a.details ?? {}).length ? <Txt size={13} selectable>{summary(a.details)}</Txt> : null}
         </Card>
       ))}
-      {more ? <Button title={t("loadMore")} variant="ghost" onPress={() => load(true)} /> : null}
+      <LoadError error={moreError} onRetry={() => load(true)} />
+      {more && !moreError ? <Button title={t("loadMore")} variant="ghost" onPress={() => load(true)} /> : null}
     </Screen>
   );
 }

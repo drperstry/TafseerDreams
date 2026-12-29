@@ -1,8 +1,9 @@
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { Alert, View } from "react-native";
-import { Badge, Button, Card, Icon, IconText, Loading, Row, Screen, Txt } from "@/components/ui";
+import { Badge, Button, Card, Icon, IconText, LoadError, Loading, Row, Screen, Txt } from "@/components/ui";
 import { AUDIT_LABEL, STATUS_TONE } from "@/lib/admin";
+import { dbErrorKey } from "@/lib/db-errors";
 import { dateTime, money } from "@/lib/format";
 import { paymentMethodLabel, t, withinHoursLabel, type TKey } from "@/lib/i18n";
 import { callFn, supabase } from "@/lib/supabase";
@@ -31,7 +32,7 @@ export default function AdminRequest() {
   const [audit, setAudit] = useState<Audit[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
   const [missing, setMissing] = useState(false);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<TKey | null>(null);
 
   const load = useCallback(async () => {
     const [ord, log] = await Promise.all([
@@ -39,11 +40,11 @@ export default function AdminRequest() {
       supabase.from("admin_audit_log").select("id, action, created_at, details, admin:profiles!admin_audit_log_admin_id_fkey(display_name)")
         .eq("target_type", "order").eq("target_id", id).order("created_at", { ascending: false }).limit(20),
     ]);
-    if (ord.error && ord.error.code !== "22P02") { setLoadError(ord.error.message); return; } // network/server error (22P02 = bad id): offer a retry, not "not found"
-    setLoadError(null);
+    if (ord.error && ord.error.code !== "22P02") { setLoadError(dbErrorKey(ord.error.message)); return; } // network/server error (22P02 = bad id): offer a retry, not "not found"
+    setLoadError(ord.data && log.error ? dbErrorKey(log.error.message) : null);
     setO(ord.data as unknown as Order | null);
     setMissing(!ord.data);
-    setAudit((log.data as unknown as Audit[]) ?? []);
+    if (log.data) setAudit(log.data as unknown as Audit[]);
   }, [id]);
   useEffect(() => { load(); }, [load]);
 
@@ -61,7 +62,7 @@ export default function AdminRequest() {
   const confirm = (title: string, onYes: () => void, destructive = false) =>
     Alert.alert(title, t("reqConfirmBody"), [{ text: t("cancel"), style: "cancel" }, { text: t("confirm"), style: destructive ? "destructive" : "default", onPress: onYes }]);
 
-  if (loadError && !o) return <Screen><Txt style={{ color: c.danger }}>{loadError}</Txt><Button title={t("retry")} variant="secondary" onPress={load} /></Screen>;
+  if (loadError && !o) return <Screen><LoadError error={loadError} onRetry={load} /></Screen>;
   if (missing) return <Screen><Txt muted>{t("reqNotFound")}</Txt></Screen>;
   if (!o) return <Loading />;
 
@@ -75,6 +76,7 @@ export default function AdminRequest() {
   return (
     <Screen onRefresh={load}>
       <Stack.Screen options={{ title: `#${o.id.slice(0, 8)}` }} />
+      <LoadError error={loadError} onRetry={load} />
       <Card>
         <Row style={{ justifyContent: "space-between", flexWrap: "wrap" }}>
           <Row gap={1.5}>

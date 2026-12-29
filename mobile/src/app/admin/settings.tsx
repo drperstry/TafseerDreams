@@ -1,10 +1,11 @@
 import { router } from "expo-router";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Alert } from "react-native";
-import { Button, Card, Chip, Input, Row, Screen, Txt } from "@/components/ui";
+import { Button, Card, Chip, Input, LoadError, Row, Screen, Txt } from "@/components/ui";
+import { dbErrorKey } from "@/lib/db-errors";
 import { useFeatures } from "@/lib/features";
 import { toLatinDigits } from "@/lib/format";
-import { t } from "@/lib/i18n";
+import { t, type TKey } from "@/lib/i18n";
 import { supabase } from "@/lib/supabase";
 
 const fields = [
@@ -24,11 +25,14 @@ const fields = [
 export default function Settings() {
   const { refresh } = useFeatures();
   const [s, setS] = useState<Record<string, string>>({});
-  useEffect(() => {
-    supabase.from("app_settings").select("*").eq("id", 1).single().then(({ data }) => {
-      setS(Object.fromEntries(Object.entries(data ?? {}).map(([k, v]) => [k, v == null ? "" : String(v)])));
-    });
+  const [loadError, setLoadError] = useState<TKey | null>(null);
+  const load = useCallback(async () => {
+    const { data, error } = await supabase.from("app_settings").select("*").eq("id", 1).single();
+    if (error) return setLoadError(dbErrorKey(error.message));
+    setLoadError(null);
+    setS(Object.fromEntries(Object.entries(data).map(([k, v]) => [k, v == null ? "" : String(v)])));
   }, []);
+  useEffect(() => { load(); }, [load]);
 
   const [busy, setBusy] = useState(false);
   async function save() {
@@ -72,6 +76,7 @@ export default function Settings() {
         <Txt muted size={13}>{t("featuresHint")}</Txt>
       </Card>
       <Txt bold size={18}>{t("settings")}</Txt>
+      {s.currency == null ? (loadError ? <LoadError error={loadError} onRetry={load} /> : <Txt muted>…</Txt>) : (<>
       <Txt muted size={13}>{t("commissionHint")}</Txt>
       {fields.map(([key, label]) => (
         <Input key={key} label={label === "IBAN" ? "IBAN" : t(label)} value={s[key] ?? ""} onChangeText={(v) => setS({ ...s, [key]: v })}
@@ -98,6 +103,7 @@ export default function Settings() {
         <Txt muted size={13}>{t("bundleRefundHint")}</Txt>
       </Card>
       <Button title={t("save")} onPress={save} loading={busy} />
+      </>)}
     </Screen>
   );
 }

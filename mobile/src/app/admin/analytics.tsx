@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, View } from "react-native";
-import { Badge, Card, Chip, Row, Screen, Stat, Txt } from "@/components/ui";
+import { Badge, Card, Chip, LoadError, Row, Screen, Stat, Txt } from "@/components/ui";
+import { dbErrorKey } from "@/lib/db-errors";
 import { money, responseLabel } from "@/lib/format";
-import { getLocale, t } from "@/lib/i18n";
+import { getLocale, t, type TKey } from "@/lib/i18n";
 import { supabase } from "@/lib/supabase";
 import { space, useTheme } from "@/lib/theme";
 
@@ -27,14 +28,18 @@ function dayLabel(date: string): string {
 export default function AdminAnalytics() {
   const [days, setDays] = useState<(typeof PERIODS)[number]>(30);
   const [data, setData] = useState<Analytics | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<TKey | null>(null);
+  const latest = useRef(0);
   const [refreshing, setRefreshing] = useState(false);
   const [metric, setMetric] = useState<"orders" | "revenue">("orders");
 
   const load = useCallback(async () => {
-    const { data: res, error: err } = await supabase.rpc("admin_analytics", { days });
-    setError(err?.message ?? null);
-    if (res) setData(res as Analytics);
+    const request = ++latest.current;
+    const { data: res, error } = await supabase.rpc("admin_analytics", { days });
+    if (request !== latest.current) return; // another period was chosen meanwhile
+    if (error) return setLoadError(dbErrorKey(error.message)); // keep what is on screen
+    setLoadError(null);
+    setData(res as Analytics);
   }, [days]);
   useEffect(() => { load(); }, [load]);
 
@@ -44,14 +49,21 @@ export default function AdminAnalytics() {
     setRefreshing(false);
   }
 
+  function pick(next: (typeof PERIODS)[number]) {
+    if (next === days) return;
+    setData(null); // the old numbers belong to the other period
+    setLoadError(null);
+    setDays(next);
+  }
+
   const cur = data?.currency ?? "SAR";
   return (
     <Screen onRefresh={refresh} refreshing={refreshing}>
       <Row style={{ flexWrap: "wrap" }}>
-        {PERIODS.map((p) => <Chip key={p} text={t("lastNDays", { n: p })} selected={days === p} onPress={() => setDays(p)} />)}
+        {PERIODS.map((p) => <Chip key={p} text={t("lastNDays", { n: p })} selected={days === p} onPress={() => pick(p)} />)}
       </Row>
-      {error ? <Txt muted>{error}</Txt> : null}
-      {!data ? (error ? null : <Txt muted>…</Txt>) : (
+      <LoadError error={loadError} onRetry={load} />
+      {!data ? (loadError ? null : <Txt muted>…</Txt>) : (
         <>
           <Row style={{ flexWrap: "wrap" }}>
             <Stat label={t("paidOrders")} value={data.paid_orders} />

@@ -1,9 +1,10 @@
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert } from "react-native";
-import { Avatar, Badge, Button, Card, Chip, Input, Row, Screen, Txt } from "@/components/ui";
+import { Avatar, Badge, Button, Card, Chip, Input, LoadError, Row, Screen, Txt } from "@/components/ui";
+import { dbErrorKey } from "@/lib/db-errors";
 import { timeAgo, toLatinDigits } from "@/lib/format";
-import { t } from "@/lib/i18n";
+import { t, type TKey } from "@/lib/i18n";
 import { supabase } from "@/lib/supabase";
 import { PROFILE_COLUMNS, type Profile, type Role } from "@/lib/types";
 
@@ -20,23 +21,43 @@ export default function Users() {
   const [overrides, setOverrides] = useState<Record<string, number | null>>({});
   const [reports, setReports] = useState<any[]>([]);
   const [open, setOpen] = useState<string | null>(null);
-  const [override, setOverride] = useState("");
+  const [override, setOverride] = useState<string | null>(null); // null = not edited
+  const [loadError, setLoadError] = useState<TKey | null>(null);
+  const reqId = useRef(0);
+  const shown = useRef(""); // the tab + search the rows on screen belong to
 
   const load = useCallback(async () => {
+    const id = ++reqId.current;
+    const key = `${tab}|${tab === "reports" ? "" : term}`;
+    const failed = (message: string) => {
+      setLoadError(dbErrorKey(message));
+      if (shown.current !== key) { shown.current = key; setRows([]); setReports([]); } // rows of another tab or search
+    };
     if (tab === "reports") {
-      const { data } = await supabase.from("reports").select("*, target:profiles!reports_target_user_id_fkey(display_name), messages(body)")
+      const { data, error } = await supabase.from("reports").select("*, target:profiles!reports_target_user_id_fkey(display_name), messages(body)")
         .eq("resolved", false).order("created_at", { ascending: false });
+      if (id !== reqId.current) return; // another tab was chosen meanwhile
+      if (error) return failed(error.message);
+      shown.current = key;
+      setLoadError(null);
       setReports(data ?? []);
       return;
     }
     let query = supabase.from("profiles").select(PROFILE_COLUMNS).eq("role", tab).order("created_at", { ascending: false }).limit(100);
     if (term) query = query.ilike("display_name", `%${term.replace(/[%_]/g, "")}%`);
-    const { data } = await query;
+    const { data, error } = await query;
+    if (id !== reqId.current) return; // a newer tab or search replaced this one
+    if (error) return failed(error.message);
+    shown.current = key;
+    setLoadError(null);
     const list = (data as unknown as Profile[]) ?? [];
     setRows(list);
     // commission_override is not readable by clients; admins get it through an RPC.
     if (tab === "mofaser" && list.length) {
-      const { data: o } = await supabase.rpc("admin_commission_overrides", { ids: list.map((p) => p.id) });
+      const { data: o, error: oErr } = await supabase.rpc("admin_commission_overrides", { ids: list.map((p) => p.id) });
+      if (id !== reqId.current) return;
+      // Without the saved values the commission field stays hidden, so saving cannot erase one.
+      if (oErr) { setOverrides({}); return setLoadError(dbErrorKey(oErr.message)); }
       setOverrides(Object.fromEntries(((o as { id: string; commission_override: number | null }[]) ?? []).map((r) => [r.id, r.commission_override])));
     }
   }, [tab, term]);
@@ -51,6 +72,7 @@ export default function Users() {
     load();
   }
   function saveOverride(id: string) {
+    if (override == null || !(id in overrides)) return; // nothing typed, or the saved value is not loaded
     const raw = toLatinDigits(override).replace(",", ".").trim();
     const value = raw ? parseFloat(raw) : null;
     if (value != null && !(value >= 0 && value <= 100)) return Alert.alert(t("error"), t("commissionRange"));
@@ -87,6 +109,7 @@ export default function Users() {
       </Row>
       {tab !== "reports" ? <Input placeholder={t("search")} value={q} onChangeText={setQ} accessibilityLabel={t("search")} /> : null}
 
+      <LoadError error={loadError} onRetry={load} />
       {tab === "reports" ? reports.map((r) => (
         <Card key={r.id}>
           <Txt bold>{r.target?.display_name} · {r.reason}</Txt>
@@ -98,7 +121,7 @@ export default function Users() {
           </Row>
         </Card>
       )) : rows.map((p) => (
-        <Card key={p.id} onPress={() => { setOpen(open === p.id ? null : p.id); setOverride(overrides[p.id]?.toString() ?? ""); setMsg(""); }}>
+        <Card key={p.id} onPress={() => { setOpen(open === p.id ? null : p.id); setOverride(null); setMsg(""); }}>
           <Row gap={3}>
             <Avatar uri={p.avatar_url} name={p.display_name} size={40} />
             <Txt bold style={{ flex: 1 }}>{p.display_name}</Txt>
@@ -108,9 +131,9 @@ export default function Users() {
           </Row>
           {open === p.id ? (
             <>
-              {p.role === "mofaser" ? (
+              {p.role === "mofaser" && p.id in overrides ? (
                 <Row>
-                  <Input placeholder={t("commissionOverride")} value={override} onChangeText={setOverride} keyboardType="decimal-pad" style={{ minWidth: 140 }} />
+                  <Input placeholder={t("commissionOverride")} value={override ?? overrides[p.id]?.toString() ?? ""} onChangeText={setOverride} keyboardType="decimal-pad" style={{ minWidth: 140 }} />
                   <Button title={t("save")} variant="secondary" onPress={() => saveOverride(p.id)} />
                 </Row>
               ) : null}
