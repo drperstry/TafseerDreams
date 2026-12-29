@@ -66,6 +66,7 @@ describe("dbErrorKey", () => {
     ["order not active", "errOrderChanged"],
     ["call time used up", "errCallTimeUsed"],
     ["not a pending bank transfer", "errOrderChanged"],
+    ["nothing to refund for this order", "errOrderChanged"],
     ["order was cancelled before the transfer was confirmed; refund it by hand", "errTransferCancelled"],
     ["unknown passkey", "errPasskey"],
     ["verification failed", "errPasskey"],

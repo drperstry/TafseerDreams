@@ -190,27 +190,24 @@ serve(async (req, body) => {
 
     case "reject_bank_transfer": {
       if (caller.profile.role !== "admin") throw new HttpError(403, "admin only");
-      const { data: rows } = await db.from("orders").update({ status: "cancelled" })
+      const { data: rows, error } = await db.from("orders").update({ status: "cancelled" })
         .eq("id", body.order_id).eq("payment_method", "bank_transfer").eq("status", "pending_payment").select("user_id");
-      if (rows?.length) {
-        await db.from("notifications").insert({
-          user_id: rows[0].user_id, title: "لم نستلم الحوالة", body: String(body.reason ?? "تواصل مع الدعم إن كنت حوّلت المبلغ").slice(0, 300),
-          data: { type: "order", order_id: body.order_id },
-        });
-        await audit(db, caller.user.id, "order.bank_reject", String(body.order_id), { reason: body.reason ? String(body.reason).slice(0, 300) : null });
-      }
+      if (error) throw error;
+      // Paid, cancelled or refunded meanwhile: tell the admin instead of answering ok.
+      if (!rows?.length) throw new HttpError(409, "not a pending bank transfer");
+      await db.from("notifications").insert({
+        user_id: rows[0].user_id, title: "لم نستلم الحوالة", body: String(body.reason ?? "تواصل مع الدعم إن كنت حوّلت المبلغ").slice(0, 300),
+        data: { type: "order", order_id: body.order_id },
+      });
+      await audit(db, caller.user.id, "order.bank_reject", String(body.order_id), { reason: body.reason ? String(body.reason).slice(0, 300) : null });
       return json({ ok: true });
     }
 
     case "refund": {
       if (caller.profile.role !== "admin") throw new HttpError(403, "admin only");
-      await refundOrder(db, body.order_id, body.reason ?? "admin");
-      // refundOrder returns quietly when there was nothing to refund (already refunded, cancelled,
-      // unpaid, or another refund holds the claim): only record refunds that happened.
-      const { data: after } = await db.from("orders").select("status").eq("id", body.order_id).maybeSingle();
-      if (after && ["refunded", "refund_pending"].includes(after.status)) {
-        await audit(db, caller.user.id, "order.refund", String(body.order_id), { reason: body.reason ? String(body.reason).slice(0, 300) : null });
-      }
+      const done = await refundOrder(db, body.order_id, body.reason ?? "admin");
+      if (!done) throw new HttpError(409, "nothing to refund for this order");
+      await audit(db, caller.user.id, "order.refund", String(body.order_id), { reason: body.reason ? String(body.reason).slice(0, 300) : null });
       return json({ ok: true });
     }
 

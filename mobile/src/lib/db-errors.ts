@@ -59,6 +59,7 @@ const ERRORS: [message: string, key: TKey][] = [
   ["only answered orders can be completed", "errOrderChanged"],
   ["only unpaid orders can be cancelled here", "errOrderChanged"],
   ["not a pending bank transfer", "errOrderChanged"],
+  ["nothing to refund for this order", "errOrderChanged"],
   ["order has an open card checkout", "errOpenCheckout"],
   ["order was cancelled before the transfer was confirmed", "errTransferCancelled"],
   ["hours must be between 1 and 168", "errInvalidInput"],

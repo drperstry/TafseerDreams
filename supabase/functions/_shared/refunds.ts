@@ -2,9 +2,14 @@ import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { stripe } from "./stripe.ts";
 import { refundMoyasarOrder } from "./moyasar.ts";
 
-export async function refundOrder(db: SupabaseClient, orderId: string, reason: string): Promise<void> {
-  const { data: order } = await db.from("orders").select("*").eq("id", orderId).single();
-  if (!order || ["refunded", "cancelled", "pending_payment"].includes(order.status)) return;
+/**
+ * Refund (or cancel, when no money moved) an order. True when this call did it; false when there was
+ * nothing to do: unknown, unpaid, already refunded or cancelled, or another refund holds the claim.
+ */
+export async function refundOrder(db: SupabaseClient, orderId: string, reason: string): Promise<boolean> {
+  const { data: order, error: readError } = await db.from("orders").select("*").eq("id", orderId).maybeSingle();
+  if (readError) throw readError;
+  if (!order || ["refunded", "cancelled", "pending_payment"].includes(order.status)) return false;
 
   // Whole price, or only the unused share of a bundle when the admin chose
   // app_settings.bundle_refund_mode = 'unused_only' (public.bundle_refund_cents).
@@ -15,10 +20,11 @@ export async function refundOrder(db: SupabaseClient, orderId: string, reason: s
 
   // Claim first, so a concurrent call (cron + admin, double click) can't pay out twice.
   const staleBefore = new Date(Date.now() - 15 * 60_000).toISOString();
-  const { data: claim } = await db.from("orders").update({ refund_started_at: new Date().toISOString() })
+  const { data: claim, error: claimError } = await db.from("orders").update({ refund_started_at: new Date().toISOString() })
     .eq("id", orderId).not("status", "in", "(refunded,cancelled,pending_payment)")
     .or(`refund_started_at.is.null,refund_started_at.lt.${staleBefore}`).select("id");
-  if (!claim?.length) return;
+  if (claimError) throw claimError;
+  if (!claim?.length) return false;
 
   // Bank transfers have no card processor: an admin must send the money back by hand.
   const moyasar = order.payment_provider === "moyasar" && !!order.provider_payment_id;
@@ -54,7 +60,9 @@ export async function refundOrder(db: SupabaseClient, orderId: string, reason: s
     throw e;
   }
   // Money is back: book it whatever the status moved to meanwhile (e.g. paid -> in_progress).
-  await db.from("orders").update({ status: "refunded" }).eq("id", orderId);
+  // If this fails, the claim stays and a retry after 15 minutes sends no money twice.
+  const { error: bookError } = await db.from("orders").update({ status: "refunded" }).eq("id", orderId);
+  if (bookError) throw bookError;
 
   if (amount > 0) {
     const earnings = partial
@@ -98,4 +106,5 @@ export async function refundOrder(db: SupabaseClient, orderId: string, reason: s
       })));
     }
   }
+  return true;
 }

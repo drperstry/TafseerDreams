@@ -51,8 +51,10 @@ export default function AdminRequest() {
   async function run(key: string, fn: () => Promise<unknown>) {
     if (busy) return;
     setBusy(key);
-    try { await fn(); await load(); }
+    try { await fn(); }
     catch (e: any) { Alert.alert(t("error"), t(dbErrorKey(e?.message))); }
+    // Also after a refusal: it usually means the order changed, so show its current state.
+    try { await load(); }
     finally { setBusy(null); }
   }
   const action = (name: string, hours?: number) => run(name + (hours ?? ""), async () => {
