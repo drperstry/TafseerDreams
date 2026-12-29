@@ -1889,5 +1889,27 @@ do $$ declare m uuid; n integer; open integer; base timestamptz := date_trunc('h
   delete from call_slots where mofaser_id = m and order_id is null;
   raise notice 'ok 48: weekly call times';
 end $$;
+
+-- 49. Suspend and close a report: an admin gets the changed row back, a non-admin's update changes nothing
+-- without raising (the admin screen treats "no row" as refused)
+do $$ declare a uuid := '00000000-0000-0000-0000-00000000000a'; u uuid := gen_random_uuid(); x uuid := gen_random_uuid(); r uuid; n integer; begin
+  insert into auth.users (id, email) values (u, 'reported@x.com'), (x, 'other@x.com');
+  insert into reports (reporter_id, target_user_id, reason) values (x, u, 'spam') returning id into r;
+  perform pg_temp.as_user(x::text);
+  set local role authenticated;
+  with c as (update profiles set is_suspended = true where id = u returning id) select count(*) into n from c;
+  if n <> 0 then raise exception 'FAIL non-admin suspended a user'; end if;
+  with c as (update reports set resolved = true where id = r returning id) select count(*) into n from c;
+  if n <> 0 then raise exception 'FAIL non-admin closed a report'; end if;
+  perform pg_temp.as_user(a::text);
+  with c as (update profiles set is_suspended = true where id = u returning id) select count(*) into n from c;
+  if n <> 1 then raise exception 'FAIL admin suspension returned % rows', n; end if;
+  with c as (update reports set resolved = true where id = r returning id) select count(*) into n from c;
+  if n <> 1 then raise exception 'FAIL admin report close returned % rows', n; end if;
+  reset role;
+  if not (select is_suspended from profiles where id = u) or not (select resolved from reports where id = r) then
+    raise exception 'FAIL suspension or report not saved'; end if;
+  raise notice 'ok 49: suspend and close a report';
+end $$;
 reset role;
 \echo ALL FLOW TESTS PASSED

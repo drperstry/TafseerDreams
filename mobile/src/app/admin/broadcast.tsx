@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Alert } from "react-native";
 import { Button, Chip, Input, Row, Screen, Txt } from "@/components/ui";
+import { dbErrorKey } from "@/lib/db-errors";
 import { t } from "@/lib/i18n";
 import { supabase } from "@/lib/supabase";
 
@@ -16,7 +17,7 @@ export default function Broadcast() {
     // One SQL call writes the broadcast + every inbox row; pushes go out in bulk from the server.
     const { data, error } = await supabase.rpc("admin_broadcast", { audience, title: title.trim(), body: message.trim() });
     setBusy(false);
-    if (error) return Alert.alert(t("error"), error.message);
+    if (error) return Alert.alert(t("error"), t(dbErrorKey(error.message)));
     Alert.alert(t("ok"), String(data ?? 0));
     setTitle(""); setMessage("");
   }

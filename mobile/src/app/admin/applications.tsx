@@ -21,7 +21,7 @@ export default function Applications() {
 
   async function review(id: string, approve: boolean) {
     const { error } = await supabase.rpc("review_application", { app_id: id, approve, note: null });
-    if (error) Alert.alert(t("error"), error.message);
+    if (error) Alert.alert(t("error"), t(dbErrorKey(error.message)));
     load();
   }
 

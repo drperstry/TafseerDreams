@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Alert } from "react-native";
 import { Badge, Card, LoadError, Row, Screen, Toggle, Txt } from "@/components/ui";
 import { CRITICAL_FEATURES, FEATURE_GROUPS } from "@/lib/admin";
+import { dbErrorKey } from "@/lib/db-errors";
 import { useFeatures, type FeatureKey, type Features } from "@/lib/features";
 import { t, type TKey } from "@/lib/i18n";
 import { supabase } from "@/lib/supabase";
@@ -28,7 +29,7 @@ export default function AdminFeatures() {
     const { error } = await supabase.rpc("admin_set_feature", { flag: key, enabled: on });
     if (error) {
       setLocal((f) => ({ ...f, [key]: !on }));
-      Alert.alert(t("error"), error.message);
+      Alert.alert(t("error"), t(dbErrorKey(error.message)));
     } else {
       setSavedKey(key);
       setTimeout(() => setSavedKey((k) => (k === key ? null : k)), 1500);

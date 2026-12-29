@@ -52,7 +52,7 @@ export default function AdminRequest() {
     if (busy) return;
     setBusy(key);
     try { await fn(); await load(); }
-    catch (e: any) { Alert.alert(t("error"), e?.message ?? t("networkError")); }
+    catch (e: any) { Alert.alert(t("error"), t(dbErrorKey(e?.message))); }
     finally { setBusy(null); }
   }
   const action = (name: string, hours?: number) => run(name + (hours ?? ""), async () => {

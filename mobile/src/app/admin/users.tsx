@@ -20,6 +20,7 @@ export default function Users() {
   const [rows, setRows] = useState<Profile[]>([]);
   const [overrides, setOverrides] = useState<Record<string, number | null>>({});
   const [reports, setReports] = useState<any[]>([]);
+  const [closing, setClosing] = useState<string | null>(null); // the report being closed
   const [open, setOpen] = useState<string | null>(null);
   const [override, setOverride] = useState<string | null>(null); // null = not edited
   const [loadError, setLoadError] = useState<TKey | null>(null);
@@ -68,7 +69,7 @@ export default function Users() {
   }
   async function setRole(id: string, role: Role) {
     const { error } = await supabase.rpc("set_user_role", { target: id, new_role: role });
-    if (error) Alert.alert(t("error"), error.message);
+    if (error) Alert.alert(t("error"), t(dbErrorKey(error.message)));
     load();
   }
   function saveOverride(id: string) {
@@ -79,13 +80,29 @@ export default function Users() {
     update(id, { commission_override: value });
   }
   async function update(id: string, patch: Partial<Profile> & { commission_override?: number | null }) {
-    const { error } = await supabase.from("profiles").update(patch).eq("id", id);
-    if (error) Alert.alert(t("error"), error.message);
+    await save("profiles", id, patch);
     load();
+  }
+  /** Saves one row; shows why and returns false when nothing was changed (RLS skips a row without an error). */
+  async function save(table: "profiles" | "reports", id: string, patch: Record<string, unknown>): Promise<boolean> {
+    const { data, error } = await supabase.from(table).update(patch).eq("id", id).select("id");
+    if (!error && data.length) return true;
+    Alert.alert(t("error"), t(error ? dbErrorKey(error.message) : "errNotAllowed"));
+    return false;
+  }
+  /** Closes a report; with `suspend` only after the suspension worked, so a refused one stays in the list. */
+  async function closeReport(r: { id: string; target_user_id: string | null }, suspend: boolean) {
+    if (closing) return;
+    setClosing(r.id);
+    try {
+      if (suspend && !(r.target_user_id && await save("profiles", r.target_user_id, { is_suspended: true }))) return;
+      await save("reports", r.id, { resolved: true });
+      await load();
+    } finally { setClosing(null); }
   }
   async function contact(id: string) {
     const { data, error } = await supabase.rpc("open_admin_channel", { mofaser: id });
-    if (error) return Alert.alert(t("error"), error.message);
+    if (error) return Alert.alert(t("error"), t(dbErrorKey(error.message)));
     router.push(`/chat/${data}`);
   }
   // Works on every platform (Alert.prompt is iOS-only).
@@ -96,7 +113,7 @@ export default function Users() {
     const { error } = await supabase.rpc("admin_broadcast", { audience: "all", title: t("adminTitle"), body: body.slice(0, 500), target: id });
     setSending(false);
     if (!error) setMsg("");
-    Alert.alert(error ? t("error") : t("ok"), error?.message);
+    Alert.alert(error ? t("error") : t("ok"), error ? t(dbErrorKey(error.message)) : undefined);
   }
 
   return (
@@ -116,8 +133,8 @@ export default function Users() {
           {r.messages?.body ? <Txt muted>“{r.messages.body}”</Txt> : null}
           <Txt muted size={12}>{timeAgo(r.created_at)}</Txt>
           <Row>
-            <Button title={t("suspend")} variant="danger" onPress={async () => { await update(r.target_user_id, { is_suspended: true }); await supabase.from("reports").update({ resolved: true }).eq("id", r.id); load(); }} />
-            <Button title={t("resolved")} icon="checkmark" variant="secondary" onPress={async () => { await supabase.from("reports").update({ resolved: true }).eq("id", r.id); load(); }} />
+            {r.target_user_id ? <Button title={t("suspend")} variant="danger" disabled={!!closing} onPress={() => closeReport(r, true)} /> : null}
+            <Button title={t("resolved")} icon="checkmark" variant="secondary" disabled={!!closing} onPress={() => closeReport(r, false)} />
           </Row>
         </Card>
       )) : rows.map((p) => (

@@ -65,7 +65,7 @@ export default function Settings() {
     }).eq("id", 1);
     setBusy(false);
     if (!error) await refresh();
-    Alert.alert(error ? t("error") : t("saved"), error?.message);
+    Alert.alert(error ? t("error") : t("saved"), error ? t(dbErrorKey(error.message)) : undefined);
   }
 
   return (

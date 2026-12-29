@@ -35,6 +35,17 @@ describe("dbErrorKey", () => {
     ["order_not_answered", "feedNotAnswered"],
     ["sign in required", "errSignIn"],
     ["admins only", "errNotAllowed"],
+    ["admin only", "errNotAllowed"],
+    ["application not found", "errApplicationDone"],
+    ["cannot demote yourself", "errDemoteSelf"],
+    ["order is not waiting for an answer", "errOrderChanged"],
+    ["only answered orders can be completed", "errOrderChanged"],
+    ["only unpaid orders can be cancelled here", "errOrderChanged"],
+    ["order has an open card checkout; it is cancelled automatically", "errOpenCheckout"],
+    ["hours must be between 1 and 168", "errInvalidInput"],
+    ["title and message required", "errInvalidInput"],
+    ["only admins and mofasers", "errNotAllowed"],
+    ["not allowed to change protected profile fields", "errNotAllowed"],
   ])("translates the SQL refusal %s", (message, key) => {
     expect(sql).toContain(`raise exception '${message}'`);
     expect(dbErrorKey(message)).toBe(key);
@@ -54,6 +65,8 @@ describe("dbErrorKey", () => {
     ["voice calls are not part of this service", "errNoCalls"],
     ["order not active", "errOrderChanged"],
     ["call time used up", "errCallTimeUsed"],
+    ["not a pending bank transfer", "errOrderChanged"],
+    ["order was cancelled before the transfer was confirmed; refund it by hand", "errTransferCancelled"],
     ["unknown passkey", "errPasskey"],
     ["verification failed", "errPasskey"],
     ["challenge mismatch", "errPasskey"],
@@ -67,6 +80,8 @@ describe("dbErrorKey", () => {
     expect(dbErrorKey("feature disabled: offers")).toBe("featureOff");
     expect(dbErrorKey('duplicate key value violates unique constraint "reviews_pkey"')).toBe("errReviewExists");
     expect(dbErrorKey('new row for relation "reviews" violates check constraint "reviews_reply_len"')).toBe("errInvalidInput");
+    expect(dbErrorKey('null value in column "min_price_cents" of relation "app_settings" violates not-null constraint')).toBe("errInvalidInput");
+    expect(dbErrorKey('value "99999999999" is out of range for type integer')).toBe("errInvalidInput");
     expect(dbErrorKey('new row violates row-level security policy for table "messages"')).toBe("errNotAllowed");
     expect(dbErrorKey("TypeError: Network request failed")).toBe("networkError");
     expect(dbErrorKey("Failed to send a request to the Edge Function")).toBe("networkError");

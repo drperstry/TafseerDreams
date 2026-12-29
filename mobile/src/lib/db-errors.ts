@@ -1,7 +1,7 @@
 import { callSlotErrorKey } from "./call-slot-errors";
 import type { TKey } from "./i18n";
 
-/** Refusals of the SQL functions, triggers and Edge Functions and sign-in service behind the user and interpreter screens. */
+/** Refusals of the SQL functions, triggers and Edge Functions and sign-in service behind the user, interpreter and admin screens. */
 const ERRORS: [message: string, key: TKey][] = [
   // Orders and payments
   ["free_quota_reached", "freeQuotaReached"],
@@ -52,6 +52,19 @@ const ERRORS: [message: string, key: TKey][] = [
   ["order_not_answered", "feedNotAnswered"],
   // Interpreter application
   ['unique constraint "one_pending_application"', "errPendingApplication"],
+  // Admin screens
+  ["application not found", "errApplicationDone"],
+  ["cannot demote yourself", "errDemoteSelf"],
+  ["order is not waiting for an answer", "errOrderChanged"],
+  ["only answered orders can be completed", "errOrderChanged"],
+  ["only unpaid orders can be cancelled here", "errOrderChanged"],
+  ["not a pending bank transfer", "errOrderChanged"],
+  ["order has an open card checkout", "errOpenCheckout"],
+  ["order was cancelled before the transfer was confirmed", "errTransferCancelled"],
+  ["hours must be between 1 and 168", "errInvalidInput"],
+  ["title and message required", "errInvalidInput"],
+  ["only admins and mofasers", "errNotAllowed"],
+  ["not allowed to change protected profile fields", "errNotAllowed"],
   // Sign-in: Supabase Auth, then the passkey function
   ["Token has expired or is invalid", "errCode"],
   ["you can only request this after", "errTooManyTries"],
@@ -71,8 +84,11 @@ const ERRORS: [message: string, key: TKey][] = [
   ["missing token", "errSignIn"],
   ["invalid token", "errSignIn"],
   ["admins only", "errNotAllowed"],
+  ["admin only", "errNotAllowed"],
   // Raised by Postgres itself
   ["violates check constraint", "errInvalidInput"],
+  ["violates not-null constraint", "errInvalidInput"],
+  ["out of range for type", "errInvalidInput"],
   ["violates row-level security policy", "errNotAllowed"],
 ];
 

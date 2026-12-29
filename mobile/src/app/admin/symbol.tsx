@@ -46,7 +46,7 @@ export default function AdminSymbolEdit() {
       ? await supabase.from("dream_symbols").update(row).eq("id", id)
       : await supabase.from("dream_symbols").insert(row);
     setBusy(false);
-    if (error) return Alert.alert(t("error"), error.message);
+    if (error) return Alert.alert(t("error"), t(dbErrorKey(error.message)));
     router.back();
   }
 
@@ -55,7 +55,7 @@ export default function AdminSymbolEdit() {
       { text: t("cancel"), style: "cancel" },
       { text: t("symbolDelete"), style: "destructive", onPress: async () => {
         const { error } = await supabase.from("dream_symbols").delete().eq("id", id!);
-        if (error) return Alert.alert(t("error"), error.message);
+        if (error) return Alert.alert(t("error"), t(dbErrorKey(error.message)));
         router.back();
       } },
     ]);
