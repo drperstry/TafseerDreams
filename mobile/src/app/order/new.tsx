@@ -10,6 +10,7 @@ import { useFeatures } from "@/lib/features";
 import { money } from "@/lib/format";
 import { serviceKindLabel, t, withinHoursLabel } from "@/lib/i18n";
 import { hostedReturnUrl, openHostedCheckout } from "@/lib/hosted-pay";
+import { releaseUnpaidOrder, type PaymentOutcome } from "@/lib/cancel-order";
 import { finishMoyasarPayment } from "@/lib/moyasar";
 import { usePay } from "@/lib/pay";
 import { callFn, supabase } from "@/lib/supabase";
@@ -157,8 +158,22 @@ export default function NewOrder() {
         const req = { clientSecret: res.client_secret!, label, amountCents: res.amount_cents ?? 0, currency: res.currency ?? "SAR", orderId: res.order_id };
         const { error } = chosen === "card" ? await pay.confirmCard(req) : await pay.confirm(req);
         if (error) {
-          await callFn("payments", { action: "cancel_pending", order_id: res.order_id }).catch(() => {});
-          if (error.code !== "Canceled") Alert.alert(t("error"), error.message);
+          const left = error.code === "Canceled";
+          let outcome: PaymentOutcome;
+          try {
+            outcome = await releaseUnpaidOrder(res.order_id);
+          } catch (e: any) {
+            Alert.alert(t("error"), left ? t(dbErrorKey(e?.message)) : error.message);
+            return;
+          }
+          if (outcome === "cancelled") {
+            if (!left) Alert.alert(t("error"), error.message);
+            return;
+          }
+          // The payment went through after all: never offer to pay again.
+          await dreamDraft.clear();
+          Alert.alert(outcome === "paid" ? t("paymentDone") : t("payWebProcessing"));
+          router.replace("/orders");
           return;
         }
       }

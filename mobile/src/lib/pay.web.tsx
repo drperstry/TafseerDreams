@@ -10,12 +10,12 @@ import { loadStripe } from "@stripe/stripe-js/pure";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { Alert, Modal, Pressable, ScrollView, useColorScheme, View } from "react-native";
 import { Button, Card, Txt } from "@/components/ui";
+import { releaseUnpaidOrder } from "./cancel-order";
 import { STRIPE_PUBLISHABLE_KEY } from "./config";
 import { dreamDraft } from "./dream-draft";
 import { money } from "./format";
 import { getLocale, t } from "./i18n";
 import type { PayRequest, PayResult } from "./pay";
-import { callFn } from "./supabase";
 import { radius, space, useTheme } from "./theme";
 
 export type { PayRequest, PayResult } from "./pay";
@@ -49,8 +49,13 @@ function useRedirectReturn() {
     if (status === "succeeded") Alert.alert(t("paymentDone"));
     else if (status === "processing") Alert.alert(t("payWebProcessing"));
     else {
-      if (orderId) callFn("payments", { action: "cancel_pending", order_id: orderId }).catch(() => {});
-      Alert.alert(t("error"), t("payWebFailed"));
+      // The server knows the real state: the payment may have gone through after all.
+      const release = orderId ? releaseUnpaidOrder(orderId).catch(() => "cancelled" as const) : Promise.resolve("cancelled" as const);
+      release.then((outcome) => {
+        if (outcome === "cancelled") return Alert.alert(t("error"), t("payWebFailed"));
+        dreamDraft.clear();
+        Alert.alert(t(outcome === "paid" ? "paymentDone" : "payWebProcessing"));
+      });
     }
   }, []);
 }

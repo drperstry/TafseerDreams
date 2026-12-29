@@ -8,8 +8,9 @@ import { admin, HttpError, json, requireFeature, requireUser, serve } from "../_
 import { computeCommission, isChargeable, resolveTierPrice } from "../_shared/pricing.ts";
 import { stripe } from "../_shared/stripe.ts";
 import { activateOrder } from "../_shared/orders.ts";
+import { cancelPendingOrder } from "../_shared/cancel.ts";
 import { refundOrder } from "../_shared/refunds.ts";
-import { cancelMoyasarInvoice, createMoyasarCheckout, settleMoyasarOrder } from "../_shared/moyasar.ts";
+import { createMoyasarCheckout, settleMoyasarOrder } from "../_shared/moyasar.ts";
 
 serve(async (req, body) => {
   const db = admin();
@@ -221,20 +222,10 @@ serve(async (req, body) => {
     }
 
     case "cancel_pending": {
-      const { data: mo } = await db.from("orders")
-        .select("id, status, user_id, price_cents, currency, payment_provider, provider_payment_id")
-        .eq("id", body.order_id).eq("user_id", caller.user.id).eq("payment_provider", "moyasar").maybeSingle();
-      if (mo?.status === "pending_payment" && mo.provider_payment_id) {
-        // Paid already (closed the page before the redirect)? Then activate instead of cancelling.
-        if (await settleMoyasarOrder(db, mo) !== "pending_payment") return json({ ok: true, paid: true });
-        await cancelMoyasarInvoice(mo.provider_payment_id);
-      }
-      const { data: rows } = await db.from("orders").update({ status: "cancelled" })
-        .eq("id", body.order_id).eq("user_id", caller.user.id).eq("status", "pending_payment").select("payment_intent_id");
-      const pi = rows?.[0]?.payment_intent_id;
-      // Stop the intent too, so it can't be paid after the order is gone (a late payment is refunded by the webhook).
-      if (pi) await stripe.paymentIntents.cancel(pi).catch(() => {});
-      return json({ ok: true });
+      const status = await cancelPendingOrder(db, body.order_id, caller.user.id);
+      if (!status) throw new HttpError(404, "order not found");
+      // `paid` is what app versions before `status` read.
+      return json({ ok: status === "cancelled", paid: status !== "cancelled" && status !== "pending_payment", status });
     }
 
     default:
