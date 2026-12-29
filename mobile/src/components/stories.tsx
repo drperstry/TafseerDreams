@@ -1,11 +1,12 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router, useFocusEffect } from "expo-router";
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { FlatList, View } from "react-native";
-import { Avatar, Badge, Card, Chip, Empty, Hero, Row, Txt, Verified, IconText } from "@/components/ui";
+import { Avatar, Badge, Card, Chip, Empty, Hero, LoadError, Row, Txt, Verified, IconText } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
+import { dbErrorKey } from "@/lib/db-errors";
 import { timeAgo } from "@/lib/format";
-import { t } from "@/lib/i18n";
+import { t, type TKey } from "@/lib/i18n";
 import { STORY_COLS, type Story } from "@/lib/stories";
 import { supabase } from "@/lib/supabase";
 import { space, useTheme } from "@/lib/theme";
@@ -46,14 +47,19 @@ export function StoriesList({ mofaserId, showHero }: { mofaserId?: string; showH
   const isAdmin = profile?.role === "admin";
   const [sort, setSort] = useState<Sort>("recent");
   const [rows, setRows] = useState<Story[]>([]);
+  const [loadError, setLoadError] = useState<TKey | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const latest = useRef(0);
 
   const load = useCallback(async () => {
+    const request = ++latest.current;
     setRefreshing(true);
     let data: Story[] = [];
+    let error: { message: string } | null = null;
     if (sort === "mine") {
       const res = await supabase.from("story_favorites").select(`created_at, fulfilled_stories(${STORY_COLS})`)
         .eq("user_id", profile!.id).order("created_at", { ascending: false }).limit(100);
+      error = res.error;
       data = (res.data ?? []).map((r: any) => r.fulfilled_stories).filter(Boolean);
     } else {
       let q = supabase.from("fulfilled_stories").select(STORY_COLS).eq("status", sort === "pending" ? "pending" : "approved");
@@ -63,12 +69,23 @@ export function StoriesList({ mofaserId, showHero }: { mofaserId?: string; showH
         : sort === "pending" ? q.order("created_at", { ascending: true })
         : q.order("published_at", { ascending: false });
       const res = await q.limit(100);
+      error = res.error;
       data = (res.data as unknown as Story[]) ?? [];
     }
-    setRows(data);
+    if (request !== latest.current) return; // another tab was chosen meanwhile
     setRefreshing(false);
+    if (error) return setLoadError(dbErrorKey(error.message)); // keep what is on screen
+    setLoadError(null);
+    setRows(data);
   }, [sort, mofaserId, profile]);
   useFocusEffect(useCallback(() => { load(); }, [load]));
+
+  function pick(next: Sort) {
+    if (next === sort) return;
+    setRows([]); // the old rows belong to the other tab
+    setLoadError(null);
+    setSort(next);
+  }
 
   const sorts: Sort[] = ["recent", "reads", "favorites", ...(mofaserId ? [] : ["mine" as const]), ...(isAdmin && !mofaserId ? ["pending" as const] : [])];
   return (
@@ -83,11 +100,12 @@ export function StoriesList({ mofaserId, showHero }: { mofaserId?: string; showH
         <View style={{ gap: space(3) }}>
           {showHero ? <Hero title={t("storiesTitle")} subtitle={t("storiesSubtitle")} icon="ribbon" /> : null}
           <Row style={{ flexWrap: "wrap" }}>
-            {sorts.map((k) => <Chip key={k} text={t(`storySort_${k}`)} selected={sort === k} onPress={() => setSort(k)} />)}
+            {sorts.map((k) => <Chip key={k} text={t(`storySort_${k}`)} selected={sort === k} onPress={() => pick(k)} />)}
           </Row>
+          <LoadError error={loadError} onRetry={load} />
         </View>
       }
-      ListEmptyComponent={<Empty text={t("storiesEmpty")} />}
+      ListEmptyComponent={loadError || refreshing ? undefined : <Empty text={t("storiesEmpty")} />}
       renderItem={({ item }) => <StoryCard s={item} />}
     />
   );

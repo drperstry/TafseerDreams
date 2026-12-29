@@ -1,12 +1,12 @@
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { Alert, View } from "react-native";
-import { Badge, Button, Card, Chip, Input, Row, Screen, Txt, IconText } from "@/components/ui";
+import { Badge, Button, Card, Chip, Empty, Input, LoadError, Row, Screen, Txt, IconText } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { categoryLabel, COMPLAINT_STATUSES, statusLabel, statusTone } from "@/lib/complaints";
 import { dbErrorKey } from "@/lib/db-errors";
 import { dateTime } from "@/lib/format";
-import { t } from "@/lib/i18n";
+import { t, type TKey } from "@/lib/i18n";
 import { supabase } from "@/lib/supabase";
 import { radius, softShadow, space, useTheme } from "@/lib/theme";
 
@@ -18,15 +18,21 @@ export default function Complaint() {
   const isAdmin = profile?.role === "admin";
   const [complaint, setComplaint] = useState<any>(null);
   const [messages, setMessages] = useState<any[]>([]);
+  const [loaded, setLoaded] = useState(false);
+  const [loadError, setLoadError] = useState<TKey | null>(null);
   const [text, setText] = useState("");
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
     const [cm, msgs] = await Promise.all([
-      supabase.from("complaints").select("*, orders(id, conversation_id), profiles(display_name)").eq("id", id).single(),
+      supabase.from("complaints").select("*, orders(id, conversation_id), profiles(display_name)").eq("id", id).maybeSingle(),
       supabase.from("complaint_messages").select("*").eq("complaint_id", id).order("created_at"),
     ]);
+    const error = cm.error ?? msgs.error;
+    if (error) return setLoadError(dbErrorKey(error.message)); // keep what is on screen
+    setLoadError(null);
+    setLoaded(true);
     setComplaint(cm.data);
     setMessages(msgs.data ?? []);
   }, [id]);
@@ -49,11 +55,19 @@ export default function Complaint() {
     load();
   }
 
-  if (!complaint) return <Screen><Txt muted>…</Txt></Screen>;
+  if (!complaint) {
+    return (
+      <Screen>
+        <LoadError error={loadError} onRetry={load} />
+        {loadError ? null : loaded ? <Empty /> : <Txt muted>…</Txt>}
+      </Screen>
+    );
+  }
 
   return (
     <Screen onRefresh={load}>
       <Stack.Screen options={{ title: `#${complaint.number}` }} />
+      <LoadError error={loadError} onRetry={load} />
       <Card>
         <Row style={{ justifyContent: "space-between" }}>
           <Txt bold style={{ flex: 1 }}>{complaint.subject}</Txt>

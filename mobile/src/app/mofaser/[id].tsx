@@ -2,12 +2,12 @@ import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { Alert, View } from "react-native";
 import { Seo } from "@/components/Seo";
-import { Avatar, Badge, Button, Card, Empty, Row, Screen, Stars, Txt, Verified, IconText } from "@/components/ui";
+import { Avatar, Badge, Button, Card, Empty, LoadError, Row, Screen, Stars, Txt, Verified, IconText } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { dbErrorKey } from "@/lib/db-errors";
 import { useFeatures } from "@/lib/features";
 import { money, responseLabel, timeAgo } from "@/lib/format";
-import { serviceKindLabel, t } from "@/lib/i18n";
+import { serviceKindLabel, t, type TKey } from "@/lib/i18n";
 import { absUrl, breadcrumbLd, clip, SITE_NAME } from "@/lib/seo";
 import { supabase } from "@/lib/supabase";
 import { space, useTheme } from "@/lib/theme";
@@ -22,6 +22,8 @@ export default function MofaserProfile() {
   const { profile: me } = useAuth();
   const c = useTheme();
   const [p, setP] = useState<Profile | null>(null);
+  const [loaded, setLoaded] = useState(false);
+  const [loadError, setLoadError] = useState<TKey | null>(null);
   const [services, setServices] = useState<Service[]>([]);
   const [reviews, setReviews] = useState<any[]>([]);
   const [offer, setOffer] = useState<any>(null);
@@ -32,23 +34,27 @@ export default function MofaserProfile() {
 
   const load = useCallback(async () => {
     const [prof, svc, rev, fol, off, sto] = await Promise.all([
-      supabase.from("profiles").select("id, display_name, avatar_url, bio, role, is_available, is_verified, rating_avg, rating_count, followers_count, completed_orders, fulfilled_count, profile_views, years_experience, contact_hours, avg_response_minutes, daily_free_quota").eq("id", id).single(),
+      supabase.from("profiles").select("id, display_name, avatar_url, bio, role, is_available, is_verified, rating_avg, rating_count, followers_count, completed_orders, fulfilled_count, profile_views, years_experience, contact_hours, avg_response_minutes, daily_free_quota").eq("id", id).maybeSingle(),
       supabase.from("services").select("*").eq("mofaser_id", id).eq("active", true).order("price_cents"),
       supabase.from("reviews").select("rating, comment, mofaser_reply, created_at").eq("mofaser_id", id).order("created_at", { ascending: false }).limit(20),
       // Signed out (public web page): no follow state.
-      me ? supabase.from("follows").select("mofaser_id").eq("mofaser_id", id).eq("follower_id", me.id).maybeSingle() : Promise.resolve({ data: null }),
+      me ? supabase.from("follows").select("mofaser_id").eq("mofaser_id", id).eq("follower_id", me.id).maybeSingle() : Promise.resolve({ data: null, error: null }),
       offerId
-        ? supabase.from("offers").select("*").eq("id", offerId).single()
+        ? supabase.from("offers").select("*").eq("id", offerId).maybeSingle()
         : supabase.from("offers").select("*").eq("mofaser_id", id).gt("expires_at", new Date().toISOString()).order("created_at", { ascending: false }).limit(1).maybeSingle(),
       supabase.from("fulfilled_stories").select(STORY_COLS).eq("mofaser_id", id).eq("status", "approved").order("published_at", { ascending: false }).limit(3),
     ]);
-    setStories((sto.data as unknown as Story[]) ?? []);
-    setP(prof.data as Profile);
-    setServices((svc.data as Service[]) ?? []);
-    setReviews(rev.data ?? []);
-    setFollowing(!!fol.data);
+    // Show every part that loaded; a part that failed keeps what is on screen. Stories are shown to signed-in readers only.
+    const error = prof.error ?? svc.error ?? rev.error ?? fol.error ?? off.error ?? (me ? sto.error : null);
+    setLoadError(error ? dbErrorKey(error.message) : null);
+    setLoaded(true);
+    if (!sto.error) setStories((sto.data as unknown as Story[]) ?? []);
+    if (!prof.error) setP(prof.data as Profile | null);
+    if (!svc.error) setServices((svc.data as Service[]) ?? []);
+    if (!rev.error) setReviews(rev.data ?? []);
+    if (!fol.error) setFollowing(!!fol.data);
     const o = off.data;
-    setOffer(o && o.discount_percent && (!o.expires_at || new Date(o.expires_at) > new Date()) ? o : null);
+    if (!off.error) setOffer(o && o.discount_percent && (!o.expires_at || new Date(o.expires_at) > new Date()) ? o : null);
   }, [id, me, offerId]);
   useEffect(() => { load(); }, [load]);
   // Only when the interpreter caps free requests and offers a free service: one RPC per visit.
@@ -70,7 +76,7 @@ export default function MofaserProfile() {
     setP((x) => x && { ...x, followers_count: x.followers_count + (following ? -1 : 1) });
   }
 
-  if (!p) return <Screen><Seo title={t("topMofasers")} noindex /><Empty /></Screen>;
+  if (!p) return <Screen><Seo title={t("topMofasers")} noindex />{loadError ? <LoadError error={loadError} onRetry={load} /> : loaded ? <Empty /> : <Txt muted>…</Txt>}</Screen>;
   const isSelf = me?.id === p.id;
   const visible = services.filter((s) => (s.kind === "voice_call" ? features.voice_calls : features.text_orders) && (!s.is_express || features.express) && (s.bundle_size <= 1 || features.bundles));
 
@@ -93,6 +99,7 @@ export default function MofaserProfile() {
           breadcrumbLd([{ name: SITE_NAME, path: "/" }, { name: p.display_name, path: `/mofaser/${p.id}` }]),
         ]}
       />
+      <LoadError error={loadError} onRetry={load} />
       <LinearGradient colors={c.gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
         style={{ alignItems: "center", gap: space(2), borderRadius: 28, padding: space(5) }}>
         <View style={{ padding: 4, borderRadius: 56, backgroundColor: c.card }}>
@@ -150,7 +157,7 @@ export default function MofaserProfile() {
 
       <Txt bold size={18}>{t("services")}</Txt>
       {!features.new_orders ? <Txt muted>{t("newOrdersPaused")}</Txt> : null}
-      {visible.length === 0 ? <Empty /> : visible.map((s) => {
+      {visible.length === 0 ? (loadError ? null : <Empty />) : visible.map((s) => {
         const discounted = offer && (!offer.service_id || offer.service_id === s.id) ? Math.round(s.price_cents * (1 - offer.discount_percent / 100)) : null;
         return (
           <Card key={s.id}>
@@ -184,7 +191,7 @@ export default function MofaserProfile() {
       })}
 
       <Txt bold size={18}>{t("reviews")} ({p.rating_count})</Txt>
-      {reviews.length === 0 ? <Empty /> : reviews.map((r, i) => (
+      {reviews.length === 0 ? (loadError ? null : <Empty />) : reviews.map((r, i) => (
         <Card key={i}>
           <Row style={{ justifyContent: "space-between" }}><Stars value={r.rating} /><Txt muted size={12}>{timeAgo(r.created_at)}</Txt></Row>
           {r.comment ? <Txt>{r.comment}</Txt> : null}

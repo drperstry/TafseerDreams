@@ -2,10 +2,11 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useRef, useState } from "react";
 import { FlatList, View } from "react-native";
-import { Avatar, Badge, Card, Empty, Hero, Row, Txt, Verified } from "@/components/ui";
+import { Avatar, Badge, Card, Empty, Hero, LoadError, Row, Txt, Verified } from "@/components/ui";
+import { dbErrorKey } from "@/lib/db-errors";
 import { FEED_COLS, FEED_PAGE, type FeedPost } from "@/lib/feed";
 import { timeAgo } from "@/lib/format";
-import { t } from "@/lib/i18n";
+import { t, type TKey } from "@/lib/i18n";
 import { supabase } from "@/lib/supabase";
 import { space, useTheme } from "@/lib/theme";
 
@@ -42,6 +43,8 @@ export function FeedCard({ p }: { p: FeedPost }) {
 export function FeedList({ status = "approved", showHero }: { status?: "approved" | "pending"; showHero?: boolean }) {
   const c = useTheme();
   const [rows, setRows] = useState<FeedPost[]>([]);
+  const [loadError, setLoadError] = useState<TKey | null>(null);
+  const [moreError, setMoreError] = useState<TKey | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [hasMore, setHasMore] = useState(true);
   const loadingMore = useRef(false);
@@ -49,25 +52,31 @@ export function FeedList({ status = "approved", showHero }: { status?: "approved
   const fetchPage = useCallback(async (from: number) => {
     let q = supabase.from("public_dreams").select(FEED_COLS).eq("status", status);
     q = status === "pending" ? q.order("created_at", { ascending: true }) : q.order("published_at", { ascending: false });
-    const { data } = await q.range(from, from + FEED_PAGE - 1);
+    const { data, error } = await q.range(from, from + FEED_PAGE - 1);
+    if (error) return { error: dbErrorKey(error.message) };
     const page = (data as unknown as FeedPost[]) ?? [];
     setHasMore(page.length === FEED_PAGE);
-    return page;
+    return { page };
   }, [status]);
 
   const load = useCallback(async () => {
     setRefreshing(true);
-    setRows(await fetchPage(0));
+    const { page, error } = await fetchPage(0);
     setRefreshing(false);
+    if (error) return setLoadError(error); // keep what is on screen
+    setLoadError(null);
+    setMoreError(null);
+    setRows(page ?? []);
   }, [fetchPage]);
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
   async function loadMore() {
     if (!hasMore || loadingMore.current || !rows.length) return;
     loadingMore.current = true;
-    const page = await fetchPage(rows.length);
-    setRows((prev) => [...prev, ...page.filter((p) => !prev.some((x) => x.id === p.id))]);
+    const { page, error } = await fetchPage(rows.length);
     loadingMore.current = false;
+    setMoreError(error ?? null);
+    if (page) setRows((prev) => [...prev, ...page.filter((p) => !prev.some((x) => x.id === p.id))]);
   }
 
   return (
@@ -78,10 +87,16 @@ export function FeedList({ status = "approved", showHero }: { status?: "approved
       keyExtractor={(p) => p.id}
       refreshing={refreshing}
       onRefresh={load}
-      onEndReached={loadMore}
+      onEndReached={() => { if (!moreError) loadMore(); /* after a failure only the retry button asks again */ }}
       onEndReachedThreshold={0.4}
-      ListHeaderComponent={showHero ? <Hero title={t("feedTitle")} subtitle={t("feedSubtitle")} /> : undefined}
-      ListEmptyComponent={<Empty text={status === "pending" ? t("feedPendingEmpty") : t("feedEmpty")} />}
+      ListHeaderComponent={showHero || loadError ? (
+        <View style={{ gap: space(3) }}>
+          {showHero ? <Hero title={t("feedTitle")} subtitle={t("feedSubtitle")} /> : null}
+          <LoadError error={loadError} onRetry={load} />
+        </View>
+      ) : undefined}
+      ListFooterComponent={<LoadError error={moreError} onRetry={loadMore} />}
+      ListEmptyComponent={loadError || refreshing ? undefined : <Empty text={status === "pending" ? t("feedPendingEmpty") : t("feedEmpty")} />}
       renderItem={({ item }) => <FeedCard p={item} />}
     />
   );

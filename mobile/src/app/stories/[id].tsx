@@ -2,12 +2,12 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { Alert, Pressable, Share, View } from "react-native";
-import { Avatar, Badge, Button, Card, Row, Screen, Txt, Verified, IconText } from "@/components/ui";
+import { Avatar, Badge, Button, Card, Empty, LoadError, Row, Screen, Txt, Verified, IconText } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { dbErrorKey } from "@/lib/db-errors";
 import { useFeatures } from "@/lib/features";
 import { dateTime } from "@/lib/format";
-import { isRTL, t } from "@/lib/i18n";
+import { isRTL, t, type TKey } from "@/lib/i18n";
 import { STORY_COLS, type Story } from "@/lib/stories";
 import { supabase } from "@/lib/supabase";
 import { space, useTheme } from "@/lib/theme";
@@ -19,14 +19,20 @@ export default function StoryScreen() {
   const c = useTheme();
   const isAdmin = profile?.role === "admin";
   const [s, setS] = useState<Story | null>(null);
+  const [loaded, setLoaded] = useState(false);
+  const [loadError, setLoadError] = useState<TKey | null>(null);
   const [mine, setMine] = useState(false);
   const [fav, setFav] = useState(false);
 
   const load = useCallback(async () => {
     const [story, f] = await Promise.all([
-      supabase.from("fulfilled_stories").select(STORY_COLS).eq("id", id).single(),
+      supabase.from("fulfilled_stories").select(STORY_COLS).eq("id", id).maybeSingle(),
       supabase.from("story_favorites").select("story_id").eq("story_id", id).eq("user_id", profile!.id).maybeSingle(),
     ]);
+    const error = story.error ?? f.error;
+    if (error) return setLoadError(dbErrorKey(error.message)); // keep what is on screen
+    setLoadError(null);
+    setLoaded(true);
     const st = story.data as unknown as Story | null;
     setS(st);
     setFav(!!f.data);
@@ -68,11 +74,19 @@ export default function StoryScreen() {
     ]);
   }
 
-  if (!s) return <Screen><Txt muted>…</Txt></Screen>;
+  if (!s) {
+    return (
+      <Screen>
+        <LoadError error={loadError} onRetry={load} />
+        {loadError ? null : loaded ? <Empty text={t("storiesEmpty")} /> : <Txt muted>…</Txt>}
+      </Screen>
+    );
+  }
 
   return (
     <Screen onRefresh={load}>
       <Stack.Screen options={{ title: t("storiesTitle") }} />
+      <LoadError error={loadError} onRetry={load} />
       {s.status !== "approved" ? <Badge text={t(`storyStatus_${s.status}`)} tone={s.status === "rejected" ? "danger" : "accent"} /> : null}
 
       <Card>

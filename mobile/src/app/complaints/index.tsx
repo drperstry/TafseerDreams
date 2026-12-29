@@ -1,11 +1,12 @@
 import { router, useFocusEffect } from "expo-router";
-import { useCallback, useState } from "react";
-import { Badge, Button, Card, Chip, Empty, Row, Screen, Stat, Txt } from "@/components/ui";
+import { useCallback, useRef, useState } from "react";
+import { Badge, Button, Card, Chip, Empty, LoadError, Row, Screen, Stat, Txt } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { categoryLabel, COMPLAINT_STATUSES, statusLabel, statusTone } from "@/lib/complaints";
+import { dbErrorKey } from "@/lib/db-errors";
 import { useFeatures } from "@/lib/features";
 import { timeAgo } from "@/lib/format";
-import { t } from "@/lib/i18n";
+import { t, type TKey } from "@/lib/i18n";
 import { supabase } from "@/lib/supabase";
 
 /** Users see their own complaints; admins see everyone's, filtered by status (RLS decides). */
@@ -14,21 +15,35 @@ export default function Complaints() {
   const { features } = useFeatures();
   const isAdmin = profile?.role === "admin";
   const [status, setStatus] = useState<string | null>(isAdmin ? "open" : null);
-  const [rows, setRows] = useState<any[]>([]);
+  const [rows, setRows] = useState<any[] | null>(null);
+  const [loadError, setLoadError] = useState<TKey | null>(null);
   const [stats, setStats] = useState<any>(null);
+  const latest = useRef(0);
 
   const load = useCallback(async () => {
+    const request = ++latest.current;
     let q = supabase.from("complaints").select("id, number, subject, category, status, channel, whatsapp_phone, updated_at, escalated_at")
       .order("updated_at", { ascending: false }).limit(100);
     if (status) q = q.eq("status", status);
-    const { data } = await q;
-    setRows(data ?? []);
+    const { data, error } = await q;
+    if (request !== latest.current) return; // another status was chosen meanwhile
+    if (error) return setLoadError(dbErrorKey(error.message)); // keep what is on screen
+    setLoadError(null);
+    setRows(data);
     if (isAdmin) {
-      const { data: s } = await supabase.rpc("complaint_stats");
-      setStats(s ?? null);
+      const { data: s, error: statsError } = await supabase.rpc("complaint_stats");
+      if (statsError) return setLoadError(dbErrorKey(statsError.message));
+      setStats(s);
     }
   }, [status, isAdmin]);
   useFocusEffect(useCallback(() => { load(); }, [load]));
+
+  function pick(next: string | null) {
+    if (next === status) return;
+    setRows(null); // the old rows belong to the other status
+    setLoadError(null);
+    setStatus(next);
+  }
 
   return (
     <Screen onRefresh={load}>
@@ -45,11 +60,12 @@ export default function Complaints() {
       ) : null}
       {isAdmin ? (
         <Row style={{ flexWrap: "wrap" }}>
-          {COMPLAINT_STATUSES.map((s) => <Chip key={s} text={statusLabel(s)} selected={status === s} onPress={() => setStatus(s)} />)}
-          <Chip text={t("all")} selected={status === null} onPress={() => setStatus(null)} />
+          {COMPLAINT_STATUSES.map((s) => <Chip key={s} text={statusLabel(s)} selected={status === s} onPress={() => pick(s)} />)}
+          <Chip text={t("all")} selected={status === null} onPress={() => pick(null)} />
         </Row>
       ) : null}
-      {rows.length === 0 ? <Empty /> : rows.map((c) => (
+      <LoadError error={loadError} onRetry={load} />
+      {!rows ? (loadError ? null : <Txt muted>…</Txt>) : rows.length === 0 ? (loadError ? null : <Empty />) : rows.map((c) => (
         <Card key={c.id} onPress={() => router.push(`/complaints/${c.id}`)}>
           <Row style={{ justifyContent: "space-between" }}>
             <Txt bold>#{c.number} · {categoryLabel(c.category)}</Txt>

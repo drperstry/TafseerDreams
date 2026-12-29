@@ -3,12 +3,12 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { Alert, Pressable, Share, View } from "react-native";
 import { Seo } from "@/components/Seo";
-import { Avatar, Badge, Button, Card, Empty, Row, Screen, Txt, Verified } from "@/components/ui";
+import { Avatar, Badge, Button, Card, Empty, LoadError, Row, Screen, Txt, Verified } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { dbErrorKey } from "@/lib/db-errors";
 import { FEED_COLS, type FeedPost } from "@/lib/feed";
 import { dateTime } from "@/lib/format";
-import { isRTL, t } from "@/lib/i18n";
+import { isRTL, t, type TKey } from "@/lib/i18n";
 import { absUrl, breadcrumbLd, clip, SITE_NAME } from "@/lib/seo";
 import { supabase } from "@/lib/supabase";
 import { useTheme } from "@/lib/theme";
@@ -20,11 +20,14 @@ export default function FeedPostScreen() {
   const isAdmin = profile?.role === "admin";
   const [p, setP] = useState<FeedPost | null>(null);
   const [loaded, setLoaded] = useState(false);
+  const [loadError, setLoadError] = useState<TKey | null>(null);
   const [mine, setMine] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
-    const { data } = await supabase.from("public_dreams").select(FEED_COLS).eq("id", id).maybeSingle();
+    const { data, error } = await supabase.from("public_dreams").select(FEED_COLS).eq("id", id).maybeSingle();
+    if (error) return setLoadError(dbErrorKey(error.message)); // keep what is on screen
+    setLoadError(null);
     const post = data as unknown as FeedPost | null;
     setP(post);
     setLoaded(true);
@@ -59,8 +62,9 @@ export default function FeedPostScreen() {
   if (!p) {
     return (
       <Screen>
-        <Seo title={t("feedTitle")} description={t("seoFeedDesc")} noindex={loaded} />
-        {loaded ? <Empty text={t("feedEmpty")} /> : <Txt muted>…</Txt>}
+        <Seo title={t("feedTitle")} description={t("seoFeedDesc")} noindex={loaded || !!loadError} />
+        <LoadError error={loadError} onRetry={load} />
+        {loadError ? null : loaded ? <Empty text={t("feedEmpty")} /> : <Txt muted>…</Txt>}
       </Screen>
     );
   }
@@ -89,6 +93,7 @@ export default function FeedPostScreen() {
           breadcrumbLd([{ name: SITE_NAME, path: "/" }, { name: t("feedTitle"), path: "/feed" }, { name: clip(p.dream_text, 50), path }]),
         ]}
       />
+      <LoadError error={loadError} onRetry={load} />
       {p.status !== "approved" ? <Badge text={t(`feedStatus_${p.status}`)} tone={p.status === "rejected" ? "danger" : "accent"} /> : null}
 
       <Card>

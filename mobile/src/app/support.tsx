@@ -1,11 +1,11 @@
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { Alert } from "react-native";
-import { Badge, Button, Card, Input, Row, Screen, Txt } from "@/components/ui";
+import { Badge, Button, Card, Input, LoadError, Row, Screen, Txt } from "@/components/ui";
 import { dbErrorKey } from "@/lib/db-errors";
 import { useFeatures } from "@/lib/features";
 import { timeAgo } from "@/lib/format";
-import { t } from "@/lib/i18n";
+import { t, type TKey } from "@/lib/i18n";
 import { supabase } from "@/lib/supabase";
 import type { ConversationRow } from "@/lib/types";
 
@@ -15,11 +15,14 @@ export default function Support() {
   const [subject, setSubject] = useState("");
   const [message, setMessage] = useState("");
   const [tickets, setTickets] = useState<ConversationRow[]>([]);
+  const [loadError, setLoadError] = useState<TKey | null>(null);
   const [busy, setBusy] = useState(false);
   const { features } = useFeatures();
 
   const load = useCallback(async () => {
-    const { data } = await supabase.rpc("my_conversations");
+    const { data, error } = await supabase.rpc("my_conversations");
+    if (error) return setLoadError(dbErrorKey(error.message)); // keep what is on screen
+    setLoadError(null);
     setTickets(((data as ConversationRow[]) ?? []).filter((c) => c.kind === "support"));
   }, []);
   useFocusEffect(useCallback(() => { load(); }, [load]));
@@ -45,6 +48,7 @@ export default function Support() {
           <Button title={t("send")} onPress={open} loading={busy} />
         </>
       ) : <Txt muted>{t("featureOff")}</Txt>}
+      <LoadError error={loadError} onRetry={load} />
       {tickets.map((tk) => (
         <Card key={tk.id} onPress={() => router.push(`/chat/${tk.id}`)}>
           <Row style={{ justifyContent: "space-between" }}>
