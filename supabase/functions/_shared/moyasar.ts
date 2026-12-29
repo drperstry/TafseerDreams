@@ -66,9 +66,11 @@ type Order = {
 };
 const ORDER_COLS = "id, status, user_id, price_cents, currency, payment_provider, provider_payment_id";
 
+/** The order of an invoice, or null when it is not ours. Throws on a database error so Moyasar retries. */
 export async function loadMoyasarOrder(db: Db, invoiceId: string): Promise<Order | null> {
-  const { data } = await db.from("orders").select(ORDER_COLS)
+  const { data, error } = await db.from("orders").select(ORDER_COLS)
     .eq("payment_provider", "moyasar").eq("provider_payment_id", invoiceId).maybeSingle();
+  if (error) throw new Error(`reading the order of invoice ${invoiceId} failed: ${error.message}`);
   return data as Order | null;
 }
 
@@ -76,7 +78,7 @@ export async function loadMoyasarOrder(db: Db, invoiceId: string): Promise<Order
  * Re-reads the invoice from Moyasar and acts on it: activates a pending order
  * that is fully paid, refunds a payment that arrived after the order was
  * cancelled. Idempotent (activate_order is; refunds check what was refunded).
- * Returns the order status afterwards.
+ * Returns the order status afterwards; throws when it can't be read.
  */
 export async function settleMoyasarOrder(db: Db, order: Order): Promise<string> {
   if (!order.provider_payment_id) return order.status;
@@ -93,6 +95,8 @@ export async function settleMoyasarOrder(db: Db, order: Order): Promise<string> 
   if (status === "pending_payment" && payment.status !== "refunded") {
     // Activation can lose a race with a cancel: refund below if it ended cancelled.
     status = await activateOrder(db, order.id);
+    // The re-check failed: a cancelled order would keep the money, so let the caller retry.
+    if (status === "unknown") throw new Error(`status of order ${order.id} after activation is unknown`);
     if (status !== "cancelled") return status;
   }
   if (status === "cancelled") {
