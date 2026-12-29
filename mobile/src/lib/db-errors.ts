@@ -8,6 +8,7 @@ const ERRORS: [message: string, key: TKey][] = [
   ["no_bundle_credit", "noBundleCredit"],
   ["tier_unavailable", "tierUnavailable"],
   ["mada_unavailable", "madaUnavailable"],
+  ["payment_not_started", "errPaymentNotStarted"],
   ["terms_not_accepted", "termsRequired"],
   ["service unavailable", "errServiceUnavailable"],
   ["mofaser is not accepting requests now", "errNotAccepting"],

@@ -8,6 +8,7 @@ import { admin, HttpError, json, requireFeature, requireUser, serve } from "../_
 import { computeCommission, isChargeable, resolveTierPrice } from "../_shared/pricing.ts";
 import { stripe } from "../_shared/stripe.ts";
 import { activateOrder } from "../_shared/orders.ts";
+import { openCardCheckout } from "../_shared/card-checkout.ts";
 import { cancelPendingOrder } from "../_shared/cancel.ts";
 import { refundOrder } from "../_shared/refunds.ts";
 import { createMoyasarCheckout, settleMoyasarOrder } from "../_shared/moyasar.ts";
@@ -129,22 +130,12 @@ serve(async (req, body) => {
         return json({ order_id: order.id, free: false, amount_cents: c.priceCents, currency: settings.currency, ...checkout });
       }
 
-      // Destination charge when the mofaser finished Connect onboarding: Stripe
-      // splits funds automatically (no manual payout work = lower ops cost).
-      const intent = await stripe.paymentIntents.create({
-        amount: c.priceCents,
-        currency: settings.currency.toLowerCase(),
-        automatic_payment_methods: { enabled: true },
-        metadata: { order_id: order.id },
-        ...(mofaser.stripe_account_id
-          ? { application_fee_amount: c.commissionCents, transfer_data: { destination: mofaser.stripe_account_id } }
-          : {}),
-      }, { idempotencyKey: `order-${order.id}` });
-
-      await db.from("orders").update({ payment_intent_id: intent.id }).eq("id", order.id);
+      const { client_secret } = await openCardCheckout(db,
+        { id: order.id, price_cents: c.priceCents, currency: settings.currency, commission_cents: c.commissionCents },
+        mofaser.stripe_account_id);
       return json({
         order_id: order.id,
-        client_secret: intent.client_secret,
+        client_secret,
         amount_cents: c.priceCents,
         currency: settings.currency,
         free: false,
