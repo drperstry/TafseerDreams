@@ -1,24 +1,23 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import { Alert, Platform, View } from "react-native";
-import { Button, Card, Chip, Empty, Input, Row, Screen, Txt, Toggle } from "@/components/ui";
+import { Button, Card, Chip, Empty, Input, LoadError, Row, Screen, Txt, Toggle } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { APP_NAME } from "@/lib/config";
 import { dbErrorKey } from "@/lib/db-errors";
 import { dreamDraft } from "@/lib/dream-draft";
 import { useFeatures } from "@/lib/features";
 import { money } from "@/lib/format";
-import { serviceKindLabel, t, withinHoursLabel } from "@/lib/i18n";
+import { serviceKindLabel, t, withinHoursLabel, type TKey } from "@/lib/i18n";
 import { hostedReturnUrl, openHostedCheckout } from "@/lib/hosted-pay";
 import { releaseUnpaidOrder, type PaymentOutcome } from "@/lib/cancel-order";
 import { finishMoyasarPayment } from "@/lib/moyasar";
+import { loadOrderForm, loadReassign, type Candidate } from "@/lib/order-form";
 import { usePay } from "@/lib/pay";
-import { callFn, supabase } from "@/lib/supabase";
+import { callFn } from "@/lib/supabase";
 import { space, useTheme } from "@/lib/theme";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import type { Service, ServiceTier } from "@/lib/types";
-
-type Candidate = Service & { profiles: { display_name: string } };
+import type { ServiceTier } from "@/lib/types";
 
 export default function NewOrder() {
   // reassign = id of an order refunded for missing its deadline: resend the same dream to another interpreter.
@@ -29,7 +28,7 @@ export default function NewOrder() {
   const { features } = useFeatures();
   const c = useTheme();
   const uid = useAuth().session?.user.id;
-  const [service, setService] = useState<(Service & { profiles: { display_name: string } }) | null>(null);
+  const [service, setService] = useState<Candidate | null>(null);
   const [dream, setDream] = useState("");
   const [draftLoaded, setDraftLoaded] = useState(false);
   const [restored, setRestored] = useState(false);
@@ -49,8 +48,11 @@ export default function NewOrder() {
   const [useCredit, setUseCredit] = useState(true);
   const [tiers, setTiers] = useState<ServiceTier[]>([]);
   const [tier, setTier] = useState<number | null>(null);
-  const [prevMofaser, setPrevMofaser] = useState<string | null>(null);
   const [candidates, setCandidates] = useState<Candidate[] | null>(null);
+  const [loadError, setLoadError] = useState<TKey | null>(null);
+  // "Retry" reads again. Two counters: reading the refunded order again would overwrite an edited dream.
+  const [formTry, setFormTry] = useState(0);
+  const [reassignTry, setReassignTry] = useState(0);
 
   // Bring back an unsent dream (app closed, payment cancelled…). Reassign prefills its own text instead.
   useEffect(() => {
@@ -71,44 +73,39 @@ export default function NewOrder() {
     return () => clearTimeout(id);
   }, [draftLoaded, uid, dream]);
 
-  // Reassign: prefill the dream from the refunded order and list other interpreters (suggest_mofasers).
+  // Reassign: prefill the dream from the refunded order and list other interpreters.
   useEffect(() => {
     if (!reassign) return;
-    supabase.from("orders").select("dream_text, mofaser_id, is_anonymous").eq("id", reassign).maybeSingle().then(async ({ data: prev }) => {
-      if (prev) { setDream(prev.dream_text); setAnonymous(prev.is_anonymous); setPrevMofaser(prev.mofaser_id); }
-      const { data: s } = await supabase.rpc("suggest_mofasers", { lim: 10 });
-      const ids = ((s as { id: string }[] | null) ?? []).map((r) => r.id).filter((id) => id !== prev?.mofaser_id);
-      if (!ids.length) return setCandidates([]);
-      const { data: svc } = await supabase.from("services").select("*, profiles!services_mofaser_id_fkey(display_name)")
-        .in("mofaser_id", ids).eq("active", true).eq("kind", "text").order("price_cents");
-      const list = (svc as Candidate[] | null) ?? [];
-      setCandidates(list.sort((a, b) => ids.indexOf(a.mofaser_id) - ids.indexOf(b.mofaser_id)));
-    });
-  }, [reassign]);
+    let live = true;
+    setLoadError(null);
+    loadReassign(reassign).then((d) => {
+      if (!live) return;
+      setDream(d.dream);
+      setAnonymous(d.anonymous);
+      setCandidates(d.candidates);
+    }, (e) => { if (live) setLoadError(dbErrorKey(e?.message)); });
+    return () => { live = false; };
+  }, [reassign, reassignTry]);
 
+  // The form opens only when everything that decides the price was read.
   useEffect(() => {
     setTier(null);
     setTiers([]);
     setService(null);
+    setLoadError(null);
     if (!serviceId) return;
-    supabase.from("services").select("*, profiles!services_mofaser_id_fkey(display_name)").eq("id", serviceId).single()
-      .then(({ data }) => setService(data as any));
-    if (offerId) supabase.from("offers").select("discount_percent").eq("id", offerId).single()
-      .then(({ data }) => setOfferPercent(data?.discount_percent ?? 0));
-    pay.isSupported().then(setPayReady);
-    // Prepaid bundle credits for this service (RLS: own rows only). One read when the screen opens.
-    supabase.from("bundle_credits").select("remaining").eq("service_id", serviceId).eq("revoked", false)
-      .gt("remaining", 0).gt("expires_at", new Date().toISOString())
-      .then(({ data }) => setCredits((data ?? []).reduce((n, r: { remaining: number }) => n + r.remaining, 0)));
-    // Speed tiers of this service, limited to the admin-allowed hours.
-    Promise.all([
-      supabase.from("service_tiers").select("*").eq("service_id", serviceId).eq("active", true).order("hours"),
-      supabase.from("app_settings").select("speed_tier_hours").eq("id", 1).maybeSingle(),
-    ]).then(([tr, st]) => {
-      const allowed = (st.data as { speed_tier_hours?: number[] } | null)?.speed_tier_hours ?? [];
-      setTiers(((tr.data as ServiceTier[]) ?? []).filter((x) => allowed.includes(x.hours)));
-    });
-  }, [serviceId, offerId, pay.isSupported]);
+    let live = true;
+    loadOrderForm(serviceId, offerId).then((d) => {
+      if (!live) return;
+      setOfferPercent(d.offerPercent);
+      setCredits(d.credits);
+      setTiers(d.tiers);
+      setService(d.service);
+    }, (e) => { if (live) setLoadError(dbErrorKey(e?.message)); });
+    return () => { live = false; };
+  }, [serviceId, offerId, formTry]);
+
+  useEffect(() => { pay.isSupported().then(setPayReady); }, [pay.isSupported]);
 
   const methods: { key: "wallet" | "card" | "bank_transfer" | "mada"; label: string; icon?: keyof typeof Ionicons.glyphMap }[] = [
     ...(payReady ? [{ key: "wallet" as const, label: Platform.OS === "ios" ? "Apple Pay" : "Google Pay", icon: Platform.OS === "ios" ? "logo-apple" as const : "logo-google" as const }] : []),
@@ -204,7 +201,8 @@ export default function NewOrder() {
       <Screen>
         <Txt bold size={18}>{t("reassignOrder")}</Txt>
         <Txt muted>{t("reassignPick")}</Txt>
-        {candidates === null ? <Txt muted>…</Txt> : candidates.length === 0 ? <Empty text={t("reassignNone")} /> : candidates.map((s) => (
+        {loadError ? <LoadError error={loadError} onRetry={() => setReassignTry((n) => n + 1)} />
+          : candidates === null ? <Txt muted>…</Txt> : candidates.length === 0 ? <Empty text={t("reassignNone")} /> : candidates.map((s) => (
           <Card key={s.id} onPress={() => setPicked(s.id)} accessibilityLabel={`${s.profiles.display_name} — ${s.title}`}>
             <Row style={{ justifyContent: "space-between" }}>
               <Txt bold style={{ flex: 1 }}>{s.profiles.display_name}</Txt>
@@ -216,7 +214,16 @@ export default function NewOrder() {
       </Screen>
     );
   }
-  if (!service) return <Screen><Txt muted>…</Txt></Screen>;
+  if (!service) {
+    return (
+      <Screen>
+        {loadError ? <LoadError error={loadError} onRetry={() => setFormTry((n) => n + 1)} /> : <Txt muted>…</Txt>}
+        {loadError && reassign && !serviceParam ? (
+          <Button title={t("changeInterpreter")} variant="ghost" onPress={() => setPicked(null)} />
+        ) : null}
+      </Screen>
+    );
+  }
   const free = service.price_cents === 0;
   const total = Math.round((chosenTier?.price_cents ?? service.price_cents) * (1 - discount / 100));
   const priceOf = (cents: number) => money(Math.round(cents * (1 - discount / 100)));
