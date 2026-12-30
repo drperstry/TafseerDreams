@@ -1,10 +1,11 @@
 import { router, Stack, useLocalSearchParams } from "expo-router";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Share, View } from "react-native";
 import { Seo } from "@/components/Seo";
-import { Badge, Button, Card, Empty, Row, Screen, Txt } from "@/components/ui";
+import { Badge, Button, Card, Empty, LoadError, Row, Screen, Txt } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
-import { getLocale, t } from "@/lib/i18n";
+import { dbErrorKey } from "@/lib/db-errors";
+import { getLocale, t, type TKey } from "@/lib/i18n";
 import { absUrl, breadcrumbLd, clip, SITE_NAME } from "@/lib/seo";
 import { supabase } from "@/lib/supabase";
 import { symbolText, type DreamSymbol } from "@/lib/symbols";
@@ -17,16 +18,23 @@ export default function SymbolScreen() {
   const [s, setS] = useState<DreamSymbol | null>(null);
   const [loaded, setLoaded] = useState(false);
 
-  useEffect(() => {
-    supabase.from("dream_symbols").select("*").eq("id", id).maybeSingle()
-      .then(({ data }) => { setS(data as DreamSymbol | null); setLoaded(true); });
+  const [loadError, setLoadError] = useState<TKey | null>(null);
+
+  const load = useCallback(async () => {
+    const { data, error } = await supabase.from("dream_symbols").select("*").eq("id", id).maybeSingle();
+    if (error) return setLoadError(dbErrorKey(error.message));
+    setLoadError(null);
+    setS(data as DreamSymbol | null);
+    setLoaded(true);
   }, [id]);
+  useEffect(() => { load(); }, [load]);
 
   if (!s) {
     return (
       <Screen>
-        <Seo title={t("symbolsTitle")} description={t("seoSymbolsDesc")} noindex={loaded} />
-        {loaded ? <Empty text={t("symbolsNoResults")} /> : <Txt muted>…</Txt>}
+        <Seo title={t("symbolsTitle")} description={t("seoSymbolsDesc")} noindex={loaded || !!loadError} />
+        <LoadError error={loadError} onRetry={load} />
+        {loadError ? null : loaded ? <Empty text={t("symbolsNoResults")} /> : <Txt muted>…</Txt>}
       </Screen>
     );
   }
