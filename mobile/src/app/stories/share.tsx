@@ -1,10 +1,11 @@
 import { router, useLocalSearchParams } from "expo-router";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Alert } from "react-native";
-import { Button, Card, Input, Screen, Txt, IconText } from "@/components/ui";
+import { Button, Card, Input, LoadError, Screen, Txt, IconText } from "@/components/ui";
 import { dbErrorKey } from "@/lib/db-errors";
 import { useFeatures } from "@/lib/features";
-import { t } from "@/lib/i18n";
+import { t, type TKey } from "@/lib/i18n";
+import { loadStoryForm } from "@/lib/story-form";
 import { supabase } from "@/lib/supabase";
 import { useTheme } from "@/lib/theme";
 
@@ -17,19 +18,20 @@ export default function ShareStory() {
   const [interpretation, setInterpretation] = useState("");
   const [fulfillment, setFulfillment] = useState("");
   const [busy, setBusy] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const [loadError, setLoadError] = useState<TKey | null>(null);
 
-  useEffect(() => {
-    // Prefill from an existing story, else from the order's dream text.
-    supabase.from("fulfilled_stories").select("dream_text, interpretation, fulfillment").eq("order_id", orderId).maybeSingle()
-      .then(async ({ data }) => {
-        if (data) {
-          setDream(data.dream_text); setInterpretation(data.interpretation ?? ""); setFulfillment(data.fulfillment);
-        } else {
-          const { data: o } = await supabase.from("orders").select("dream_text").eq("id", orderId).single();
-          setDream(o?.dream_text ?? "");
-        }
-      });
+  const load = useCallback(async () => {
+    setLoadError(null);
+    try {
+      const form = await loadStoryForm(orderId);
+      setDream(form.dream); setInterpretation(form.interpretation); setFulfillment(form.fulfillment);
+      setLoaded(true);
+    } catch (e) {
+      setLoadError(dbErrorKey((e as Error)?.message));
+    }
   }, [orderId]);
+  useEffect(() => { load(); }, [load]);
 
   async function submit() {
     if (dream.trim().length < 10 || fulfillment.trim().length < 10) return Alert.alert(t("error"), t("storyRequired"));
@@ -49,12 +51,17 @@ export default function ShareStory() {
         <IconText icon="ribbon-outline" bold color={c.primary}>{t("shareStory")}</IconText>
         <Txt size={14}>{t("shareStoryIntro")}</Txt>
       </Card>
-      <Input label={t("theDream")} value={dream} onChangeText={setDream} multiline maxLength={3000} />
-      <Input label={`${t("whatInterpreterSaid")} (${t("optional")})`} value={interpretation} onChangeText={setInterpretation} multiline maxLength={3000} />
-      <Input label={t("howItCameTrue")} value={fulfillment} onChangeText={setFulfillment} multiline maxLength={3000}
-        placeholder={t("howItCameTrueHint")} />
-      <Txt muted size={12}>{t("storyAnonymousNote")}</Txt>
-      {features.fulfilled_stories ? <Button title={t("send")} onPress={submit} loading={busy} /> : <Txt muted>{t("featureOff")}</Txt>}
+      <LoadError error={loadError} onRetry={load} />
+      {!loaded ? (loadError ? null : <Txt muted>…</Txt>) : (
+        <>
+          <Input label={t("theDream")} value={dream} onChangeText={setDream} multiline maxLength={3000} />
+          <Input label={`${t("whatInterpreterSaid")} (${t("optional")})`} value={interpretation} onChangeText={setInterpretation} multiline maxLength={3000} />
+          <Input label={t("howItCameTrue")} value={fulfillment} onChangeText={setFulfillment} multiline maxLength={3000}
+            placeholder={t("howItCameTrueHint")} />
+          <Txt muted size={12}>{t("storyAnonymousNote")}</Txt>
+          {features.fulfilled_stories ? <Button title={t("send")} onPress={submit} loading={busy} /> : <Txt muted>{t("featureOff")}</Txt>}
+        </>
+      )}
     </Screen>
   );
 }
