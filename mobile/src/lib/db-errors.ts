@@ -7,6 +7,8 @@ const ERRORS: [message: string, key: TKey][] = [
   ["free_quota_reached", "freeQuotaReached"],
   ["no_bundle_credit", "noBundleCredit"],
   ["tier_unavailable", "tierUnavailable"],
+  ["offer_unavailable", "errOfferUnavailable"],
+  ["offer_not_checked", "errOfferNotChecked"],
   ["mada_unavailable", "madaUnavailable"],
   ["payment_not_started", "errPaymentNotStarted"],
   ["terms_not_accepted", "termsRequired"],

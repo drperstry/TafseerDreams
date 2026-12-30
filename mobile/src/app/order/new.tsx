@@ -40,7 +40,10 @@ export default function NewOrder() {
   const [aiSummary, setAiSummary] = useState(false);
   const [payReady, setPayReady] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [discount, setDiscount] = useState(0);
+  const [offerPercent, setOfferPercent] = useState(0);
+  // The server refused the offer and the dreamer chose to go on at the full price.
+  const [offerDropped, setOfferDropped] = useState(false);
+  const discount = offerDropped ? 0 : offerPercent;
   const [method, setMethod] = useState<"wallet" | "card" | "bank_transfer" | "mada" | null>(null);
   const [credits, setCredits] = useState(0);
   const [useCredit, setUseCredit] = useState(true);
@@ -91,7 +94,7 @@ export default function NewOrder() {
     supabase.from("services").select("*, profiles!services_mofaser_id_fkey(display_name)").eq("id", serviceId).single()
       .then(({ data }) => setService(data as any));
     if (offerId) supabase.from("offers").select("discount_percent").eq("id", offerId).single()
-      .then(({ data }) => setDiscount(data?.discount_percent ?? 0));
+      .then(({ data }) => setOfferPercent(data?.discount_percent ?? 0));
     pay.isSupported().then(setPayReady);
     // Prepaid bundle credits for this service (RLS: own rows only). One read when the screen opens.
     supabase.from("bundle_credits").select("remaining").eq("service_id", serviceId).eq("revoked", false)
@@ -131,7 +134,7 @@ export default function NewOrder() {
         method: chosen === "wallet" ? (Platform.OS === "ios" ? "apple_pay" : "google_pay") : chosen ?? "card",
         service_id: serviceId,
         tier_hours: chosenTier?.hours ?? null,
-        offer_id: offerId || null,
+        offer_id: (!offerDropped && offerId) || null,
         dream_text: dream,
         is_anonymous: anonymous,
         ai_summary_opt_in: features.ai_summary && aiSummary,
@@ -181,7 +184,16 @@ export default function NewOrder() {
       Alert.alert(t("paymentDone"));
       router.replace("/orders");
     } catch (e: any) {
-      Alert.alert(t("error"), t(dbErrorKey(e?.message)));
+      const key = dbErrorKey(e?.message);
+      if (key === "errOfferUnavailable" || key === "errOfferNotChecked") {
+        // No order was made. Going on only shows the full price; the dreamer still presses pay.
+        Alert.alert(t(key), t("offerContinueAsk"), [
+          { text: t("cancel"), style: "cancel" },
+          { text: t("offerContinue"), onPress: () => setOfferDropped(true) },
+        ]);
+        return;
+      }
+      Alert.alert(t("error"), t(key));
     } finally {
       setBusy(false);
     }

@@ -8,6 +8,7 @@ import { admin, HttpError, json, requireFeature, requireUser, serve } from "../_
 import { computeCommission, isChargeable, resolveTierPrice } from "../_shared/pricing.ts";
 import { stripe } from "../_shared/stripe.ts";
 import { activateOrder } from "../_shared/orders.ts";
+import { offerDiscount } from "../_shared/offers.ts";
 import { openCardCheckout } from "../_shared/card-checkout.ts";
 import { cancelPendingOrder } from "../_shared/cancel.ts";
 import { refundOrder } from "../_shared/refunds.ts";
@@ -46,10 +47,9 @@ serve(async (req, body) => {
       const { data: settings } = await db.from("app_settings").select("*").eq("id", 1).single();
 
       let discount: number | null = null;
-      if (offer_id && !useCredit) {
-        const { data: offer } = await db.from("offers").select("*").eq("id", offer_id).eq("mofaser_id", mofaser.id).single();
-        if (offer && (!offer.expires_at || new Date(offer.expires_at) > new Date()) &&
-            (!offer.service_id || offer.service_id === service.id)) discount = offer.discount_percent;
+      // A free service or a bundle credit needs no discount, so an old offer never blocks those.
+      if (offer_id && !useCredit && service.price_cents > 0) {
+        discount = await offerDiscount(db, offer_id, mofaser.id, service.id);
       }
 
       // Speed tier (6h/24h/48h…): price and deadline come from the tier row, never the client.
