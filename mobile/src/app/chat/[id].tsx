@@ -2,22 +2,21 @@ import { router, Stack, useFocusEffect, useLocalSearchParams } from "expo-router
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, FlatList, KeyboardAvoidingView, Platform, Pressable, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Badge, Button, Row, Txt, IconText } from "@/components/ui";
+import { Badge, Button, LoadError, Row, Txt, IconText } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { chatDraft } from "@/lib/chat-draft";
+import { loadChatInfo, loadMessages, mergeMessages } from "@/lib/chat-load";
 import { dbErrorKey } from "@/lib/db-errors";
 import { useFeatures } from "@/lib/features";
 import { shareToFeed } from "@/lib/feed";
 import { clock, dateTime } from "@/lib/format";
 import { FONT } from "@/lib/fonts";
 import { useFontScale } from "@/lib/fontScale";
-import { isRTL, t, withinHoursLabel } from "@/lib/i18n";
+import { isRTL, t, withinHoursLabel, type TKey } from "@/lib/i18n";
 import { supabase } from "@/lib/supabase";
 import { radius, softShadow, space, useTheme } from "@/lib/theme";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import type { Message } from "@/lib/types";
-
-const PAGE = 40;
 
 export default function Chat() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -34,6 +33,9 @@ export default function Chat() {
   const [draftLoaded, setDraftLoaded] = useState(false);
   const [sending, setSending] = useState(false);
   const [hasMore, setHasMore] = useState(true);
+  const [metaError, setMetaError] = useState<TKey | null>(null);
+  // The page of messages that could not be read (`before` is empty for the newest page).
+  const [failedPage, setFailedPage] = useState<{ error: TKey; before?: string } | null>(null);
   // The other member (not an admin / support): can be reported or blocked from the header menu.
   const [other, setOther] = useState<{ id: string; role: string } | null>(null);
   const [blockedByMe, setBlockedByMe] = useState(false);
@@ -49,24 +51,18 @@ export default function Chat() {
 
   const loadMeta = useCallback(async () => {
     if (!meId) return;
-    const [cv, ord, members] = await Promise.all([
-      supabase.from("conversations").select("kind, is_open, subject").eq("id", id).single(),
-      supabase.from("orders").select("id, status, service_kind, tier_hours, user_id, mofaser_id, is_anonymous, followups_used, ai_summary_opt_in, ai_summary, services(max_followups), call_slots(starts_at), public_dreams(id, status)").eq("conversation_id", id).maybeSingle(),
-      supabase.from("conversation_members").select("user_id, profiles(display_name, role)").eq("conversation_id", id).neq("user_id", meId),
-    ]);
-    setConv(cv.data);
-    setOrder(ord.data);
-    const other: any = members.data?.[0]?.profiles;
-    const anonymousToMe = ord.data?.is_anonymous && ord.data.mofaser_id === meId;
-    setTitle(cv.data?.kind === "support" ? `${t("support")}: ${cv.data.subject ?? ""}` : anonymousToMe ? t("dreamer") : other?.display_name ?? "");
-    const otherId: string | undefined = members.data?.[0]?.user_id;
-    if (cv.data && cv.data.kind !== "support" && otherId && other?.role !== "admin") {
-      setOther({ id: otherId, role: other?.role ?? "user" });
-      const { count } = await supabase.from("user_blocks").select("blocked_id", { count: "exact", head: true })
-        .eq("blocker_id", meId).eq("blocked_id", otherId);
-      setBlockedByMe((count ?? 0) > 0);
-    } else {
-      setOther(null);
+    try {
+      const { conv, order, member, canBlock, blockedByMe } = await loadChatInfo(id, meId);
+      setConv(conv);
+      setOrder(order);
+      const anonymousToMe = order?.is_anonymous && order.mofaser_id === meId;
+      setTitle(conv?.kind === "support" ? `${t("support")}: ${conv.subject ?? ""}` : anonymousToMe ? t("dreamer") : member?.name ?? "");
+      setOther(canBlock && member ? { id: member.id, role: member.role } : null);
+      setBlockedByMe(blockedByMe);
+      setMetaError(null);
+    } catch (e) {
+      // Keep what is on screen: a failed refresh must not hide the order.
+      setMetaError(dbErrorKey((e as Error).message));
     }
   }, [id, meId]);
 
@@ -76,25 +72,27 @@ export default function Chat() {
     if (before && loadingOlder.current) return;
     loadingOlder.current = true;
     try {
-      let q = supabase.from("messages").select("*").eq("conversation_id", id).order("created_at", { ascending: false }).limit(PAGE);
-      if (before) q = q.lt("created_at", before);
-      const { data } = await q;
-      const rows = (data as Message[]) ?? [];
-      setHasMore(rows.length === PAGE);
-      setMessages((m) => {
-        if (!before) return rows;
-        const seen = new Set(m.map((x) => x.id));
-        return [...m, ...rows.filter((r) => !seen.has(r.id))];
-      });
+      const page = await loadMessages(id, before);
+      setHasMore(page.hasMore);
+      setMessages((m) => mergeMessages(m, page.rows, id));
+      setFailedPage(null);
+      // Only messages that could be shown count as read.
+      if (!before) markRead();
+    } catch (e) {
+      setFailedPage({ error: dbErrorKey((e as Error).message), before });
     } finally {
       loadingOlder.current = false;
     }
-  }, [id]);
+  }, [id, markRead]);
+
+  function retry() {
+    if (metaError) { setMetaError(null); loadMeta(); }
+    if (failedPage) { setFailedPage(null); loadOlder(failedPage.before); }
+  }
 
   useEffect(() => {
     loadMeta();
     loadOlder();
-    markRead();
     // Realtime only for the open conversation → minimal realtime messages.
     const ch = supabase.channel(`conv:${id}`)
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages", filter: `conversation_id=eq.${id}` }, (payload) => {
@@ -276,13 +274,19 @@ export default function Chat() {
         </View>
       ) : null}
 
+      {metaError || failedPage ? (
+        <View style={{ paddingHorizontal: space(3), paddingTop: space(2) }}>
+          <LoadError error={failedPage?.error ?? metaError} onRetry={retry} />
+        </View>
+      ) : null}
+
       <FlatList
         ref={listRef}
         inverted
         data={messages}
         keyExtractor={(m) => m.id}
         contentContainerStyle={{ padding: space(3), gap: space(2) }}
-        onEndReached={() => hasMore && messages.length && loadOlder(messages[messages.length - 1].created_at)}
+        onEndReached={() => hasMore && !failedPage && messages.length && loadOlder(messages[messages.length - 1].created_at)}
         onEndReachedThreshold={0.3}
         renderItem={({ item: m }) => {
           if (m.kind === "system") {
