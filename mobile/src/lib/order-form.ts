@@ -1,3 +1,4 @@
+import { read } from "./read";
 import { supabase } from "./supabase";
 import type { Service, ServiceTier } from "./types";
 
@@ -6,12 +7,6 @@ export type OrderFormData = { service: Candidate; offerPercent: number; credits:
 export type ReassignData = { dream: string; anonymous: boolean; candidates: Candidate[] };
 
 const SERVICE_COLS = "*, profiles!services_mofaser_id_fkey(display_name)";
-
-/** The rows of a read. A failed read throws, so it is never taken for "nothing there". */
-function read<T>(res: { data: unknown; error: { message: string } | null }): T | null {
-  if (res.error) throw new Error(res.error.message);
-  return res.data as T | null;
-}
 
 /**
  * All that decides the price on the order form. Throws when any part could not be read:
